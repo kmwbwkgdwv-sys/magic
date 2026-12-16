@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no,viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#0b1429" />
+  <title>ASTRAVEIL ｜ 星渡りの冒険者</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="dawn.css" />
+  <body>
+    <canvas id="view"></canvas><canvas id="ink"></canvas>
+    <div id="scrim"></div>
+    <div id="loader">ASTRAVEIL　✦　世界を読み込んでいます</div>
+    <section id="title">
+      <div class="brand">
+        <div class="crest">✦</div>
+        <h1>ASTRAVEIL</h1>
+        <div class="jp">アストラヴェイル</div>
+      </div>
+      <form id="enter">
+        <div class="tabs">
+          <button type="button" id="solo">ソロ</button
+          ><button type="button" id="multi">マルチプレイ</button>
+        </div>
+        <div id="online" hidden>
+          <div class="row">
+            <b id="mode">アカウント作成</b
+            ><button type="button" id="toggle">ログインへ</button>
+          </div>
+          <input
+            id="mail"
+            type="email"
+            placeholder="メールアドレス"
+            aria-label="メールアドレス"
+            autocomplete="email"
+            maxlength="180"
+          />
+          <input
+            id="pass"
+            type="password"
+            minlength="8"
+            placeholder="パスワード（8文字以上）"
+            aria-label="パスワード"
+            autocomplete="new-password"
+          />
+          <input
+            id="world"
+            placeholder="ワールド ID"
+            aria-label="ワールド ID"
+            value="ASTRA"
+            pattern="[A-Za-z0-9_\-]{1,18}"
+            maxlength="18"
+          />
+        </div>
+        <label id="namelabel"
+          >冒険者の名前<input
+            id="nick"
+            placeholder="名前を入力"
+            maxlength="12"
+            autocomplete="off"
+            required
+        /></label>
+        <div id="hint"></div>
+        <button id="play" class="gold">冒険を始める　✦</button>
+        <button id="collectionOpen" type="button">✦　人物・魔物の3D図鑑</button>
+      </form>
+    </section>
+    <div id="edition">✧　ASTRAVEIL　/　3D ・ v5.0</div>
+    <section id="collection" hidden>
+      <div id="spinModel"></div>
+      <div class="collection-bar">
+        <select id="lineup" aria-label="図鑑の分類"></select>
+        <select id="modelName" aria-label="名前"></select>
+        <button id="collectionClose">閉じる</button>
+      </div>
+      <div class="collection-caption">
+        <small id="displayIndex"></small>
+        <strong id="displayTitle"></strong>
+        <span id="displayNote"></span>
+      </div>
+      <div class="collection-controls">
+        <button id="modelPrev" aria-label="前のモデル">‹</button>
+        <label>縮小<input type="range" id="modelZoom" min="70" max="290" value="100" aria-label="拡大率">拡大</label>
+        <button id="modelNext" aria-label="次のモデル">›</button>
+      </div>
+      <small class="rotateHint">左右にドラッグで回転　上下で位置調整</small>
+    </section>
+    <section id="hud" hidden>
+      <div id="vitals">
+        <div id="info"></div>
+        <div class="bar big"><i id="hp"></i><u id="shieldbar"></u><span id="life"></span></div>
+        <div class="bar big"><i id="mp"></i><span id="mana"></span></div>
+        <div class="bar"><i id="st"></i></div>
+        <div class="duo">
+          <div class="bar"><i id="food"></i></div>
+          <span id="foodtext"></span>
+        </div>
+        <div class="bar thin"><i id="xp"></i></div>
+      </div>
+      <div id="place"></div>
+      <div id="boss" hidden>
+        <div class="bossname"><b id="bossname"></b><span id="bossweak"></span></div>
+        <div class="bar"><u id="bosslag"></u><i id="bosshp"></i><em></em></div>
+        <div id="bossmove"></div>
+        <div id="window4"></div><div id="danger4" hidden></div>
+      </div>
+      <button id="minimap" data-go="map" title="全体マップを開く">
+        <canvas id="mini" width="212" height="212"></canvas>
+      </button>
+      <div id="nav">
+        <button data-go="bag" title="装備と所持品"></button
+        ><button data-go="menu" title="メニュー"></button>
+      </div>
+      <button id="task" data-go="quest"></button>
+      <button id="focus" title="目標を向く">◎ 目標</button>
+      <div id="conditions"></div>
+      <div id="stick"><i></i></div>
+      <div id="mobility">
+        <div id="posePanel" hidden>
+          <button data-pose="view" id="changeView">一人称</button>
+          <button data-pose="aim">構える</button>
+          <button data-pose="duck">しゃがむ</button>
+          <button data-pose="reload">矢をつがえる</button>
+        </div>
+        <button id="moveStyle" data-pose="pace">走行</button>
+        <button id="posture" aria-expanded="false" aria-controls="posePanel">三人称</button>
+      </div>
+      <i id="reticle" hidden></i>
+      <div id="quick"></div>
+      <div id="actions"></div>
+      <button id="use" class="gold"></button>
+      <div id="help">
+        WASD 移動　G 速度　H 屈む　I 視点　Y 構え　J 攻撃　Space 跳躍　Shift 回避　1〜4 スキル　Q 奥義　Z HP薬　X 魔力薬　C 食事　V 道具　E 調べる　M 地図
+      </div>
+    </section>
+    <div id="shade" hidden>
+      <div id="panel">
+        <header>
+          <button id="back">‹</button>
+          <h2></h2>
+          <button id="close">×</button>
+        </header>
+        <main></main>
+      </div>
+    </div>
+    <div id="toast" hidden></div>
+    <div id="announce" hidden><b></b><span></span></div>
+    <script src="firebase-config.js"></script>
+    <script src="data.js"></script>
+    <script src="terrain.js"></script>
+    <script src="items.js"></script>
+    <script src="engine.js"></script>
+    <script src="materials.js"></script>
+    <script src="depth.js"></script>
+    <script src="art.js"></script>
+    <script src="beasts.js"></script>
+    <script src="network.js"></script>
+    <script src="game.js"></script>
+    <script src="foes.js"></script>
+    <script src="market.js"></script>
+    <script src="minimap.js"></script>
+    <script src="dawn.js"></script>
+    <script src="magic.js"></script>
+    <script src="sculpt.js"></script>
+    <script src="fauna.js"></script>
+    <script src="vestments.js"></script>
+    <script src="collection.js"></script>
+    <script src="party.js"></script>
+    <script src="stride.js"></script>
+    <script src="tailor.js"></script>
+    <script src="ui.js"></script>
+  </body>
+</html>

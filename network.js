@@ -1,0 +1,407 @@
+"use strict";
+// No elected game host. The world clock is server-relative, and each enemy
+// has an independent compare-and-retry transaction for shared damage.
+let online = false,
+  connected = false,
+  uid = "",
+  room = "",
+  origin = 0,
+  fb,
+  auth,
+  db,
+  playerRef,
+  rootRef,
+  saveRef,
+  registry = {},
+  auctions = {},
+  registryReady = false,
+  auctionsReady = false,
+  unsubscribe = [],
+  peers = {},
+  joining = false,
+  creating = true,
+  readyAt = 0;
+const localKey = "astraveil.save.1";
+const now = () => Date.now() + origin;
+const configured = !!(
+  window.firebaseConfig?.apiKey && window.firebaseConfig?.databaseURL
+);
+function localLoad() {
+  try {
+    return JSON.parse(localStorage.getItem(localKey));
+  } catch {
+    return null;
+  }
+}
+function choose(net) {
+  if (joining) return;
+  online = net;
+  $("online").hidden = !net;
+  $("namelabel").hidden = net && !creating;
+  $("multi").classList.toggle("sel", net);
+  $("solo").classList.toggle("sel", !net);
+  for (let k of ["mail", "pass", "world"]) $(k).disabled = !net;
+  $("mail").required = $("pass").required = $("world").required = net;
+  $("nick").disabled = net && !creating;
+  $("pass").autocomplete = creating ? "new-password" : "current-password";
+  $("mode").textContent = creating ? "アカウント作成" : "ログイン";
+  $("toggle").textContent = creating ? "ログインへ" : "新規登録へ";
+  let old = localLoad();
+  $("nick").value = net ? "" : old?.name || "";
+  $("nick").readOnly = !net && !!old;
+  $("hint").textContent = net
+    ? configured
+      ? "同じワールド ID で最大8人（半角英数字・_・-）"
+      : "オンラインは準備中です。Firebase 設定後に登録できます。"
+    : old
+      ? "Lv." + old.lv + "　端末に保存した冒険を再開します"
+      : "この端末に冒険者を登録し、自動保存します。";
+  $("play").disabled = net && !configured;
+  $("play").textContent = net
+    ? creating
+      ? "登録して冒険を始める"
+      : "ログインして参加"
+    : old
+      ? "冒険を続ける　✦"
+      : "冒険を始める　✦";
+}
+$("multi").onclick = () => choose(true);
+$("solo").onclick = () => choose(false);
+$("toggle").onclick = () => {
+  creating = !creating;
+  choose(true);
+};
+choose(configured);
+function failed(e) {
+  console.warn(e?.code || "connection failed");
+  return (
+    {
+      "world/full": "このワールドは満員です（8/8）。別のIDで参加できます。",
+      "world/duplicate":
+        "同じアカウントが参加中です。先に元の端末で退出してください。",
+      "auth/email-already-in-use":
+        "登録済みのメールです。ログインしてください。",
+      "auth/invalid-credential": "メールまたはパスワードを確認してください。",
+      "auth/weak-password": "パスワードを長くしてください。",
+      "auth/too-many-requests": "少し待ってから再試行してください。",
+      "network/timeout":
+        "通信に時間がかかっています。電波の良い場所で再試行してください。",
+      PERMISSION_DENIED:
+        "接続を拒否されました。Firebase のルールを v6.0 のものに更新してください。",
+      "auth/operation-not-allowed":
+        "Firebase のメール認証を有効にしてください。",
+    }[e?.code?.startsWith?.("PERMISSION") ? "PERMISSION_DENIED" : e?.code] ||
+    "接続できません。ネットワークと Firebase 設定をご確認ください。"
+  );
+}
+// 通信が止まっても待ち続けないように、時間切れを設ける。
+const patience = (promise, ms = 15000) =>
+  Promise.race([
+    promise,
+    new Promise((_, no) =>
+      setTimeout(() => no({ code: "network/timeout" }), ms),
+    ),
+  ]);
+async function initCloud() {
+  if (fb) return;
+  const cdn = "https://www.gstatic.com/firebasejs/13.5.1/";
+  const [app, au, rt] = await Promise.all(
+    ["app", "auth", "database"].map(
+      (n) => import(cdn + "firebase-" + n + ".js"),
+    ),
+  );
+  const instance = app.initializeApp(window.firebaseConfig);
+  auth = au.getAuth(instance);
+  db = rt.getDatabase(instance);
+  fb = { ...au, ...rt };
+  await fb.setPersistence(auth, fb.browserSessionPersistence);
+}
+$("enter").onsubmit = async (ev) => {
+  ev.preventDefault();
+  if (joining) return;
+  let name = $("nick").value.trim();
+  if (online && !/^[A-Za-z0-9_-]{1,18}$/.test($("world").value)) {
+    $("hint").textContent = "ワールド ID は半角英数字・_・- で18文字までです。";
+    return;
+  }
+  if (!name && (!online || creating)) {
+    $("hint").textContent = "名前を入力してください。";
+    return;
+  }
+  joining = true;
+  $("play").disabled = true;
+  try {
+    if (!online) {
+      start(localLoad() || fresh(name));
+      return;
+    }
+    $("hint").textContent = "星の世界に接続中…";
+    await patience(initCloud(), 25000);
+    let user = (
+      await patience(
+        (creating
+          ? fb.createUserWithEmailAndPassword
+          : fb.signInWithEmailAndPassword)(
+          auth,
+          $("mail").value.trim(),
+          $("pass").value,
+        ),
+      )
+    ).user;
+    // 別のワールドへ入ったときも、同じ名前で始められるようにする。
+    if (creating)
+      fb.updateProfile?.(user, { displayName: name }).catch(() => {});
+    creating = false;
+    $("pass").value = "";
+    uid = user.uid;
+    room = $("world").value.toUpperCase();
+    rootRef = "worlds/" + room + "/";
+    // ワールドごとに1人の冒険者。転職の書は世界に1冊なので、別の世界へは持ち出せない。
+    saveRef = fb.ref(db, "chars/" + uid + "/" + room);
+    let data = (await patience(fb.get(saveRef))).val(),
+      profile = data && JSON.parse(data);
+    if (!profile) {
+      // v2 までのセーブは、最初に入ったワールドへ1度だけ引き継ぐ。
+      let oldRef = fb.ref(db, "saves/" + uid),
+        old = (await patience(fb.get(oldRef))).val();
+      old = old && JSON.parse(old);
+      if (old && !old.movedTo) {
+        profile = old;
+        await patience(
+          fb.set(oldRef, JSON.stringify({ ...old, movedTo: room })),
+        );
+      } else profile = fresh(name || old?.name || user.displayName || "旅人");
+      profile = migrate(profile);
+      await patience(fb.set(saveRef, JSON.stringify(profile)));
+    }
+    const watch = (path, fn) =>
+      unsubscribe.push(
+        fb.onValue(
+          fb.ref(db, path),
+          (s) => fn(s.val()),
+          (e) => toast(failed(e)),
+        ),
+      );
+    watch(".info/serverTimeOffset", (x) => (origin = x || 0));
+    profile = migrate(profile);
+    await Party.claim(profile);
+    watch(rootRef + "slots", Party.receive);
+    watch(".info/connected", Party.connection);
+    watch(rootRef + "books", (v) => {
+      registry = v || {};
+      registryReady = true;
+      marketChanged();
+    });
+    watch(rootRef + "auction", (v) => {
+      auctions = v || {};
+      auctionsReady = true;
+      marketChanged();
+    });
+    start(profile);
+    sendPosition(true);
+  } catch (e) {
+    console.error(e);
+    for (let fn of unsubscribe.splice(0)) fn();
+    await Party.release().catch(() => {});
+    $("hint").textContent = failed(e);
+    choose(true);
+    $("hint").textContent = failed(e);
+    $("play").disabled = false;
+    joining = false;
+  }
+};
+let lastPacket = "",
+  lastSent = 0;
+function sendPosition(force = false) {
+  if (!online || !connected || !P || exiting || !playerRef) return;
+  let t = now();
+  if (!force && t - lastSent < 80) return;
+  let packet = Party.position(P, true);
+  let packed = JSON.stringify(packet);
+  if (!force && packed === lastPacket && t - lastSent < 4000) return;
+  lastSent = t;
+  lastPacket = packed;
+  fb.set(playerRef, packet).catch((e) => {
+    if (!exiting) {
+      toast(failed(e));
+      Party.lost();
+    }
+  });
+}
+let unwatchMobs,
+  areaTry = 0;
+function syncArea() {
+  unwatchMobs?.();
+  unwatchMobs = null;
+  records = {};
+  readyAt = now();
+  areaReady = !online;
+  let turn = ++areaTry;
+  if (!online) {
+    records = soloRecords[areaKey()] ??= {};
+    return;
+  }
+  unwatchMobs = fb.onValue(
+    fb.ref(db, rootRef + "areas/" + areaKey()),
+    (snap) => {
+      if (turn !== areaTry) return;
+      let next = snap.val() || {},
+        before = records,
+        first = !areaReady;
+      records = next;
+      areaReady = true;
+      if (first) return;
+      for (let e of enemies) {
+        let a = next[e.id],
+          old = before[e.id];
+        if (
+          a &&
+          a.hp === 0 &&
+          old?.dead !== a.dead &&
+          a.dead >= readyAt - 500 &&
+          now() - a.dead < 8000 &&
+          distance(P, e) < (e.boss ? 1200 : 620)
+        )
+          reward(e, a);
+      }
+    },
+    (e) => {
+      toast(failed(e));
+      // 読み込みに失敗しても止まったままにせず、少し待ってやり直す。
+      setTimeout(() => turn === areaTry && !exiting && syncArea(), 3000);
+    },
+  );
+}
+function damageRecord(a, e, dmg, t) {
+  if (a && a.dead > 0 && t < a.dead + e.delay) return;
+  let hp = !a || a.dead || t - a.at > 60000 ? e.max : a.hp;
+  hp = Math.max(0, hp - dmg);
+  return { hp, dead: hp ? 0 : t, at: t };
+}
+function hurtEnemy(e, dmg) {
+  if (!areaReady) return;
+  e.flash = 0.16;
+  if (online) {
+    e.pending += dmg;
+    return;
+  }
+  let r = damageRecord(records[e.id], e, dmg, now());
+  if (!r) return;
+  records[e.id] = r;
+  if (!r.hp) reward(e, r);
+}
+// 連撃のたびに通信すると人数が増えたときに詰まるため、敵ごとにまとめて送る。
+let lastFlush = 0;
+function flushDamage() {
+  if (!online || !connected || !areaReady || Date.now() - lastFlush < 170)
+    return;
+  lastFlush = Date.now();
+  const key = areaKey();
+  for (let e of enemies) {
+    if (!(e.pending > 0) || e.sending > Date.now()) continue;
+    let dmg = e.pending,
+      mark = (e.sending = Date.now() + 5000);
+    e.pending = 0;
+    fb.runTransaction(
+      fb.ref(db, rootRef + "areas/" + key + "/" + e.id),
+      (a) => damageRecord(a, e, dmg, now()),
+      { applyLocally: false },
+    )
+      .catch((err) => console.warn("damage", err?.code || err))
+      .finally(() => {
+        if (e.sending === mark) e.sending = 0;
+      });
+  }
+}
+let peersAt = 0;
+let exiting = false,
+  dirty = false,
+  lastSave = 0,
+  saving = null,
+  saveAgain = false;
+function packSave() {
+  // 受け取り済みの記録は、復活より古くなったら要らない。
+  let t = now() - 400000;
+  for (let k in P.seen) if (P.seen[k] < t) delete P.seen[k];
+  return JSON.stringify({
+    ...P,
+    x: Math.round(P.x),
+    y: Math.round(P.y),
+    hp: Math.round(P.hp),
+    mp: Math.round(P.mp),
+    food: Math.round(P.food * 10) / 10,
+  });
+}
+function save() {
+  if (!P || exiting) return;
+  if (!online) {
+    lastSave = Date.now();
+    dirty = false;
+    try {
+      localStorage.setItem(localKey, packSave());
+    } catch {
+      toast("端末に保存できません。ブラウザの保存設定を確認してください。");
+    }
+    return;
+  }
+  // 書き込み中や直後に重なった保存は、最後の1回にまとめる。
+  dirty = true;
+  if (saving || Date.now() - lastSave < 1500) {
+    saveAgain = true;
+    return saving;
+  }
+  return saveNow();
+}
+function saveNow() {
+  lastSave = Date.now();
+  dirty = saveAgain = false;
+  if (!online) {
+    save();
+    return Promise.resolve(true);
+  }
+  let mine = fb.set(saveRef, packSave()).then(
+    () => true,
+    (e) => {
+      dirty = true;
+      toast("未保存　" + failed(e));
+      return false;
+    },
+  );
+  saving = mine;
+  patience(mine, 12000)
+    .catch(() => {})
+    .finally(() => {
+      if (saving === mine) saving = null;
+    });
+  return mine;
+}
+setInterval(() => {
+  if (online && P && saveAgain && !saving && Date.now() - lastSave > 1500)
+    saveNow();
+}, 500);
+async function leave() {
+  if (online && !connected) {
+    toast("再接続後に終了してください");
+    return;
+  }
+  try {
+    if ((await patience(saveNow(), 10000)) === false) return;
+    if (online) {
+      for (let fn of unsubscribe) fn();
+      unwatchMobs?.();
+      areaTry++;
+      await patience(Party.release(), 5000);
+      connected = false;
+      exiting = true;
+      await patience(fb.signOut(auth), 5000);
+    }
+  } catch (e) {
+    toast(failed(e));
+    if (!exiting) return;
+  }
+  location.reload();
+}
+window.addEventListener("pagehide", () => {
+  if (P && !exiting) saveNow();
+  if (online && playerRef && !exiting) Party.release().catch(() => {});
+});
