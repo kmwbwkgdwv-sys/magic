@@ -26,8 +26,9 @@ let held = false,
   previous = "menu",
   toastTimer = 0,
   announceTimer = 0;
-function toast(s) {
+function toast(s, art = "") {
   $("toast").textContent = s;
+  if (art) $("toast").insertAdjacentHTML("afterbegin", art);
   $("toast").hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => ($("toast").hidden = true), 2700);
@@ -418,6 +419,7 @@ function updateHUD() {
   ]) {
     let n = count(type),
       a = pads[k];
+    Artwork.quick(a, quickList(k).chosen);
     dataText(a.children[2], name);
     dataText(a.lastChild, n > 99 ? "99+" : "" + n);
     a.classList.toggle("none", !n);
@@ -430,6 +432,7 @@ function updateHUD() {
   if (hero.sip > 0) dataText(pads.hp.children[2], hero.sip.toFixed(1) + "秒");
   pads.hp.classList.toggle("dry", hero.sip > 0);
   let g = goods[P.tool];
+  Artwork.quick(pads.tool, g);
   pads.tool.children[1].style.color = g.color;
   dataText(pads.tool.children[2], g.name.slice(0, 4));
   dataText(pads.tool.lastChild, "" + (P.goods[P.tool] || 0));
@@ -524,7 +527,12 @@ $("shade").onclick = (e) => {
   if (e.target === $("shade")) hide();
 };
 const gearName = (g) =>
-  '<span style="color:' + colors[g.rank] + '">' + g.name + "</span>";
+  Artwork.gear(g) +
+  '<span style="color:' +
+  colors[g.rank] +
+  '">' +
+  g.name +
+  "</span>";
 function gearCard(g, compare) {
   let diff = "";
   if (compare) {
@@ -1133,6 +1141,7 @@ const pages = {
               '<b style="color:' +
                 ranks[l.rank].color +
                 '">' +
+                Artwork.book(l) +
                 bookName(l) +
                 "</b> " +
                 rankChip(l.rank) +
@@ -1178,6 +1187,7 @@ const pages = {
       '<h3 style="color:' +
       ranks[l.rank].color +
       '">' +
+      Artwork.book(l) +
       bookName(l) +
       "</h3>" +
       rankChip(l.rank) +
@@ -1219,6 +1229,7 @@ const pages = {
     if (!l) return "この書はもう手元にありません。";
     return (
       "<h3>" +
+      Artwork.book(l) +
       bookName(l) +
       "</h3>" +
       rankChip(l.rank) +
@@ -1258,7 +1269,9 @@ const pages = {
     let list = Object.entries(auctions).sort((a, b) => a[1].end - b[1].end),
       t = now();
     return (
-      "<b>所持金　" +
+      '<b class="wallet7">' +
+      Artwork.coin +
+      "所持金　" +
       P.gold +
       " G</b>" +
       sub("入札額は預かり金になり、上回られるとすぐ全額戻ります。") +
@@ -1274,6 +1287,7 @@ const pages = {
             '<b style="color:' +
               ranks[l.rank].color +
               '">' +
+              Artwork.book(l) +
               bookName(l) +
               "</b> " +
               rankChip(l.rank) +
@@ -1317,17 +1331,18 @@ const pages = {
       .map((z) =>
         button(
           "zone:" + z.id,
-          z.name + (P.clears[z.id] ? " ✓" : "") + "<br>Lv." + z.lv + "〜",
+          z.name +
+            (P.clears[z.id] ? "<sup class=clear7>✓</sup>" : "") +
+            "<br>Lv." +
+            z.lv +
+            "〜",
           z.id === (Z.id < 9 ? Z.id : Z.gate) ? "here" : "",
         ).replace(
           "<button",
           '<button style="left:' +
-            (
-              ((z.x + home.x) / SPAN) * 100 +
-              ([2, 5, 8].includes(z.id) ? 8.25 : 0)
-            ).toFixed(1) +
+            [23, 49, 73, 26, 46, 75.38, 24, 44, 76][z.id] +
             "%;top:" +
-            (((z.y + home.y) / SPAN) * 100 + 5.7).toFixed(1) +
+            [35, 26, 35, 47, 56, 49, 62, 71, 62][z.id] +
             '%"',
         ),
       )
@@ -1346,6 +1361,7 @@ const pages = {
         ),
       )
       .join("") +
+    Frontier.buttons() +
     "</div><div>" +
     waypointPanel() +
     sub(
@@ -1434,7 +1450,9 @@ const pages = {
   shop: () => {
     let list = Object.values(goods).filter((g) => g.type === view2.shop);
     return (
-      "<b>所持金　" +
+      '<b class="wallet7">' +
+      Artwork.coin +
+      "所持金　" +
       P.gold +
       " G</b>" +
       tabs("shop", view2.shop, [
@@ -1450,7 +1468,7 @@ const pages = {
             .map((n, i) =>
               n
                 ? row(
-                    zones[i].mat + " × " + n,
+                    Artwork.mat(i) + zones[i].mat + " × " + n,
                     button(
                       "mat:" + i,
                       "全売却 " + (6 + zones[i].lv) * n + " G",
@@ -1465,6 +1483,7 @@ const pages = {
                 '<b style="color:' +
                   g.color +
                   '">' +
+                  Artwork.item(g) +
                   g.name +
                   "</b>　所持 " +
                   (P.goods[g.id] || 0) +
@@ -1487,7 +1506,9 @@ const pages = {
     );
   },
   smith: () =>
-    "<b>所持金　" +
+    '<b class="wallet7">' +
+    Artwork.coin +
+    "所持金　" +
     P.gold +
     " G</b>　鞄 " +
     P.items.length +
@@ -1536,7 +1557,8 @@ const pages = {
           .join("")),
   bag: () => {
     let h =
-      "<b>" +
+      '<b class="wallet7">' +
+      Artwork.coin +
       P.gold +
       " G</b>" +
       tabs("bag", view2.bag, [
@@ -1544,40 +1566,60 @@ const pages = {
         ["goods", "道具"],
         ["mats", "素材"],
       ]);
-    if (view2.bag === "goods")
+    if (view2.bag === "goods") {
+      const all = Object.values(goods).filter((q) => P.goods[q.id] > 0);
+      if (!all.length) return h + "<p>道具はありません。</p>";
+      const g = all.find((q) => q.id === view2.inspect) || all[0];
+      let details = row(
+        '<b style="color:' +
+          g.color +
+          '">' +
+          g.name +
+          "</b> × " +
+          P.goods[g.id] +
+          sub(g.text),
+        button("use1:" + g.id, "使う", "gold") +
+          (["buff", "foe"].includes(g.type)
+            ? button(
+                "tool:" + g.id,
+                P.tool === g.id ? "登録中" : "ボタンに登録",
+                P.tool === g.id ? "chosen" : "",
+              )
+            : ""),
+      );
+      let tiles = all
+        .map((q) =>
+          button(
+            "tab:inspect:" + q.id,
+            Artwork.item(q) +
+              "<span>" +
+              q.name +
+              "</span><em>" +
+              P.goods[q.id] +
+              "</em>",
+            q === g ? "picked7" : "",
+          ),
+        )
+        .join("");
       return (
         h +
-        (Object.values(goods)
-          .filter((g) => P.goods[g.id])
-          .map((g) =>
-            row(
-              '<b style="color:' +
-                g.color +
-                '">' +
-                g.name +
-                "</b> × " +
-                P.goods[g.id] +
-                sub(g.text),
-              button("use1:" + g.id, "使う") +
-                (["buff", "foe"].includes(g.type)
-                  ? button(
-                      "tool:" + g.id,
-                      P.tool === g.id ? "ボタン登録中" : "ボタンに登録",
-                      P.tool === g.id ? "chosen" : "",
-                    )
-                  : ""),
-            ),
-          )
-          .join("") || "<p>道具はありません。</p>") +
+        '<div class="goods7"><div class="rack7">' +
+        tiles +
+        '</div><div class="focus7">' +
+        details +
+        "</div></div>" +
         sub(
-          "回復薬・魔力薬・食べ物は、画面下のボタンが足りない量に合うものを自動で選びます。",
+          "道具を選ぶと効果を確認できます。戦闘中の回復薬・魔力薬・食べ物は、不足量に合わせて自動で選ばれます。",
         )
       );
+    }
     if (view2.bag === "mats")
       return (
         h +
         (P.mats
-          .map((n, i) => (n ? row(zones[i].mat + " × " + n) : ""))
+          .map((n, i) =>
+            n ? row(Artwork.mat(i) + zones[i].mat + " × " + n) : "",
+          )
           .join("") || "<p>素材はありません。</p>") +
         sub("村の道具屋で売れます。")
       );
@@ -1790,6 +1832,10 @@ const deeds = {
     opt.sky = +i;
     storeOpt();
   },
+  beacon: (i) => {
+    Frontier.select(+i);
+    return true;
+  },
   unpin: () => {
     delete P.pin;
     dirty = true;
@@ -1869,15 +1915,12 @@ const deeds = {
       findBook("abyss").catch(console.warn);
       return;
     }
-    let r = Math.random();
-    toast(
-      "宝箱　" +
-        obtain(
-          r < 0.35
-            ? randomGear(setFrom("boss", Z.id), 3)
-            : randomGear(setList[bandOf(Z.lv + 6)], r < 0.6 ? 2 : 1),
-        ),
-    );
+    let r = Math.random(),
+      g =
+        r < 0.35
+          ? randomGear(setFrom("boss", Z.id), 3)
+          : randomGear(setList[bandOf(Z.lv + 6)], r < 0.6 ? 2 : 1);
+    toast("宝箱　" + obtain(g), Artwork.gear(g));
   },
   promote: () => {
     let j = jobs[selected];
@@ -2022,10 +2065,10 @@ const deeds = {
       P.items.push(P.equip[g.slot]);
       P.equip[g.slot] = g;
       refresh();
-      toast(g.name + " を購入して装備した");
+      toast(g.name + " を購入して装備した", Artwork.gear(g));
     } else {
       P.items.push(g);
-      toast(g.name + " を購入");
+      toast(g.name + " を購入", Artwork.gear(g));
     }
     stockKey = "";
     sound("coin");
@@ -2097,7 +2140,9 @@ let last = 0,
   lastHud = 0,
   lastMini = 0,
   troubles = 0;
+Landscape.refresh();
 function frame(ms) {
+  Landscape.refresh();
   requestAnimationFrame(frame);
   if (
     loading ||
@@ -2123,6 +2168,13 @@ function frame(ms) {
   }
 }
 function step(ms, dt) {
+  if (Landscape.portrait()) {
+    if (P && online) {
+      update(dt);
+      flushDamage();
+    }
+    return;
+  }
   if (!P && Collection.draw(ms / 1000)) return;
   chartWorld(P ? 3 : 7);
   if (!P) {

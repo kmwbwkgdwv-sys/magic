@@ -105,10 +105,10 @@
               ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 12"
             },
             "x": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30000"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 48000"
             },
             "y": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30000"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 48000"
             },
             "d": {
               ".validate": "newData.isNumber() && newData.val() >= -1 && newData.val() < 12"

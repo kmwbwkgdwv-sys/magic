@@ -1144,7 +1144,7 @@ function updateBoss(e, t, dt, list) {
   e.empty = 0;
   let [period, speed, base, extra] = bosses[Z.id],
     hp = infoHP(e) / e.max,
-    list2 = hp < 0.5 ? [...base, ...extra] : base;
+    list2 = hp <= 0.5 ? [...base, ...extra] : base;
   // 残り体力の節目で露出する核。攻撃予告は消さず、回避と反撃を両立させる。
   if ([0.75, 0.25].some((mark) => e.previousLife > mark && hp <= mark)) {
     e.staggerUntil = clock + 4500;
@@ -1153,14 +1153,14 @@ function updateBoss(e, t, dt, list) {
     sound("level");
   }
   e.previousLife = hp;
-  if (hp < 0.5 && !e.rage) {
+  if (hp <= 0.5 && !e.rage) {
     e.rage = true;
     toast(e.name + " が怒り狂う！");
     sound("boss");
     shake = 0.35;
     burst(e, "#ff5040", 90, 4);
   }
-  if (hp < 0.5) period *= 0.86;
+  if (hp <= 0.5) period *= 0.86;
   if (e.dash) {
     let k = clamp((clock - e.dash.t0) / (e.dash.t1 - e.dash.t0), 0, 1);
     if (clock >= e.dash.t0) {

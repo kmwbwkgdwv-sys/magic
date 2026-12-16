@@ -1,7 +1,7 @@
 "use strict";
 // 島の形。1 m = 25 目盛り。原点は草原の村で、8つの地域がいびつな輪になって囲む。
 const U = 25,
-  SPAN = 30000,
+  SPAN = 48000,
   ox = SPAN / 2,
   oz = SPAN / 2,
   lerp = (a, b, t) => a + (b - a) * t;
@@ -42,8 +42,8 @@ function reachOf(u, v) {
 function coast(x, z) {
   let r = Math.hypot(x, z) || 0.001;
   return r < 300
-    ? 480 - r
-    : reachOf(x / r, z / r) - r + 6 * wave(x * 0.047, z * 0.047);
+    ? 762 - r
+    : reachOf(x / r, z / r) * 1.5 - r + 6 * wave(x * 0.047, z * 0.047);
 }
 const hubs = [-137, -93, -47, -177, 0, -3, 141, 93, 44].map((deg, i) => {
   if (i === 4) return { x: 0, z: 0 };
@@ -103,6 +103,29 @@ function biome(x, z) {
   return id;
 }
 const zoneIndex = (p) => biome(wx(p.x), wz(p.y));
+const beacons = hubs.flatMap(({ x, z }, id) => {
+  if (id === 4) return [];
+  const r = Math.hypot(x, z),
+    u = x / r,
+    v = z / r;
+  let length = Math.round(reachOf(u, v) * 1.245);
+  let bx = Math.round(u * length),
+    bz = Math.round(v * length);
+  let name = [
+    "氷灯の岬",
+    "星砂の台地",
+    "風待ちの高原",
+    "古樹の環",
+    "",
+    "琥珀の丘",
+    "蛍火の岸",
+    "熔岩の峰",
+    "月鏡の岬",
+  ][id];
+  return [{ id, name, bx, bz, length, x: ox + bx * U, y: oz + bz * U }];
+});
+for (let b of beacons) flats.push({ x: b.bx, z: b.bz });
+
 function cove(x, z) {
   if (x < -70 || x > 130 || z < -120 || z > 45) return 40;
   return (
@@ -147,6 +170,23 @@ const reliefs = [
   [4, -104, -66, 44, 20],
 ].map(([i, x, z, r, h]) => [hubs[i].x + x, hubs[i].z + z, r, h]);
 const crater = { x: hubs[7].x - 14, z: hubs[7].z + 92 };
+for (let b of beacons) {
+  let u = b.bx / b.length,
+    v = b.bz / b.length;
+  for (let d of [-1, 1]) {
+    let h =
+      d < 0
+        ? [55, 33, 48, 29, 0, 32, 21, 63, 45][b.id]
+        : [25, 30, 27, -9, 0, 28, -8, 26, -9][b.id];
+    reliefs.push([
+      b.bx - 82 * u + 94 * d * v,
+      b.bz - 82 * v - 94 * d * u,
+      73,
+      h,
+    ]);
+  }
+}
+
 function ground(x, z) {
   let c = coast(x, z);
   if (c < -24) return -2.6;
@@ -237,7 +277,7 @@ function road(x, z) {
         u = h.x / len,
         v = h.z / len,
         along = x * u + z * v;
-      if (along > -2 && along < len + 6) {
+      if (along > -2 && along < reachOf(u, v) * 1.245 + 5) {
         let bend =
           9 *
           Math.sin(along * 0.026 + i * 1.9) *
@@ -354,5 +394,37 @@ function territory(zone) {
       });
       i++;
     }
+  const farCamp = beacons.find((b) => b.id === zone.id);
+  if (farCamp) {
+    // 内側の出現順を維持しつつ、旧海岸の外側にも群れを置く。
+    let u = farCamp.bx / farCamp.length,
+      v = farCamp.bz / farCamp.length;
+    for (let [kind, total] of [
+      ["tribe", 5],
+      ["pack", 7],
+      ["giant", 5],
+      ["solo", 12],
+    ]) {
+      for (let t = 0; t < 550 && total; t++) {
+        let along = 280 + r() * (farCamp.length - 200),
+          off = (r() - 0.5) * along * 0.76;
+        let x = Math.round(ox + (u * along - v * off) * U - zone.x),
+          y = Math.round(oz + (v * along + u * off) * U - zone.y);
+        if (
+          Math.hypot(zone.x + x - farCamp.x, zone.y + y - farCamp.y) < 500 ||
+          !free(x, y, 760)
+        )
+          continue;
+        list.push({
+          kind,
+          x,
+          y,
+          n: kind === "tribe" || kind === "pack" ? 4 : 1,
+          lv: Math.min(100, zone.lv + 9 + Math.floor(7 * r())),
+        });
+        total--;
+      }
+    }
+  }
   return (habitat[zone.id] = list);
 }

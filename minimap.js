@@ -103,6 +103,8 @@ function drawMini() {
           : "#ff3d2e",
       );
   if (P.d < 0) {
+    for (let b of beacons)
+      dot(b, 6, P.beacons.includes(b.id) ? "#97ffe6" : "#ffda77", "gem");
     if (Z.id === 4) for (let v of village) dot(hubAt(v), 4.6, "#ffe08a", "box");
     dot(hubAt(dungeon), 6, "#7de7ff", "gem");
     for (let a of abysses)
@@ -260,6 +262,10 @@ function waypointPanel() {
         " m</b>" +
         button("unpin", "ピンを外す", "wide")
       : "<p>地図の陸地をタップして、目的地にピンを立てます。地域名で転移先を選べます。</p>") +
+    "<p>星灯台　" +
+    P.beacons.length +
+    " / 8<br>◇ を押すと道案内、✦ は転移。6 m以内で開放。</p>" +
+    Frontier.list() +
     button("dens", opt.dens ? "魔物の分布を隠す" : "魔物の分布を表示", "wide") +
     (opt.dens
       ? '<small><span style="color:#ffbb79">▲ 野営地</span>　<span style="color:#fc8ecc">▲ 大型の魔物</span></small>'

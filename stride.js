@@ -286,7 +286,7 @@ const Stride = (() => {
       cooldown.set(node.key, now() + 75000);
       P.mats[id]++;
       dirty = true;
-      toast(zones[id].mat + " ＋1");
+      toast(zones[id].mat + " ＋1",Artwork.mat(id));
       foley("stone", 1);
       sound("coin");
     });

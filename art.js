@@ -185,6 +185,7 @@ function prepare() {
   createTerrain();
   createWoods();
   settlement();
+  Frontier.setup();
   camps();
   catacomb();
   atmosphere();
@@ -248,12 +249,12 @@ function createTerrain() {
         );
   };
   landMat = land;
-  for (let i = -13; i < 13; i++)
-    for (let j = -13; j < 13; j++) {
+  for (let i = -20; i < 20; i++)
+    for (let j = -20; j < 20; j++) {
       let x = (i + 0.5) * TILE,
         z = (j + 0.5) * TILE;
       if (coast(x, z) < -TILE * 0.8) continue;
-      let t = buildTile(i, j, 4);
+      let t = buildTile(i, j, 6);
       tiles.push({
         i,
         j,
@@ -306,7 +307,7 @@ function createTerrain() {
   let range = mesh(field, ridge, farMat);
   range.castShadow = false;
   Dawn.range(range);
-  range.scale.set(1.72, 1.5, 1.72);
+  range.scale.set(2.24, 1.8, 2.24);
   let plane = new T.PlaneGeometry(3000, 3000);
   plane.rotateX(-PI / 2);
   sea = mesh(
@@ -331,7 +332,7 @@ function createTerrain() {
  vec3 reflection=texture2D(skyTex,vec2(atan(r.z,r.x)/6.283+.46,.50+asin(abs(r.y))*.318)).rgb;
  float fr=pow(1.-clamp(dot(v,n),0.,1.),3.);
  vec3 c=mix(vec3(.016,.29,.32),reflection,.16+.65*fr)+vec3(1.,.93,.72)*pow(max(0.,dot(r,normalize(vec3(.63,.66,-.48)))),94.)*3.;
- float bed=texture2D(depthTex,(pos.xz+.5)/1200.+.5).r;
+ float bed=texture2D(depthTex,(pos.xz+.5)/1920.+.5).r;
  float fringe=smoothstep(.38,.78,bed+.075*ripple.x);
  float surf=1.-smoothstep(.02,.065,abs(bed-.679-.045*sin(clock*2.3+pos.x*.86+pos.z*.46)-ripple.y*.24));
  c=mix(c,vec3(.055,.49,.41),.62*fringe*(1.-fr));
@@ -708,6 +709,7 @@ function createWoods() {
   // 道、家、入口、部族の野営地には木や岩を置かない。
   const clear = [
     ...hubs.map((h) => [h.x, h.z, 12]),
+    ...beacons.map((b) => [b.bx, b.bz, 12]),
     ...gates.map((g) => [g.x, g.z, 7]),
     ...houses.map((h) => [wx(h.x), wz(h.y), 5.5]),
     ...zones.flatMap((z) =>
@@ -718,9 +720,9 @@ function createWoods() {
   ];
   const blocked = (x, z) =>
     clear.some(([a, b, d]) => (a - x) ** 2 + (b - z) ** 2 < d * d);
-  for (let i = 0; i < 43000; i++) {
-    let x = (r() - 0.5) * 1180,
-      z = (r() - 0.5) * 1180,
+  for (let i = 0; i < 85000; i++) {
+    let x = (r() - 0.5) * 1880,
+      z = (r() - 0.5) * 1880,
       a = r(),
       b = r(),
       c = coast(x, z);
@@ -2278,6 +2280,7 @@ function render(t, dt, title = false) {
         }
     } else if (treasure.visible)
       tag(treasure.position, "踏破の宝箱", "#ffe8ae", 1.76);
+    if (!inside) Frontier.draw(p, t);
     drawFoes(p, t, dt);
     drawPeers(p, t, dt);
     drawHazards();

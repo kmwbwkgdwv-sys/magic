@@ -35,7 +35,9 @@ const job = () => jobs[P.jobs.at(-1)],
   jobRank = () => job()?.rank || 0,
   myLine = () => lines[job()?.line],
   areaKey = () => (P.d >= 0 ? "d" + P.d : "z" + Z.id);
-const xpNeed = () => Math.floor(60 + P.lv * 28 + P.lv * P.lv * 0.35);
+// 同レベルの魔物からの報酬は維持し、後半ほど必要量を増やす。
+const xpNeed = (lv = P.lv) =>
+  Math.ceil(Math.floor(60 + lv * 28 + lv * lv * 0.35) * (1.45 + lv * 0.009));
 const spTotal = (lv) => lv - 1 + Math.floor(lv / 5);
 const nextLevel = () => {
   let j = job();
@@ -45,7 +47,8 @@ const nextLevel = () => {
 function fresh(name) {
   return {
     name,
-    worldVersion: 3,
+    beacons: [],
+    worldVersion: 4,
     x: zones[4].x + home.x,
     y: zones[4].y + home.y,
     d: -1,
@@ -104,7 +107,7 @@ function migrate(p) {
     p = {
       ...base,
       ...p,
-      worldVersion: 3,
+      worldVersion: 4,
       equip: worn,
       items: p.items.map(convert),
       learned: base.learned,
@@ -128,6 +131,19 @@ function migrate(p) {
     delete p.pots;
     delete p.ward;
   }
+  // v3座標の原点を新しい地図の中央へ移す。聖堂は独自座標を維持。
+  if (old === 3) {
+    if (p.d < 0) {
+      p.x += 9000;
+      p.y += 9000;
+    }
+    if (p.pin) {
+      p.pin.x += 9000;
+      p.pin.y += 9000;
+    }
+    p.worldVersion = 4;
+  }
+  p.beacons ??= [];
   return p;
 }
 function calc() {
@@ -416,6 +432,9 @@ function reward(e, r) {
       ),
     );
   P.gold += money;
+  const oldBag = P.items.length,
+    beforeGoods = { ...P.goods };
+  let icons = "";
   let msg = "+" + xp + " EXP　+" + money + " G",
     up = gain(xp);
   if (A.killMp) P.mp = Math.min(A.mp, P.mp + A.mp * A.killMp);
@@ -423,13 +442,14 @@ function reward(e, r) {
     let m = Z.id < 9 ? Z.id : Z.gate;
     P.mats[m] += e.boss ? 5 : 1;
     msg += "　" + zones[m].mat;
+    icons += Artwork.mat(m);
   }
   if (e.boss) {
     P.clears[Z.id]++;
     P.chests[Z.id] = true;
     hazards = [];
     shots = [];
-    msg = "踏破！ 北の宝箱へ　+" + money + " G";
+    msg = "踏破！ 北の宝箱へ　" + msg;
     let z = Z.id < 9 ? Z.id : Z.gate;
     if (Math.random() < 0.3 * luck())
       msg +=
@@ -450,7 +470,11 @@ function reward(e, r) {
   }
   if (P.quest === 1 && P.kills === 3) msg += "　村長に報告しよう";
   fly(e, "+" + xp + " EXP", "#8fffd5");
-  toast(msg + up);
+  for (let id in goods)
+    if ((P.goods[id] || 0) > (beforeGoods[id] || 0))
+      icons += Artwork.item(goods[id]);
+  for (let g of P.items.slice(oldBag)) icons += Artwork.gear(g);
+  toast(msg + up, (e.boss ? Artwork.chest : "") + icons);
   save();
 }
 function fly(a, txt, col, size = 19) {
@@ -837,7 +861,7 @@ function cast(id) {
   if (hits.length) sound("impact");
 }
 function act(k) {
-  if (!P || page || P.hp <= 0) return;
+  if (!P || page || P.hp <= 0 || Landscape.portrait()) return;
   if (k === "use") {
     if (nearby?.act === "gather") Stride.gather();
     else if (nearby) show(nearby.act);
@@ -875,11 +899,7 @@ function act(k) {
   if (["hp", "mp", "food", "tool"].includes(k)) quick(k);
 }
 // すぐに使うボタン。足りない量に合う薬を自動で選ぶ。
-function quick(k) {
-  if (k === "tool") {
-    useGood(P.tool);
-    return;
-  }
+function quickList(k) {
   let type = { hp: "heal", mp: "mana", food: "food" }[k],
     lack = {
       hp: 1 - P.hp / A.hp,
@@ -887,6 +907,18 @@ function quick(k) {
       food: 100 - P.food,
     }[k],
     list = Object.values(goods).filter((g) => g.type === type && P.goods[g.id]);
+  return {
+    list,
+    lack,
+    chosen:
+      list.find((g) => g.v >= lack) ||
+      list.at(-1) ||
+      Object.values(goods).find((g) => g.type === type),
+  };
+}
+function quick(k) {
+  if (k === "tool") return useGood(P.tool);
+  const { list, lack, chosen } = quickList(k);
   if (!list.length) {
     toast(
       { hp: "回復薬", mp: "魔力回復薬", food: "食べ物" }[k] +
@@ -900,7 +932,7 @@ function quick(k) {
     );
     return;
   }
-  useGood((list.find((g) => g.v >= lack) || list.at(-1)).id);
+  useGood(chosen.id);
 }
 function useGood(id, commit = false) {
   let g = goods[id];
@@ -1134,6 +1166,7 @@ function update(dt) {
       toast(Z.name + "　Lv." + Z.lv + "〜");
     }
   }
+  Frontier.discover();
   if (held) basic();
   hero.tick += dt;
   if (hero.tick >= 1) {

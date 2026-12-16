@@ -6,10 +6,25 @@
     content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no,viewport-fit=cover"
   />
   <meta name="theme-color" content="#0b1429" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="ASTRAVEIL" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/star-180.png" />
+  <link rel="icon" sizes="192x192" href="icons/star-192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
   <title>ASTRAVEIL ｜ 星渡りの冒険者</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="dawn.css" />
+  <link rel="stylesheet" href="frontier.css" />
   <body>
+    <aside id="rotate7" role="status">
+      <img src="icons/star-180.png" alt="" /><strong>ASTRAVEIL</strong>
+      <svg viewBox="0 0 60 60"><rect x="6" y="21" width="47" height="27" rx="5"/><path d="M47 30v9M10 17Q17 2 36 10L41 14H31M41 14V4" /></svg>
+      <span>画面を横向きにしてください</span>
+      <small>縦向きのロックを解除して、端末を横に傾けます。<br>パソコンではウィンドウの横幅を広げてください。</small>
+      <small id="rotateInfo"></small>
+    </aside>
     <canvas id="view"></canvas><canvas id="ink"></canvas>
     <div id="scrim"></div>
     <div id="loader">ASTRAVEIL　✦　世界を読み込んでいます</div>
@@ -170,6 +185,8 @@
     <script src="party.js"></script>
     <script src="stride.js"></script>
     <script src="tailor.js"></script>
+    <script src="inventory.js"></script>
+    <script src="frontier.js"></script>
     <script src="ui.js"></script>
   </body>
 </html>

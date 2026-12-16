@@ -1,0 +1,104 @@
+"use strict";
+// 2枚のシートから、所持品・商店・ショートカットに同じ絵を表示する。
+const Artwork = (() => {
+  const kinds = Object.keys(goods);
+  function tile(idx, second = false, edge = "#85724b", mark = "") {
+    let col = idx % 5,
+      row = Math.floor(idx / 5);
+    // 行ごとに余白が違うため、切り出し窓の中心を微調整する。
+    let y = (second ? [132, 373, 610, 847, 1087] : [131, 377, 616, 865, 1109])[
+      row
+    ];
+    let x = (second ? [137, 384, 630, 879, 1120] : [134, 381, 628, 875, 1118])[
+      col
+    ];
+    let size = second ? 239 : 238;
+    return (
+      '<i aria-hidden="true" class="itile ' +
+      (second ? "kit" : "food") +
+      '" style="--ix:' +
+      ((x - size / 2) / (1254 - size)) * 100 +
+      "%;--iy:" +
+      ((y - size / 2) / (1254 - size)) * 100 +
+      "%;--edge7:" +
+      edge +
+      '">' +
+      (mark ? "<b>" + mark + "</b>" : "") +
+      "</i>"
+    );
+  }
+  const item = (g) => tile(kinds.indexOf(g.id), false, g.color);
+  const gear = (g) =>
+    tile(
+      g.slot ? 9 + g.slot : (g.wt ?? 0),
+      true,
+      colors[g.rank],
+      g.el ? elements[g.el] : g.relic ? "★" : g.gift ? "✦" : "",
+    );
+  const mat = (i) => tile(15 + i, true, zones[i].tint);
+  const book = (l) =>
+    tile(
+      18 + l.rank,
+      false,
+      ranks[l.rank].color,
+      elements[jobs[l.steps[0]].el],
+    );
+  function quick(pad, g) {
+    if (pad.dataset.image === g.id) return;
+    pad.dataset.image = g.id;
+    pad.children[1].innerHTML = item(g);
+    pad.setAttribute("aria-label", g.name);
+    pad.title = g.name;
+  }
+  return {
+    item,
+    gear,
+    mat,
+    book,
+    quick,
+    coin: tile(22),
+    chest: tile(23),
+    bag: tile(24),
+  };
+})();
+const Landscape = (() => {
+  const portrait = () => innerHeight >= innerWidth;
+  let blocked;
+  const refresh = () => {
+    const stop = portrait();
+    if (stop === blocked) return;
+    blocked = stop;
+    document.body.classList.toggle("portraitOnly", stop);
+    for (let el of document.body.children)
+      if (el.id !== "rotate7" && el.tagName !== "SCRIPT") el.inert = stop;
+    if (stop) {
+      $("rotateInfo").textContent = P
+        ? online
+          ? "マルチプレイ中もワールドの時間は進みます"
+          : "ソロプレイを一時停止しています"
+        : "";
+      document.activeElement?.blur();
+      drag = null;
+      reset();
+      if (P && hero.stride) {
+        hero.stride.ax = hero.stride.az = 0;
+        hero.moving = false;
+        sendPosition(true);
+      }
+    } else if (!loading && P) resize();
+  };
+  window.addEventListener("resize", refresh);
+  window.addEventListener("pageshow", refresh);
+  for (const e of ["keydown", "pointerdown", "click", "submit", "wheel"])
+    window.addEventListener(
+      e,
+      (event) => {
+        if (portrait()) {
+          event.stopImmediatePropagation();
+          event.preventDefault();
+        }
+      },
+      { capture: true, passive: false },
+    );
+  return { portrait, refresh };
+})();

@@ -1,0 +1,303 @@
+#rotate7 {
+  display: none;
+}
+@media (orientation: portrait) {
+  body #rotate7 {
+    display: flex;
+  }
+}
+body #rotate7:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: radial-gradient(ellipse at 50% 42%, #173755, #060c1a 72%);
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  text-align: center;
+  padding: 8vw;
+  color: #f8e2a5;
+  gap: 15px;
+  pointer-events: auto;
+}
+.portraitOnly #rotate7 img {
+  width: min(24vw, 112px);
+  border-radius: 23%;
+  box-shadow: 0 10px 42px #0006;
+}
+#rotate7 strong {
+  font: 600 clamp(20px, 6vw, 28px) Georgia;
+  letter-spacing: 0.16em;
+}
+#rotate7 span {
+  font-size: clamp(15px, 4.8vw, 20px);
+  color: #fff;
+}
+#rotate7 small {
+  font-size: 13px;
+  color: #b7ccdc;
+  line-height: 1.75;
+}
+#rotate7 svg {
+  width: 58px;
+  height: 58px;
+  stroke: #f5cf72;
+  stroke-width: 2;
+  fill: none;
+  margin-top: 23px;
+}
+.itile {
+  background-color: #081120;
+  background-image: url(icons/provisions.webp);
+  background-size: 526.9% 526.9%;
+  background-position: var(--ix) var(--iy);
+  display: inline-block;
+  width: 43px;
+  height: 43px;
+  position: relative;
+  vertical-align: middle;
+  flex: none;
+  margin: 2px 9px 2px 0;
+  border-radius: 9px;
+  box-shadow:
+    0 0 0 1px var(--edge7),
+    0 2px 5px #0007;
+  pointer-events: none;
+}
+.itile.kit {
+  background-image: url(icons/equipment.webp);
+  background-size: 524.7% 524.7%;
+}
+.itile b {
+  position: absolute;
+  right: -2px;
+  bottom: -1px;
+  color: #ffe2ad;
+  background: #0b182bfa;
+  border: 1px solid var(--edge7);
+  border-radius: 5px;
+  font: 700 10px/14px system-ui;
+  padding: 0 2px;
+}
+#panel button .itile {
+  width: 32px;
+  height: 32px;
+  margin: 4px 6px 4px 0;
+}
+#quick button .itile {
+  width: 29px;
+  height: 29px;
+  margin: 0 0 1px;
+  border-radius: 6px;
+  box-shadow: none;
+}
+#quick button {
+  background: #080f1edd;
+}
+#quick button span {
+  display: block;
+  line-height: 11px;
+  font-size: 9px;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#quick button em {
+  top: 1px;
+  bottom: auto;
+  right: 1px;
+  border-radius: 4px;
+  background: #061022c9;
+  padding: 1px 3px;
+}
+#quick button kbd {
+  z-index: 1;
+}
+#quick button strong {
+  line-height: 1;
+}
+#panel .wallet7 .itile {
+  width: 27px;
+  height: 27px;
+  margin-right: 6px;
+}
+#panel .atlas .way7 {
+  font-size: 10px !important;
+  min-width: 22px;
+  min-height: 22px;
+  width: 4%;
+  height: 4%;
+  padding: 0;
+  border-radius: 50%;
+  color: #ffdf8a;
+  border: 1px solid currentColor;
+  background: #102437;
+  line-height: 1;
+}
+#panel .atlas .way7.found7 {
+  color: #89ffe3;
+}
+.route7 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: 10px 0;
+}
+#panel .route7 button {
+  padding: 7px 2px;
+  font-size: 11px;
+}
+@media (max-height: 475px) {
+  .itile {
+    width: 35px;
+    height: 35px;
+  }
+  #quick button .itile {
+    width: 26px;
+    height: 26px;
+  }
+  #help {
+    display: none;
+  }
+}
+
+body.portraitOnly #rotate7 {
+  display: flex;
+}
+#toast .itile {
+  width: 26px;
+  height: 26px;
+  margin: 0 5px 0 0;
+}
+#panel .atlas button.way7 {
+  color: #ffdf8a !important;
+  border-color: #efcc7a !important;
+}
+#panel .atlas button.way7.found7 {
+  color: #89ffe3 !important;
+  border-color: #89ffe3 !important;
+}
+#panel .atlas button.way7:not(.found7) {
+  background: #0a1928;
+}
+#panel .atlas {
+  container-type: inline-size;
+  min-width: 264px;
+}
+.clear7 {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  color: #89ffe3;
+  line-height: 1;
+  background: #122e28;
+  border-radius: 50%;
+  padding: 1px;
+}
+@container (max-width:410px) {
+  #panel .atlas button:not(.deep) {
+    font-size: clamp(8.3px, 3.16cqw, 12px);
+    width: 16.45cqw;
+    padding: 1px 0;
+    line-height: 1.13;
+  }
+  #panel .atlas button.deep {
+    width: 14px;
+    height: 14px;
+    font-size: 9px;
+    min-height: 14px;
+    min-width: 14px;
+  }
+  #panel .atlas button.deep.way7 {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.rack7 {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 7px;
+  margin: 12px 0;
+}
+#panel .rack7 button {
+  min-width: 0;
+  padding: 6px 1px;
+  position: relative;
+  background: linear-gradient(145deg, #1a334b, #081529);
+  border: 1px solid #688aa74f;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 5px;
+}
+#panel .rack7 .itile {
+  height: 49px;
+  width: 49px;
+  margin: 0;
+}
+.rack7 span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: #edf4fa;
+}
+.rack7 em {
+  position: absolute;
+  right: 4px;
+  top: 3px;
+  padding: 1px 4px;
+  background: #0b192bdb;
+  border-radius: 5px;
+  color: #fff0c9;
+  font: 600 11px system-ui;
+}
+#panel .rack7 .picked7 {
+  border: 1px solid #ffde88;
+  box-shadow: 0 0 7px #ffcc6355 inset;
+  background: linear-gradient(145deg, #61451e, #162335);
+}
+.focus7 .row {
+  background: #1b324aba;
+  border-radius: 10px;
+  border: 1px solid #e4bf7045;
+  padding: 12px;
+}
+.focus7 .row button {
+  white-space: nowrap;
+}
+@media (max-height: 520px) {
+  .rack7 {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    margin: 7px 0;
+    gap: 4px;
+  }
+  #panel .rack7 .itile {
+    height: 34px;
+    width: 34px;
+  }
+  #panel .rack7 button {
+    gap: 0;
+    padding: 4px 1px;
+  }
+  .rack7 span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+  }
+  .rack7 em {
+    font-size: 10px;
+    right: 0;
+    top: 0;
+  }
+  .focus7 .row {
+    padding: 5px 8px;
+  }
+  .focus7 .row button {
+    padding: 8px 10px;
+  }
+}
