@@ -1,0 +1,242 @@
+#panel .atlas button.atlas12:not(.deep) {
+  white-space: nowrap;
+  padding: 3px 0;
+  width: 16cqw;
+  line-height: 1.15;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 6px;
+  font-size: clamp(8px, 2.42cqw, 12px);
+  background: #0f1b27da;
+  border: 1px solid #c8d7df81;
+  color: #e7f0f4;
+  box-shadow: 0 2px 6px #05122466;
+}
+#panel .atlas button.atlas12.rim12:not(.deep) {
+  width: 21cqw;
+  color: var(--local);
+  background: #0c1a29e8;
+  border-color: var(--local);
+  font-weight: 600;
+}
+#panel .atlas .atlas12 small {
+  display: block;
+  font:
+    normal 0.87em Georgia,
+    serif;
+  color: #ffdf9f;
+  margin-top: 1px;
+}
+#panel .atlas button.atlas12.here:not(.deep) {
+  box-shadow:
+    0 0 0 1px #ffecc4,
+    0 0 8px #ffaa51aa;
+  border-color: #ffd372;
+  color: #ffe6ae;
+}
+.key12 {
+  font-size: 12px;
+  color: #abc4d9;
+  margin-top: 5px;
+}
+.key12 b {
+  font-size: 16px;
+  color: #f7dfac;
+}
+.voyage12 {
+  display: grid;
+  grid-template-columns: 145px minmax(0, 1fr);
+  gap: 16px;
+  padding: 4px 0;
+}
+.voyage12 nav {
+  display: flex;
+  gap: 6px;
+  flex-direction: column;
+}
+.voyage12 nav button,
+.voyage12 .sets12 button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  line-height: 1.4;
+  padding: 8px;
+  font-size: 13px;
+  min-width: 0;
+}
+.voyage12 small,
+.mix12 small {
+  font-size: 11px;
+  line-height: 1.6;
+}
+.voyage12 button small {
+  display: block;
+  font-size: 10.8px;
+}
+.voyage12 .region12,
+.buy12,
+.quest12,
+.mix12 > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.voyage12 .region12 {
+  border-left: 3px solid var(--t);
+  padding: 9px 12px;
+  background: linear-gradient(95deg, color-mix(in srgb, var(--t) 18%, transparent), transparent);
+  flex-wrap: wrap;
+}
+#panel .voyage12 .region12 h3 {
+  margin: 1px 0;
+  font-size: 20px;
+  color: #fff;
+}
+.voyage12 .region12 button + button {
+  margin-left: 4px;
+}
+.voyage12 h3 span {
+  font-size: 12px;
+  color: #fddda0;
+}
+.voyage12 p,
+.buy12,
+.quest12 {
+  font-size: 12px;
+}
+.sets12,
+.parts12,
+.fauna12 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin-bottom: 7px;
+}
+.parts12 {
+  grid-template-columns: repeat(6, 1fr);
+}
+.voyage12 .parts12 button {
+  font-size: 12px;
+  padding: 5px 1px;
+  min-width: 0;
+}
+.fauna12 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.fauna12 span {
+  padding: 3px 7px;
+  background: #0a172d91;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.fauna12 small {
+  color: #ffdf9f;
+}
+.quest12,
+.buy12,
+.mix12 {
+  border-bottom: 1px solid #d8cbad30;
+  padding: 8px 0;
+}
+.quest12 > small,
+.quest12 button,
+.buy12 button {
+  flex-shrink: 0;
+}
+.mix12 {
+  padding: 10px;
+  background: #0914217d;
+  margin: 10px 0;
+  font-size: 12px;
+}
+.mix12 > div {
+  margin-top: 6px;
+}
+.spots12 {
+  display: flex;
+  gap: 3px;
+  margin-right: auto;
+}
+.spots12 i {
+  height: 6px;
+  width: 14px;
+  background: #304254;
+}
+.spots12 i:nth-child(even) {
+  margin-right: 4px;
+}
+.spots12 .lit12 {
+  background: #edc783;
+}
+@media (max-width: 900px), (max-height: 490px) {
+  .voyage12 {
+    grid-template-columns: 116px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .voyage12 nav button,
+  .voyage12 .sets12 button {
+    font-size: 12px;
+    padding: 5px;
+  }
+  .voyage12 .region12 {
+    padding: 6px;
+    gap: 3px;
+  }
+  .voyage12 button {
+    font-size: 11.5px;
+    padding: 6px;
+  }
+  .voyage12 h3 {
+    margin: 9px 0 5px;
+  }
+  .voyage12 .buy12 {
+    flex-wrap: wrap;
+  }
+  .voyage12 button small {
+    font-size: 10px;
+  }
+  .voyage12 .parts12 button {
+    font-size: 10.8px;
+  }
+}
+@media (max-width: 670px) {
+  .voyage12 {
+    display: block;
+  }
+  .voyage12 nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin-bottom: 8px;
+  }
+  .voyage12 nav button {
+    font-size: 11px;
+  }
+}
+
+#panel[data-page="outer"] {
+  width: min(910px, 100%);
+}
+#panel .voyage12 .region12 button {
+  font-size: 12px;
+  min-width: 0;
+  padding: 7px 9px;
+}
+.voyage12 .sets12 button small {
+  line-height: 1.4;
+}
+@container (max-width:375px) {
+  #panel .atlas button.atlas12:not(.deep) {
+    font-size: clamp(7.5px, 2.66cqw, 10px);
+    padding: 2px 0;
+  }
+}
+
+.guide12 {
+  display: inline-block;
+  color: #ffe0a3;
+  padding: 8px 0;
+  text-underline-offset: 4px;
+}

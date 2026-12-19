@@ -43,7 +43,7 @@ const Stride = (() => {
     if (avatar) avatar.userData.walk = null;
   };
   function command(k) {
-    if (!P || page) return;
+    if (!P || page || hero.chant) return;
     if (k === "view") first = !first;
     if (k === "aim") aim = !aim;
     hero.stride.aim = first || aim;
@@ -53,7 +53,7 @@ const Stride = (() => {
     }
     if (k === "duck") crouch = !crouch;
     if (k === "reload") {
-      if (P.equip[0].wt !== 3) return toast("弓を装備すると矢をつがえます");
+      if (Temper.active(P.equip[0]).wt !== 3) return toast("弓を装備すると矢をつがえます");
       if (hero.stride.clip === "idle") reload();
     }
     if (k === "gather") gather();
@@ -74,7 +74,7 @@ const Stride = (() => {
           "pressed",
           !!{ aim, duck: crouch, pace: pace === 2, view: first }[a],
         );
-        if (a === "reload") b.hidden = P.equip[0].wt !== 3;
+        if (a === "reload") b.hidden = Temper.active(P.equip[0]).wt !== 3;
       });
     $("posture").textContent =
       (aim ? "構え ・ " : "") + (first ? "一人称" : "三人称");
@@ -266,7 +266,7 @@ const Stride = (() => {
     const ix = Math.round(p.x / 9),
       iz = Math.round(p.z / 9);
     let key = ix + "." + iz;
-    if (P.d >= 0 || cooldown.get(key) > now()) return;
+    if (P.d >= 0 || cooldown.get(key) > now() || inTown(ix * 9, iz * 9, 1)) return;
     let x = ix * 9 + 2.1,
       z = iz * 9 + 1.4,
       y = height(x, z);
@@ -351,7 +351,10 @@ const Stride = (() => {
       let x = ix * 9 + 2.1,
         z = iz * 9 + 1.4,
         y = height(x, z);
-      m.visible = y >= 0.14 && !(cooldown.get(ix + "." + iz) > now());
+      m.visible =
+        y >= 0.14 &&
+        !inTown(ix * 9, iz * 9, 1) &&
+        !(cooldown.get(ix + "." + iz) > now());
       m.position.set(x, y, z);
       if (m.visible && p.distanceTo(m.position) < 4.4)
         tag(m.position, "採取　" + Z.mat, "#b8ffdc", 0.68, 12);
@@ -601,8 +604,11 @@ const Stride = (() => {
     let wind = attack ? smooth(0, 0.25, k) * smooth(0.48, 0.27, k) : 0,
       hit = attack ? smooth(0.23, 0.43, k) * smooth(0.98, 0.49, k) : 0;
     let bow = m.clip === "shoot",
+      axe9 = m.clip==="attack" && u.heavy9, thrust9=m.clip==="attack"&&m.wt===6,
       reload = m.clip === "reload" ? peak : 0,
       tool = m.clip === "tool" ? peak : 0;
+    if(axe9){wind=smooth(0,.38,k)*smooth(.61,.38,k);hit=smooth(.4,.6,k)*smooth(1,.63,k)}
+
     let turn = delta(m.aim, a),
       upper = attack ? delta(m.angle, a) : turn;
     w.turn = follow(
@@ -624,7 +630,7 @@ const Stride = (() => {
         0.19 * prep +
         0.55 * roll +
         inhale,
-      w.turn - 0.14 * step + (bow ? 0.21 : 0.57) * hit - 0.47 * wind,
+      w.turn - 0.14 * step + (bow ? 0.21 : axe9?.93:thrust9?.12:0.57) * hit - (axe9?.88:.47) * wind,
       -m.lean - 0.034 * step + roll * 0.31,
       "YXZ",
     );
@@ -669,6 +675,14 @@ const Stride = (() => {
           elbow = -1.39 - 0.56 * wind + 0.45 * hit;
         }
       }
+      if(axe9&&r){shoulder-=.46*wind+.27*hit;elbow-=.26*wind}
+      if(thrust9&&r){shoulder=lerp(shoulder,-1.48,hit);elbow=lerp(elbow,-.06,hit)}
+      if (m.clip === "chant") {
+        // 両腕を掲げ、言葉に合わせてゆっくり揺らす。
+        let lift2 = smooth(0, 0.14, k) * (1 - smooth(0.97, 1, k));
+        shoulder = lerp(shoulder, (r ? -1.72 : -1.92) + 0.07 * sin(t * 4 + d), lift2);
+        elbow = lerp(elbow, -0.62 + 0.08 * sin(t * 3.1 + d), lift2);
+      }
       b.arm.rotation.set(
         shoulder - rig.rotation.x * 0.69,
         r ? -0.37 * hit + 0.44 * wind : 0.58 * peak * +use,
@@ -679,6 +693,16 @@ const Stride = (() => {
     }
     u.prop.rotation.x =
       (m.wt === 3 ? 1.5 : localFirst ? 1.12 : 0.47) + 0.43 * hit - 0.27 * wind;
+    if(thrust9)u.prop.rotation.x=lerp(u.prop.rotation.x,1.36,hit);
+    // 待機中は大きな武器を外へ逃がし、構えと攻撃では元の狙いに戻す。
+    const broad = [0,1,2,4,6,8].includes(m.wt);
+    const free = broad && !attack && !m.stance && m.clip!=="chant" && !roll;
+    w.carry=follow(w.carry??+free,+free,attack?28:13,dt);
+    const outward=(localFirst ? (attack ? 0 : .24) : (u.heavy9?.64:.49)*w.carry);
+    u.prop.rotation.y=broad ? outward : 0;
+    u.prop.rotation.z=broad ? (localFirst?.32:.68)*outward+.21*wind : 0;
+    if(!localFirst&&broad)u.prop.rotation.x+=w.carry*(u.heavy9?.32:.45)*(1-.39*run);
+
     u.drink.visible = use && k < 0.9;
     u.ration.visible = m.clip === "eat";
     u.flask.visible = m.clip === "drink";
@@ -697,7 +721,8 @@ const Stride = (() => {
     cloak.rotation.set(w.flow, 0.127 * step - m.lean * 0.56, -0.088 * step);
     Dawn.drape(cloak, t, run + 0.25 * dash);
     Tailor.move(u, m, t, step, w, hit + wind);
-    for (let part of u.hiddenParts) part.visible = !localFirst;
+    for (let part of u.hiddenParts)
+      part.visible = !localFirst && part.userData.full !== false;
     if (localFirst) {
       rig.rotation.y *= 0.22;
       for (let b of limbs) {
@@ -738,7 +763,7 @@ const Stride = (() => {
         kneel: s.prep,
         z: hero.z / U,
         roll: hero.dodge,
-        wt: P.equip[0].wt,
+        wt: Temper.active(P.equip[0]).wt,
       },
       true,
     );

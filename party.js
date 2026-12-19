@@ -17,20 +17,29 @@ const Party = (() => {
     const h = active ? hero : null,
       s = h?.stride;
     const n = (x, q = 100) => Math.round((x || 0) * q) / q;
+    // ワールドの広さを通信上の0〜48000に正規化。聖堂の座標系は従来通り。
+    const scale = p.d < 0 ? 48000 / SPAN : 1;
     return {
       uid,
       sid,
       at: fb.serverTimestamp(),
       name: p.name,
       lv: p.lv,
-      x: n(p.x, 10),
-      y: n(p.y, 10),
+      x: n(p.x * scale, 10),
+      y: n(p.y * scale, 10),
       d: p.d,
       dir: h?.dir || 1,
+      fit: Wardrobe.fitOf(p),
+      sp: active ? Arcana.word.id : 0,
+      sn: active ? Arcana.word.n : 0,
+      sx: active ? Math.round(Arcana.word.x * scale) : 0,
+      sy: active ? Math.round(Arcana.word.y * scale) : 0,
+      mel: (h?.chant && skills[h.chant.id].el) || 0,
+      rb: active ? Raid.signal() : "",
       job: jobs[p.jobs.at(-1)]?.type ?? -1,
       jid: p.jobs.at(-1) ?? -1,
-      wt: p.equip[0]?.wt ?? 0,
-      el: p.equip[0]?.el || 0,
+      wt: Temper.active(p.equip[0])?.wt ?? 0,
+      el: Temper.active(p.equip[0])?.el || 0,
       angle: n(h?.angle),
       body: n(s?.yaw ?? h?.angle),
       aim: n(cameraYaw),
@@ -62,7 +71,10 @@ const Party = (() => {
   function receive(v) {
     let others = {};
     for (let a of Object.values(v || {}))
-      if (occupied(a) && a.uid !== uid) others[a.sid] = a;
+      if (occupied(a) && a.uid !== uid) {
+        const k = a.d < 0 ? SPAN / 48000 : 1;
+        others[a.sid] = { ...a, x: a.x * k, y: a.y * k, sx: a.sx * k, sy: a.sy * k };
+      }
     peers = others;
     peersAt = 0;
   }
@@ -73,10 +85,8 @@ const Party = (() => {
     sid ||= fb.push(seats).key;
     let options = Array.from({ length: capacity }, (_, i) => i);
     let mine = options.find((i) => occupied(state[i]) && state[i].uid === uid);
-    if (mine != null && state[mine].sid !== sid)
-      throw { code: "world/duplicate" };
-    let choices =
-      mine != null ? [mine] : options.filter((i) => !occupied(state[i]));
+    if (mine != null && state[mine].sid !== sid) throw { code: "world/duplicate" };
+    let choices = mine != null ? [mine] : options.filter((i) => !occupied(state[i]));
     let denied;
     for (let index of choices) {
       if (ticket !== claiming) throw { code: "network/timeout" };
@@ -154,13 +164,7 @@ const Party = (() => {
   // 直近のスナップショットを約110ms遅らせ、角度は短い方向へ補間する。
   function sample(g, a) {
     let list = (g.frames ??= []);
-    if (
-      list.length &&
-      (distance(a, list.at(-1)) > 260 ||
-        list.at(-1).d !== a.d ||
-        a.at - list.at(-1).at > 550)
-    )
-      list.length = 0;
+    if (list.length && (distance(a, list.at(-1)) > 260 || list.at(-1).d !== a.d || a.at - list.at(-1).at > 550)) list.length = 0;
     if (!list.length || a.at > list.at(-1).at) list.push(a);
     else if (a.at === list.at(-1).at) list[list.length - 1] = a;
     let time = now() - 110;
@@ -169,28 +173,13 @@ const Party = (() => {
       v = list[1] || u,
       k = clamp((time - u.at) / Math.max(1, v.at - u.at), 0, 1),
       m = { ...(k < 0.5 ? u : v) };
-    for (let key of [
-      "x",
-      "y",
-      "z",
-      "vy",
-      "vx",
-      "vz",
-      "duck",
-      "lean",
-      "roll",
-      "kneel",
-      "pitch",
-    ])
-      m[key] = lerp(u[key], v[key], k);
-    for (let key of ["aim", "angle", "body"])
-      m[key] = lerpAngle(u[key], v[key], k);
+    for (let key of ["x", "y", "z", "vy", "vx", "vz", "duck", "lean", "roll", "kneel", "pitch"]) m[key] = lerp(u[key], v[key], k);
+    for (let key of ["aim", "angle", "body"]) m[key] = lerpAngle(u[key], v[key], k);
     if (u.seq === v.seq) m.phase = lerp(u.phase, v.phase, k);
     let extra = clamp((time - v.at) / 1000, 0, 0.085);
     m.x += v.vx * U * extra;
     m.y += v.vz * U * extra;
-    if (m.life)
-      m.phase = clamp(m.phase + Math.max(0, time - v.at) / 1000 / m.life, 0, 1);
+    if (m.life) m.phase = clamp(m.phase + Math.max(0, time - v.at) / 1000 / m.life, 0, 1);
     return m;
   }
   return { position, claim, receive, connection, lost, release, sample };

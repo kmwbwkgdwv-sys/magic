@@ -75,8 +75,8 @@ const Tailor = (() => {
         s.fragmentShader
           .replace(
             "#include <roughnessmap_fragment>",
-            `vec4 channel=id==1.?vec4(1,0,0,0):id==2.?vec4(0,1,0,0):id==8.?vec4(0,0,1,0):vec4(0,0,0,1);
-       vec2 weave=tc*(id==9.?9.:id==2.?2.5:id==8.?3.6:4.);
+            `vec4 channel=id==1.?vec4(1,0,0,0):alloy?vec4(0,1,0,0):id==8.?vec4(0,0,1,0):vec4(0,0,0,1);
+       vec2 weave=tc*(id==9.?9.:alloy?2.5:id==8.?3.6:4.);
        float ht=dot(texture2D(finishMap,weave),channel);
        float grain=ht-.5;
        float mark=texture2D(rockTexture,tc*2.13).g*2.+.21*sin(37.*tc.y+tc.x*11.)+.11*grain;
@@ -102,7 +102,7 @@ const Tailor = (() => {
        vec3 r1=cross(dp2,normal),r2=cross(normal,dp1);
        float det=dot(dp1,r1);
        vec3 grad=sign(det)*(dFdx(ht)*r1+dFdy(ht)*r2);
-       float micro=id==9.?.00072:id==8.?.0023:id==2.?.0014:.002;
+       float micro=id==9.?.00072:id==8.?.0023:alloy?.00105:.002;
        normal=normalize(normal-grad*(micro/max(abs(det),.00000001)));
        `,
           )
@@ -117,11 +117,10 @@ const Tailor = (() => {
     let u = o.userData,
       { rig, limbs, cloak } = u;
     let env = (u.finish = {
-      condition: { value: new T.Vector4() },
+      condition: { value: new T.Vector4(0, 0, 0, 0) },
       base: { value: 0 },
     });
     patch(surface, env, 0);
-    patch(u.fabric, env, 8);
     patch(cloak.children[0].material, env, 8);
     let straps = (u.straps = []);
     const leather = mat(0x613721, null, { side: T.DoubleSide }),
@@ -198,6 +197,7 @@ const Tailor = (() => {
       );
       g.scale.y = 1 - 0.15 * m.duck - 0.07 * hit + 0.013 * sin(t * 4.6);
     }
+    if (!u.cloak.children[0].visible) return;
     let c = u.cloak.children[0].geometry,
       p = c.attributes.position;
     for (let i = 0; i < p.count; i++) {

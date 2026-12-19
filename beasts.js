@@ -9,121 +9,7 @@ const skinMat = new T.MeshStandardMaterial({
 const tinted = (hex, to, k) =>
   new T.Color(hex).lerp(new T.Color(to), k).getHex();
 
-// ---- 武器 ----
-function weaponModel(type) {
-  let g = new T.Group(),
-    shine = mat(0xffffff, null, { emissive: 0x88aaff, emissiveIntensity: 0.7 });
-  g.userData.shine = shine;
-  const blade = (len, w, z = 0.137) => {
-    let b = rod(g, steel, [0, 0, z], [0, 0, z + len], w, 0.002, 4);
-    b.scale.x = 0.32;
-    let c = rod(g, shine, [0, 0, z], [0, 0, z + len * 0.82], w * 0.3, 0.002, 4);
-    c.scale.x = 1.25;
-  };
-  if (type === 0) {
-    rod(g, rawhide, [0, 0, -0.17], [0, 0, 0.139], 0.023);
-    rod(g, gold, [0, -0.142, 0.131], [0, 0.142, 0.131], 0.022);
-    oval(g, gold, 0, 0, -0.19, 0.035, 0.035, 0.035);
-    blade(0.94, 0.056);
-  } else if (type === 1 || type === 4) {
-    rod(g, wood, [0, 0, -0.75], [0, 0, 0.72], 0.022, 0.03);
-    if (type === 1) {
-      part(g, gems, shine, 0, 0, 0.88, 0.09, 0.09, 0.15);
-      for (let i = 0; i < 4; i++) {
-        let a = (i * PI) / 2;
-        rod(
-          g,
-          gold,
-          [cos(a) * 0.03, sin(a) * 0.03, 0.66],
-          [cos(a) * 0.13, sin(a) * 0.13, 0.9],
-          0.016,
-          0.006,
-        );
-      }
-    } else {
-      let t = mesh(
-        g,
-        new T.TorusGeometry(0.13, 0.018, 8, 26),
-        gold,
-        0,
-        0,
-        0.86,
-      );
-      t.rotation.y = PI / 2;
-      oval(g, shine, 0, 0, 0.86, 0.055, 0.055, 0.055);
-    }
-  } else if (type === 2) {
-    rod(g, rawhide, [0, 0, -0.12], [0, 0, 0.1], 0.021);
-    rod(g, gold, [0, -0.07, 0.1], [0, 0.07, 0.1], 0.017);
-    blade(0.46, 0.046, 0.1);
-  } else if (type === 3) {
-    for (let d of [-1, 1]) {
-      rod(g, wood, [0, 0, 0.04], [0, d * 0.4, -0.03], 0.027, 0.02);
-      rod(g, wood, [0, d * 0.4, -0.03], [0, d * 0.62, -0.2], 0.02, 0.008);
-      rod(g, rawhide, [0, d * 0.62, -0.2], [0, 0, -0.24], 0.005);
-    }
-    oval(g, shine, 0, 0, 0.07, 0.035, 0.06, 0.03);
-  } else if (type === 5) {
-    oval(g, metal, 0, 0, 0.02, 0.09, 0.1, 0.11);
-    for (let i = 0; i < 3; i++)
-      rod(
-        g,
-        steel,
-        [(i - 1) * 0.045, 0.02, 0.08],
-        [(i - 1) * 0.05, 0.02, 0.3],
-        0.02,
-        0.002,
-      );
-    oval(g, shine, 0, 0.085, 0.03, 0.035, 0.03, 0.04);
-  } else if (type === 6) {
-    rod(g, wood, [0, 0, -0.85], [0, 0, 0.95], 0.022);
-    blade(0.42, 0.07, 0.95);
-    for (let d of [-1, 1])
-      rod(g, steel, [0, 0, 0.98], [0, d * 0.16, 1.12], 0.025, 0.004);
-  } else if (type === 7) {
-    box(g, leather, 0, 0.02, 0.1, 0.3, 0.06, 0.24);
-    box(g, rawhide, 0, 0.055, 0.1, 0.28, 0.03, 0.22);
-    part(g, gems, shine, 0, 0.26, 0.1, 0.06, 0.1, 0.06);
-  } else if (type === 8) {
-    rod(g, wood, [0, 0, -0.25], [0, 0, 0.62], 0.025);
-    box(g, metal, 0, 0, 0.66, 0.15, 0.4, 0.17);
-    for (let d of [-1, 1]) box(g, gold, 0, d * 0.2, 0.66, 0.17, 0.035, 0.19);
-    oval(g, shine, 0, 0, 0.77, 0.05, 0.05, 0.04);
-  } else {
-    for (let d of [-1, 1])
-      rod(g, gold, [0, d * 0.1, -0.1], [0, d * 0.21, 0.38], 0.022, 0.015);
-    rod(g, gold, [0, -0.2, 0.36], [0, 0.2, 0.36], 0.016);
-    for (let i = 0; i < 4; i++)
-      rod(
-        g,
-        shine,
-        [0, (i - 1.5) * 0.05, -0.08],
-        [0, (i - 1.5) * 0.09, 0.36],
-        0.004,
-      );
-    oval(g, wood, 0, 0, -0.1, 0.05, 0.13, 0.05);
-  }
-  return batch(g);
-}
-// 持っている武器の種類に合わせて手元を差し替える。
-function arm(o, type, el = 0) {
-  let prop = o.userData.prop;
-  if (prop.userData.type !== type) {
-    for (let c of prop.children.slice()) prop.remove(c);
-    o.userData.arms ??= {};
-    prop.add((o.userData.arms[type] ??= weaponModel(type)));
-    prop.userData.type = type;
-    prop.userData.el = -1;
-  }
-  if (prop.userData.el !== (el || 0)) {
-    prop.userData.el = el || 0;
-    let m = prop.children[0].userData.shine,
-      c = el ? elementColors[el] : "#9fb8d8";
-    m.color.set(c);
-    m.emissive.set(c);
-    m.emissiveIntensity = el ? 1.1 : 0.35;
-  }
-}
+// ---- 魔物の武器 ----
 function foeWeapon(p, look) {
   let k = look.size || 1;
   if (look.arm === "bow") {
@@ -249,9 +135,18 @@ function bake(root) {
     for (let o of n.children.slice()) {
       if (!o.isMesh || o.userData.keep) continue;
       o.updateMatrix();
-      let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      let g = o.geometry.clone();
+      // 頂点を共有したまま結合し、メモリと頂点処理を抑える。
+      if (!g.index)
+        g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
       g.applyMatrix4(o.matrix);
-      g.deleteAttribute("uv");
+      for (let k of Object.keys(g.attributes))
+        if (k !== "position" && k !== "normal") g.deleteAttribute(k);
+      // 左右反転した部品は面の向きを戻す。
+      if (o.matrix.determinant() < 0) {
+        let ix = g.index.array;
+        for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]];
+      }
       let glow =
           o.material.emissiveIntensity > 0.9 &&
           o.material.emissive.getHex() > 0,
@@ -323,6 +218,7 @@ function relink(o) {
     "armR",
     "neck",
     "halo",
+    "astral",
     "jaw",
   ])
     u.joints[n] = get(n);
@@ -632,7 +528,7 @@ const bossLook = [
         size: 1.3,
       },
       (rig) => {
-        oval(rig, mat(0x86a552), 0, 0.12, 0.1, 0.25, 0.25, 0.2);
+        oval(rig, Sculpt.finish(0x3e2923,1), 0, 0.12, 0.065, 0.239, 0.24, 0.169);
         for (let d of [-1, 1])
           rod(
             rig,
@@ -643,8 +539,7 @@ const bossLook = [
             0.002,
             5,
           );
-        box(rig, mat(0x8c2330), 0, -0.1, -0.24, 0.6, 1.05, 0.03).rotation.x =
-          0.16;
+
       },
     ),
   () =>
@@ -804,30 +699,8 @@ const bossLook = [
             4,
           );
         }
-        box(
-          rig,
-          mat(0x1a0f2b, null, { side: T.DoubleSide }),
-          0,
-          -0.2,
-          -0.25,
-          0.75,
-          1.35,
-          0.03,
-        ).rotation.x = 0.2;
         let orbs = group(rig, 0, 0.2, -0.1);
         orbs.name = "orbs";
-        for (let i = 0; i < 5; i++) {
-          let a = (i / 5) * TAU;
-          rod(
-            orbs,
-            i % 2 ? steel : abyssGlass,
-            [cos(a) * 1.05, -0.35, sin(a) * 1.05],
-            [cos(a) * 1.05, 0.75, sin(a) * 1.05],
-            0.07,
-            0.003,
-            4,
-          );
-        }
       },
     ),
 ];
@@ -837,6 +710,7 @@ const protos = {},
 let drawn = {},
   built = false;
 function species(e) {
+  if(e.rim!==undefined)return "rim"+e.rim+"_"+e.kind;
   if (e.boss) return "boss" + e.zone;
   let z = e.zone > 8 ? realms[e.zone].gate : e.zone;
   return [
@@ -861,6 +735,8 @@ function buildSpecies(key, e) {
               : spirit(z);
   if (o.userData.human || o.userData.kind === "golem") Dawn.adorn(o, e, z);
   if (e.boss && o.userData.human) Fauna.lord(o, e.zone);
+  Regalia.enemy(o,e,z);
+  if(e.rim!==undefined)Outlands12.adorn(o,e);
   scene.remove(o);
   return bake(o);
 }
@@ -924,6 +800,11 @@ function poseFoe(o, e, t) {
     animateHuman(o, t + e.phase, f * 0.9, 0, hit, 0, raise);
     if (e.boss) {
       let arm = u.limbs[1].arm;
+      u.limbs[0].arm.rotation.z-=.148;
+      for(let b of u.limbs)b.hip.rotation.z=b.d*.109;
+      if(e.zone!==4)arm.rotation.x-=.26*(1-raise);
+      if(e.zone===12)u.limbs[1].elbow.rotation.x-=.425*(1-raise);
+
       arm.rotation.z += (e.zone === 4 ? 0.58 : 0.2) * (1 - raise * 0.63);
       if (e.zone === 4) arm.rotation.y = 0.7;
     }
@@ -937,6 +818,7 @@ function poseFoe(o, e, t) {
     u.rig.rotation.z = 0.019 * sin(t * 1.4);
     u.rig.position.y += 0.015 * sin(t * 2.1);
   }
+  if(j.astral)j.astral.rotation.z=t*(e.zone===12?-.116:.094)+raise*.165;
   if (j.swirl) j.swirl.rotation.y = t * 7;
   if (j.halo) j.halo.rotation.y = t * 0.7;
   if (j.orbs) j.orbs.rotation.y = t * (e.boss ? 1.1 : 1.9);
@@ -1046,7 +928,7 @@ function drawFoes(p, t, dt) {
     o.position.copy(q);
     let size = e.boss
       ? bossSize[Z.id]
-      : e.size * (e.kind === 0 ? (o.userData.gob ? 0.86 : 1) : 1);
+      : e.size * (e.captain ? 1.16 : 1) * (e.kind === 0 ? (o.userData.gob ? 0.86 : 1) : 1);
     o.scale.setScalar(size);
     o.rotation.set(
       0,
@@ -1147,7 +1029,7 @@ function drawPeers(p, t, dt) {
       let spare = [...friends.entries()].find(([k]) => !peers[k]);
       if (spare) friends.delete(spare[0]);
       g = {
-        o: spare?.[1].o || humanoid("hero", a.job),
+        o: spare?.[1].o || Wardrobe.actor(),
         x: a.x,
         y: a.y,
         ang: a.angle || 0,
@@ -1161,13 +1043,12 @@ function drawPeers(p, t, dt) {
     g.y = m.y;
     let o = g.o,
       q = point(g),
-      c = palette[a.job] ?? palette[0],
       j = jobs[a.jid];
     o.visible = true;
-    o.userData.fabric.color.setHex(c);
-    o.userData.cloak.children[0].material.color.setHex(c);
-    vestments(o, j);
-    arm(o, m.wt, m.el);
+    Wardrobe.dress(o, String(a.fit || ""), m.wt, m.el);
+    if (m.clip === "chant")
+      Arcana.circle(key, q, clamp(m.phase, 0, 1), a.mel || 0, a.life > 2.5);
+    Arcana.hear(a, g);
     Stride.pose(o, q, t, dt, m);
     shadow(q, 1.31);
     tag(

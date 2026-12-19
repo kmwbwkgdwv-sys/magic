@@ -637,7 +637,19 @@ jobs.forEach((j) => {
         : word + kindWord[kind] + typeWord[j.type],
       mp: Math.round((8 + j.power * 6) * t.mp),
       cd: t.cd,
-      power: scale * t.power * (t.ult ? 1 : kindFactor[kind]),
+      // 魔法系統の奥義と、3次職以降の大技には詠唱が要る。その分だけ威力が高い。
+      chant: !magic
+        ? 0
+        : t.ult
+          ? [1.2, 1.6, 2, 2.4][j.power]
+          : i === 5 && j.power > 1
+            ? j.power * 0.4
+            : 0,
+      power:
+        scale *
+        t.power *
+        (t.ult ? 1 : kindFactor[kind]) *
+        (magic && t.ult ? 1.35 : magic && i === 5 && j.power > 1 ? 1.25 : 1),
       need: t.ult
         ? j.line === undefined
           ? levels[j.tier] + (j.hero ? 0 : 5)
@@ -860,13 +872,6 @@ function inCrypt(x, y) {
     ([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d,
   );
 }
-const village = [
-  { x: 2750, y: 2213, name: "村長 ガルド", act: "elder" },
-  { x: 2520, y: 2390, name: "道具屋", act: "shop", house: 1 },
-  { x: 2880, y: 2560, name: "転職の神殿", act: "job", house: 1 },
-  { x: 2520, y: 2590, name: "武器屋", act: "smith", house: 1 },
-  { x: 2700, y: 2640, name: "競売所", act: "auction", house: 1 },
-];
 const roleTable = {
   grunt: { suffix: "", hp: 1, atk: 1, range: 64, speed: 112, size: 1 },
   archer: { suffix: "の射手", hp: 0.7, atk: 0.85, range: 280, speed: 104, size: 0.94 },

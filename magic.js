@@ -125,11 +125,12 @@ const Magic = (() => {
       shards,
       spark,
       seal: sprite(disk),
+      inner9:sprite(disk),
       column: sprite(ray),
       arcs: [sprite(cut), sprite(cut), sprite(cut)],
     };
   }
-  function spawn(where, r, col, style, el = 0, angle = 0, combo = 0) {
+  function spawn(where, r, col, style, el = 0, angle = 0, combo = 0, halfSpan=1.48) {
     if (!flash) init();
     let i = slot++ % (low ? 5 : 9),
       q = (fxPool[i] ??= make());
@@ -142,6 +143,7 @@ const Magic = (() => {
       angle,
       combo,
       start: clock,
+      halfSpan,
       len: melee
         ? 295
         : ult
@@ -198,7 +200,7 @@ const Magic = (() => {
       let fade = 1 - smooth(0.33, 1, k),
         a = 1 - (1 - phase) ** 3;
       let spread = r * (ult ? 0.84 + 0.16 * a : 0.47 + 0.53 * a);
-      let l = melee ? 2 : (ult ? 21 : 10) * flashK;
+      let l = melee ? 5*flashK : (ult ? 21 : 10) * flashK;
       if (!low && !opt.softFx && l > flash.intensity) {
         flash.color.copy(seal.material.color);
         flash.position.copy(root.position);
@@ -209,6 +211,15 @@ const Magic = (() => {
       seal.scale.setScalar(spread);
       seal.rotation.y = k * (voided ? -1.35 : 1.35);
       seal.material.opacity = strength * fade * (ult ? 0.56 : 0.49);
+      let inner=q.inner9;
+      inner.visible=!melee&&!echo&&!opt.softFx&&!low;
+      if(inner.visible){
+        inner.position.y=.085+.06*sin(phase*PI);
+        inner.rotation.y=-seal.rotation.y*1.62+PI*.25;
+        inner.scale.setScalar(spread*(.58+.12*sin(phase*PI)));
+        inner.material.color.copy(seal.material.color).lerp(new T.Color(0xffedd4),.46);
+        inner.material.opacity=fade*(ult?.47:.29)
+      }
       column.visible = !melee && !echo;
       let width = spread * (ult ? 0.68 : heal ? 0.88 : wind ? 0.92 : 0.43);
       column.scale.set(
@@ -224,25 +235,32 @@ const Magic = (() => {
         let o = arcs[j],
           dir = combo === 1 ? -1 : 1;
         o.visible = melee
-          ? j < 1 + Number(combo === 2)
+          ? j < (opt.softFx?1:2+Number(combo===2))
           : !echo && j < (ult || wind ? 3 : 2);
         if (!o.visible) continue;
+        // 始点と終点を武器の振り幅に合わせる。共有ジオメトリを変更しない。
+        if(melee){
+          let segments=clamp(Math.round(48*q.halfSpan/1.59),3,48);
+          if(!o.userData.sliced)o.userData.sliced=cut[0].clone();
+          o.geometry=o.userData.sliced;
+          o.geometry.setDrawRange(Math.floor((48-segments)/2)*6,segments*6);
+        }else o.geometry=cut[0];
         o.position.y = melee
-          ? 0.93
+          ? 0.91+j*.042
           : 0.26 + j * 0.41 + phase * (heal ? 1.25 : 0.6);
         o.scale.setScalar(
-          melee ? (0.55 + 0.48 * a) * r : spread * (1 - j * 0.135),
+          melee ? (0.7 + 0.31 * a-j*.085) * r : spread * (1 - j * 0.135),
         );
         o.rotation.set(
-          melee ? dir * 0.28 - j * 0.45 : 0.08 * cos(3 * j),
+          melee ? dir * 0.28 - j * 0.14 : 0.08 * cos(3 * j),
           melee
-            ? -angle + dir * (0.76 - 1.6 * k) + j * 0.58
+            ? -angle + dir * (0.24 - .52 * k) + j * 0.12
             : j * 2.09 + phase * (voided ? -7 : 7),
           melee ? 0.085 : 0.061 * sin(j),
           "YXZ",
         );
         o.material.opacity =
-          strength * fade * (melee ? 0.78 : wind ? 0.53 : 0.35);
+          strength * fade * (melee ? (j===0?.96:.5) : wind ? 0.53 : 0.35);
       }
       shards.visible = !melee && !echo;
       if (shards.visible) {
@@ -302,7 +320,9 @@ const Magic = (() => {
     for (let q of fxPool) if (q) q.root.visible = false;
     if (flash) flash.intensity = 0;
   }
-  return { init, spawn, tick, clear };
+  const sigil = () => (flash || init(), disk[1]);
+  const streak = () => (flash || init(), ray[1]);
+  return { init, spawn, tick, clear, sigil, streak };
 })();
 
 function skillArt(s) {
@@ -319,10 +339,18 @@ function skillArt(s) {
     "M5 5L13 8L10 14L17 16L12 25L24 13L17 10L22 5",
     "M3 21L17 7L14 15L27 8L15 24L17 17Z",
     "M5 19L17 5M16 13L26 3M10 23L23 10M4 25Q17 29 27 20",
+    "M22 3L13 15M27 8L17 17M15 4L9 12M11 14A6 6 0 1 0 17 21A6 6 0 0 0 11 14",
+    "M15 2V28M4 9L26 21M4 21L26 9M4 15A11 11 0 1 0 26 15A11 11 0 1 0 4 15",
+    "M17 2L8 14H14L10 22L22 11H16L21 2M6 26L11 22M19 27L24 19",
+    "M15 15Q15 10 20 11Q26 14 22 21Q15 28 8 21Q2 12 9 6Q18 1 26 7",
+    "M2 15H28M6 10H24M6 20H24M22 6L28 15L22 24",
+    "M15 4V26M4 15H26M15 4A11 11 0 1 0 15 26A11 11 0 1 0 15 4M10 10L20 20",
+    "M15 3V17M9 9L15 3L21 9M6 15L15 8L24 15M4 25H26M8 21H22",
+    "M15 4A11 11 0 1 1 5 11M5 4V11H12M15 9V16L20 19",
   ];
   return (
     '<svg viewBox="0 0 30 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' +
-    marks[s.type === "ult" ? 7 : s.kind] +
+    marks[s.type === "ult" ? 7 : s.kind ?? 6] +
     '"/></svg>'
   );
 }

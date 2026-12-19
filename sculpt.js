@@ -140,7 +140,20 @@ const Sculpt = (() => {
    float detail=clamp(.78+fibers.r*1.32+dust*.36,.68,1.46);
    float id=floor(surface+.5);
    float plates=0.;
-   if(id==3.||id==6.) {
+   bool alloy=(id==2.||id>=11.);
+   // 反復する波形をずらした唐草の彫金。画素より細い線は距離に応じて弱める。
+   vec2 leafUV=tc*vec2(23.,14.);
+   float distLine=abs(cos(leafUV.x*3.14159)+.69*cos(leafUV.y*6.28318+sin(leafUV.x*3.14159)));
+   float shapeCut=(1.-smoothstep(.02,.18,distLine))*(1.-smoothstep(.055,.35,fwidth(distLine)));
+   float cut10=id==13.?shapeCut:id==12.?.21*shapeCut:0.;
+   if(id==10.){
+     float grain=jp.y*197.+jp.x*74.+sin(jp.z*10.+jp.y*24.)*.55+1.3*dust;
+     detail=.85+.14*sin(grain)+.072*sin(3.*grain)+.15*fibers.r;
+   }else if(id>=11.){
+     detail=.70+.36*dust+fibers.r*.29+.048*sin(tc.y*410.+3.1*dust)-cut10*.41;
+   }else if(id==2.){
+     detail=.89+.055*sin(tc.x*420.+dust*8.)+.24*dust+.18*fibers.r;
+   }else if(id==3.||id==6.) {
      vec2 cv=id==3.?vec2(jp.x+.6*jp.z,jp.y-.51*jp.z):tc;
      float hair=texture2D(rockTexture,vec2(cv.x*8.+.43*sin(cv.y*11.+cv.x*7.),cv.y*1.25)).g;
      detail=.69+hair*2.32+fibers.r*.57;
@@ -158,7 +171,9 @@ const Sculpt = (() => {
      float socket=exp(-dot(eye,eye)*1470.);
      float front=smoothstep(.056,.104,jp.z);
      diffuseColor.rgb*=mix(vec3(1.),vec3(1.,.76,.73),warmth*front);
-     detail=1.-.47*front*socket+.06*(dust-.2);
+     float sideFace=smoothstep(.059,.102,abs(jp.x));
+     float cheekbone=exp(-dot(eye-vec2(.022,-.032),eye-vec2(.022,-.032))*1700.);
+     detail=.96+front*(-.58*socket-.17*sideFace+.12*cheekbone)+.108*(dust-.2)+.09*(fibers.r-.2);
    }
    else if(id==0.)detail=mix(1.,detail,.24);
    else if(id==8.)detail=.88+.13*sin(tc.x*520.)*sin(tc.y*465.)+fibers.r;
@@ -168,15 +183,22 @@ const Sculpt = (() => {
         .replace(
           "#include <roughnessmap_fragment>",
           `#include <roughnessmap_fragment>
-   roughnessFactor=id==2.?clamp(.21+.62*dust,.24,.58):id==7.?.18:id==5.?.45+plates*.32:id==1.?.62:.79;
+   roughnessFactor=alloy?clamp((id==11.?.20:id==12.?.29:.24)+.48*dust+.24*cut10,.18,.57):id==7.?.18:id==5.?.45+plates*.32:id==1.?.62:.79;
    `,
         )
         .replace(
           "#include <metalnessmap_fragment>",
           `#include <metalnessmap_fragment>
-   metalnessFactor=id==2.?.48:.015;
+   metalnessFactor=alloy?(id==11.?.78:id==13.?.57:.52):.015;
    `,
         )
+        .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+   vec3 du10=dFdx(-vViewPosition), dv10=dFdy(-vViewPosition);
+   vec3 tu10=cross(dv10,normal),tv10=cross(normal,du10);
+   float det10=dot(du10,tu10);
+   vec3 emboss10=dFdx(cut10)*tu10+dFdy(cut10)*tv10;
+   normal=normalize(normal+(.0013*sign(det10)/max(abs(det10),1e-8))*emboss10);
+   `)
         .replace(
           "#include <opaque_fragment>",
           `
@@ -189,7 +211,21 @@ const Sculpt = (() => {
    outgoingLight*=.79+.29*fill;
    outgoingLight+=diffuseColor.rgb*fill*vec3(.48,.39,.32)+vec3(1.,.91,.75)*sp*(id==2.?.45:id==7.?.37:.029);
    if(id==9.)outgoingLight+=diffuseColor.rgb*vec3(.10,.041,.031);
-   if(id==2.)outgoingLight+=diffuseColor.rgb*(.16+.45*abs(normal.y));
+   if(alloy){
+      // 冷たい天光と暖かい地面の反射を分け、稜線に細いハイライトを入れる。
+      vec3 mir=reflect(-normalize(vViewPosition),normal);
+      float width10=.05+.32*roughnessFactor;
+      float upper=smoothstep(.1,.72,mir.y);
+      float strip=1.-smoothstep(.021,width10,abs(mir.y-.26*mir.x-.21));
+      float strip2=1.-smoothstep(.012,.7*width10,abs(mir.x-.27*mir.y+.67));
+      vec3 sky10=mix(vec3(.24,.137,.089),vec3(.42,.65,.96),upper);
+      sky10+=vec3(1.12,1.,.78)*strip+vec3(.64,.86,1.16)*strip2;
+      vec3 metalTint=mix(diffuseColor.rgb,vec3(1.),.097+edge*.31);
+      outgoingLight*=id==11.?.84:.67;
+      outgoingLight+=metalTint*sky10*(id==11.?1.12:.84)*(1.-.53*cut10);
+      outgoingLight+=edge*vec3(.23,.31,.43);
+      outgoingLight+=.16*cut10*vec3(.58,.41,.23);
+   }
    #include <opaque_fragment>`,
         );
   }
@@ -197,7 +233,8 @@ const Sculpt = (() => {
   function face(head, skin, role, look) {
     let gob = !!look.goblin,
       elder = role === "elder",
-      lady = look.helm === "hat" || role === "shop" || role === "job",
+      lady =
+        look.lady || look.helm === "hat" || role === "shop" || role === "job",
       monster = role === "foe";
     const hair = finish(
         elder
@@ -220,7 +257,7 @@ const Sculpt = (() => {
         pelt,
       ),
       lip = finish(gob ? 0x37412d : lady ? 0x893e48 : 0x793d32),
-      iris = finish(lady ? 0x2c6071 : 0x523621, gel),
+      iris = finish(gob?0xb38316:lady ? 0x2c6071 : 0x523621, gel),
       white = finish(0xe2d6bc),
       ink = finish(0x160f13),
       tooth = finish(0xf2dfb9);
@@ -239,8 +276,18 @@ const Sculpt = (() => {
       [0.169, 0.051, 0.057, -0.013],
       [0.18, 0.008, 0.011, -0.01],
     ];
-    grid(head, skin, 32, rows.length - 1, (t, v, j, i) => {
-      let [y, w, r, z] = rows[i],
+    // 頬骨、眼窩、下顎の間を曲線で補間する。
+    let sections=rows;
+    if(!low&&role==="person"){
+      sections=[];
+      for(let i=0;i<rows.length-1;i++){
+        let a=rows[i],b=rows[i+1],p=rows[i-1]||a,q=rows[i+2]||b;
+        sections.push(a,a.map((x,k)=>(9*(x+b[k])-p[k]-q[k])/16))
+      }
+      sections.push(rows.at(-1))
+    }
+    grid(head, skin, !low&&role==="person"?52:32, sections.length - 1, (t, v, j, i) => {
+      let [y, w, r, z] = sections[i],
         x = w * sin(t * TAU),
         f = cos(t * TAU);
       let socket = Math.exp(
@@ -252,7 +299,10 @@ const Sculpt = (() => {
         z +
           r * f +
           Math.max(0, f) *
-            (0.009 * sin((PI * Math.abs(x)) / 0.105) - 0.01 * socket),
+            (0.009 * sin((PI * Math.abs(x)) / 0.105) - 0.01 * socket
+            + (gob?0:.005*Math.exp(-(((Math.abs(x)-.061)/.03)**2+((y+.007)/.019)**2))
+              +.006*Math.exp(-(((Math.abs(x)-.034)/.038)**2+((y-.043)/.012)**2))
+              -.004*Math.exp(-(((Math.abs(x)-.067)/.02)**2+((y+.046)/.021)**2)))),
       ];
     });
     if (gob) {
@@ -264,6 +314,27 @@ const Sculpt = (() => {
       let x = d * 0.042;
       let angry = monster || gob,
         dy = angry ? 0.01 : 0.003;
+      if(!gob){
+        let center=eyeY+.0007,slant=monster?.006:.0036;
+        // 杏仁形の眼球。外眼角を奥に寄せ、瞼の際と虹彩に厚みをつける。
+        const eyeAt=(u,v)=>{let t=2*u-1;return [x+d*.023*t,center+t*slant+(v-.47)*.0137*(1-t*t),.121-.007*t-.0056*t*t+.002*sin(PI*v)]};
+        grid(head,white,12,4,eyeAt);
+        let limbus=finish(0x251820,7);
+        for(let [mm,r,z] of [[limbus,.0076,.123],[iris,.00645,.124],[ink,.00354,.125]]){
+          let e=peb(head,mm,x,center,z,r,r*.96,.0019);e.rotation.y=d*.31
+        }
+        peb(head,white,x-.0018,center+.002,.127,.0014,.0014,.0008);
+        for(let k of [0,1]){
+          let pts=Array.from({length:9},(_,i)=>{let [a,b,c]=eyeAt(i/8,k);return [a,b+(k?.0016:-.0018),c+.001,.001+.0016*sin(i*PI/8)]});
+          sweep(head,skin,pts,6);
+          if(k)sweep(head,ink,pts.map(([a,b,c,r])=>[a,b-.0014,c+.0013,r*.6]),5)
+        }
+        const brow=look.brow===undefined?shade:finish(tinted(look.brow,0x160f13,.46),3);
+        sweep(head,brow,[[d*.014,.034,.13,.0028],[d*.033,.041,.127,.0057],[d*.059,.047,.115,.0054],[d*.077,.043,.096,.0032],[d*.088,.036,.078,.0009]],7);
+        if(!low)for(let i=0;i<7;i++){
+          let a=i/7;tuft(head,brow,[d*(.018+.038*a),.033+.01*a,.131-.012*a],[d*(.022+.042*a),.043+.009*a,.129-.016*a],.0014,.0005)
+        }
+      }else{
       peb(head, ink, x, eyeY, 0.112, 0.025, 0.009, 0.008).rotation.z =
         d * (angry ? 0.27 : 0.05);
       peb(
@@ -300,6 +371,7 @@ const Sculpt = (() => {
         ],
         6,
       );
+      }
       if (gob) {
         sweep(head, skin, [
           [d * 0.08, 0.028, 0.01, 0.048],
@@ -320,6 +392,7 @@ const Sculpt = (() => {
           [d * 0.052, -0.05, 0.147, 0.009],
           [d * 0.061, -0.025, 0.141, 0.001],
         ]);
+        for(let i=0;i<3;i++)sweep(head,finish(0x4f331c,1),[[d*.056,-.009-i*.011,.112,.002],[d*.086,-.018-i*.011,.082,.003],[d*.099,-.022-i*.011,.059,.001]],4);
         halo(head, gold, d * 0.133, 0.011, 0.019, 0.021, 0.003, 12);
       } else {
         peb(head, skin, d * 0.103, 0.002, 0, 0.018, 0.034, 0.019);
@@ -332,16 +405,21 @@ const Sculpt = (() => {
       head,
       skin,
       [
-        [0, -0.025, 0.139, 0.009, 0.009],
-        [0, -0.013, 0.14, 0.017, 0.019],
-        [0, 0.02, 0.121, 0.012, 0.012],
+        [0, -0.025, 0.132, 0.009, 0.009],
+        [0, -0.013, 0.137, 0.015, 0.018],
+        [0, 0.02, 0.121, 0.014, 0.012],
         [0, 0.062, 0.117, 0.01, 0.009],
       ],
       10,
     );
+    if(role==="person"){
+      let lowTone=finish(0x48281f);
+      sweep(head,lowTone,[[-.031,-.053,.119,.0008],[0,-.053,.126,.0012],[.031,-.053,.119,.0008]],4);
+      for(let i=0;i<6;i++)for(let d of sides)peb(head,finish(0xb57452),d*(.038+i*.0056),-.008+.005*sin(i*11),.12-.0038*i,.0012,.0012,.001);
+    }
     if (gob) peb(head, skin, 0, -0.052, 0.106, 0.068, 0.037, 0.037);
     for (let k of [-1, 1]) {
-      let z = gob ? 0.146 : 0.126;
+      let z = gob ? 0.146 : 0.123;
       sweep(
         head,
         lip,
@@ -956,49 +1034,6 @@ const Sculpt = (() => {
     for (let d of sides)
       rod(knee, brass, [d * 0.052, -0.023, 0.086], [0, -0.084, 0.095], 0.005);
   }
-  function town() {
-    const villagers = new Map();
-    for (let v of village) {
-      let o = humanoid(v.act);
-      let [width, height] = {
-        shop: [0.81, 0.94],
-        elder: [0.95, 0.99],
-        smith: [1.13, 1.04],
-        job: [0.82, 1.02],
-        auction: [0.97, 0.945],
-      }[v.act];
-      o.scale.set(width, height, 0.97);
-      o.userData.head.scale.x = height / width;
-      bake(o);
-      o.userData.human = true;
-      relink(o);
-      o.visible = false;
-      villagers.set(v.act, o);
-    }
-    return villagers;
-  }
-  function visit(actors, p, t, on) {
-    for (let v of village) {
-      let o = actors.get(v.act);
-      o.visible = false;
-      if (!on) continue;
-      let pos = point(hubAt(v)),
-        dist = pos.distanceTo(p);
-      if (dist > (low ? 13 : 26)) continue;
-      o.visible = true;
-      o.position.copy(pos);
-      if (v.act !== "elder") {
-        o.position.x += 0.6;
-        o.position.z += 0.25;
-        o.position.y = walkHeight(o.position.x, o.position.z);
-      }
-      let ang = Math.atan2(p.x - o.position.x, p.z - o.position.z);
-      o.rotation.y = v.act === "elder" ? ang : clamp(ang, -1.17, 1.17);
-      animateHuman(o, t + v.x * 0.083, 0, 0, 0);
-      shadow(o.position, 1.32);
-    }
-  }
-
   return {
     finish,
     sides,
@@ -1006,8 +1041,6 @@ const Sculpt = (() => {
     hood,
     torso,
     limbs,
-    visit,
-    town,
     liveries,
     shader,
     layer,

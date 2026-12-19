@@ -1,8 +1,37 @@
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
   touch-action: manipulation;
+}
+/* iPhone は横向きにすると文字を勝手に大きくする。レイアウトが崩れるので止める。 */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html,
+body {
+  overscroll-behavior: none;
+}
+/* 万一拡大されたときは、指で戻せるようにする。 */
+.zoomed8 * {
+  touch-action: auto !important;
+}
+#unzoom {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 99;
+  transform-origin: 0 0;
+  padding: 10px 16px;
+  font-size: 15px;
+  background: #f3d48c;
+  color: #1a1206;
+  border: 2px solid #fff3cf;
+  border-radius: 9px;
+  box-shadow: 0 6px 20px #000a;
 }
 [hidden] {
   display: none !important;
@@ -48,6 +77,7 @@ button:disabled {
 input {
   width: 100%;
   background: #071123aa;
+  -webkit-user-select: text;
   user-select: text;
   cursor: text;
   margin-top: 7px;
@@ -71,7 +101,7 @@ canvas {
 }
 #title {
   position: fixed;
-  left: 6vw;
+  left: max(6vw, calc(env(safe-area-inset-left) + 12px));
   top: 0;
   height: 100%;
   width: min(40vw, 500px);
@@ -122,7 +152,8 @@ h1 {
 }
 .jp {
   font: 600 13px serif;
-  letter-spacing: 0.48em;
+  white-space: nowrap;
+  letter-spacing: min(0.48em, 1.1vw);
   color: var(--gold);
 }
 form,
@@ -408,10 +439,12 @@ svg {
   place-items: center;
   background: #02081292;
   backdrop-filter: blur(3px);
-  padding: 12px;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
 #panel {
   width: min(590px, 100%);
+  max-height: 92vh;
   max-height: 92dvh;
   display: flex;
   flex-direction: column;
@@ -430,6 +463,8 @@ header {
 }
 header button {
   font: 24px/1 serif;
+  min-width: 46px;
+  min-height: 40px;
   padding: 4px 10px;
   background: none;
   border: none;
@@ -1362,6 +1397,7 @@ input[type="range"] {
     flex: 1 1 100%;
   }
   .atlas {
+    width: min(100%, calc(92vh - 84px));
     width: min(100%, calc(92dvh - 84px));
     margin: 0;
   }
@@ -1369,6 +1405,7 @@ input[type="range"] {
     grid-template-columns: auto 1fr;
   }
   .wide-map .atlas {
+    width: calc(92vh - 84px);
     width: calc(92dvh - 84px);
   }
   .atlas button {

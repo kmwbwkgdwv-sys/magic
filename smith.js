@@ -1,0 +1,278 @@
+"use strict";
+// 修理は町の鍛冶屋でのみ。スクロール中の誤タップで魔石を消費しないよう見積もりを挟む。
+const Smith = (() => {
+  const { max, left, broken, town, quote } = Temper;
+  function meter(g) {
+    const v = left(g),
+      top = max(g),
+      pct = (v / top) * 100;
+    return (
+      '<span class="wearMeter" style="--dur:' +
+      pct +
+      "%;--alloy:" +
+      (v === 0 ? "#ff8982" : pct <= 20 ? "#ffb971" : "#87d7bd") +
+      '"><i></i>' +
+      (v === 0 ? "破損 " : "") +
+      "耐久 " +
+      v +
+      " / " +
+      top +
+      "</span>"
+    );
+  }
+  function hud() {
+    let worst = null,
+      n = 0;
+    for (let g of P.equip) {
+      if (broken(g)) n++;
+      if (!worst || left(g) / max(g) < left(worst) / max(worst)) worst = g;
+    }
+    const el = $("wear11");
+    el.hidden = !worst || left(worst) / max(worst) > 0.2;
+    if (el.hidden) return;
+    dataText(
+      el,
+      n
+        ? "破損 " + n + "部位" + (broken(P.equip[0]) ? " ・ 素手" : " ・ 要修理")
+        : slotNames[worst.slot] + "　耐久 " + left(worst) + " / " + max(worst),
+    );
+  }
+  const risk = () =>
+    "死亡時 −" + Temper.loss(P.gold) + " G（20%）　帰還先　" + (townOf(P.shelter11) || townOf("mirte")).name + "の宿屋";
+  const rate = (q) => {
+    const t = q.list ? Math.max(...q.list.map((x) => Temper.standard(x.g))) : Temper.standard(q.g || q);
+    return '<span class="rate11">' + q.gold + " G ＋ " + FieldCore.tiers[t].name + " ×" + q.n + "</span>";
+  };
+  function summary() {
+    const count = P.equip.filter(broken).length;
+    return (
+      '<div class="tools11">' +
+      (count ? '<b class="down">破損 ' + count + "部位　効果停止中</b>" : "<small>武器は攻撃時、防具・装飾は被弾時に消耗</small>") +
+      button("anvil", town() ? "鍛冶屋へ" : "修理と帰還", "") +
+      "</div>"
+    );
+  }
+  let pending,
+    tier = 0,
+    note = "";
+  function reset() {
+    pending = null;
+    tier = 0;
+    note = "";
+  }
+  function visit() {
+    reset();
+    let t = town();
+    if (!t) {
+      show("retreat11");
+      return true;
+    }
+    view2.town = t.id;
+    view2.smith = "mend";
+    view2.trial = null;
+    show("smith");
+    return true;
+  }
+  function leave() {
+    const t = townOf(P.shelter11) || townOf("mirte");
+    enterTown(t.id);
+    $("announce").hidden = true;
+    visit();
+    return true;
+  }
+  function retreat() {
+    const t = townOf(P.shelter11) || townOf("mirte");
+    return (
+      wallet() +
+      "<h3>町で装備を修理</h3><p>" +
+      risk() +
+      "。魔石や装備は失いません。</p><p>今なら無料で町へ戻れます。" +
+      (P.d >= 0 ? "ダンジョンからは退出します。" : "") +
+      "</p>" +
+      button("home11", t.name + "に戻って鍛冶屋へ", "wide gold") +
+      button("bye", "ここに残る", "wide")
+    );
+  }
+  function article({ g, label }) {
+    return (
+      '<div class="item11">' +
+      Artwork.gear(g) +
+      '<div><b style="color:' +
+      colors[g.rank] +
+      '">' +
+      g.name +
+      (g.plus ? " ＋" + g.plus : "") +
+      "</b><small>" +
+      grades[g.rank] +
+      " ・ " +
+      label +
+      " ・ " +
+      slotNames[g.slot] +
+      "</small>" +
+      meter(g) +
+      "</div></div>"
+    );
+  }
+  function list() {
+    if (!town()) return retreat();
+    if (pending) return confirm();
+    let all = Temper.entries(),
+      worn = Temper.bill("worn");
+    const h =
+      '<div class="bench11"><div class="summary11"><strong>鍛冶屋　装備の修理</strong><span>' +
+      (note || "耐久を最大まで回復します。使う魔石は見積もりで選べます。") +
+      "</span></div>";
+    return (
+      h +
+      (worn.list.length > 1
+        ? '<div class="total11"><b>装備中の ' +
+          worn.list.length +
+          " 点</b>" +
+          rate(worn) +
+          button("estimate:worn", "一括見積もり", "gold") +
+          "</div>"
+        : "") +
+      (all.map((q) => '<div class="row11">' + article(q) + rate(q) + button("estimate:" + q.key, "見積もり") + "</div>").join("") ||
+        "<p>すべての装備が万全です。</p>") +
+      "<details><summary>修理料金と耐久のしくみ</summary><p>耐久0では装備の効果が止まり、武器は素手に切り替わります。修理後は装備中の効果が戻ります。消耗が少なければ費用も抑えられます。</p>" +
+      grades
+        .map(
+          (name, i) =>
+            '<div class="fee11"><span style="color:' +
+            colors[i] +
+            '">' +
+            name +
+            "</span>耐久 " +
+            max({ rank: i }) +
+            "　" +
+            rate({ rank: i, ...quote({ rank: i, dur: 0 }) }) +
+            "</div>",
+        )
+        .join("") +
+      "</details></div>"
+    );
+  }
+  function confirm() {
+    const q = { ...pending, n: Temper.costAt(pending, tier) },
+      rec = Math.max(...q.list.map((x) => Temper.standard(x.g))),
+      s = FieldCore.tiers[tier],
+      lack = P.stones[tier] < q.n || P.gold < q.gold;
+    return (
+      '<div class="bench11"><div class="summary11"><strong>修理の見積もり</strong><span>' +
+      (q.list.length === 1 ? q.list[0].g.name : "装備中の " + q.list.length + "点") +
+      "　→　耐久全回復</span></div>" +
+      '<div class="choice11">' +
+      FieldCore.tiers
+        .map((s, i) =>
+          button(
+            "ore11:" + i,
+            Forge.icon(i) +
+              "<span>" +
+              s.name +
+              '<small class="' +
+              (P.stones[i] < Temper.costAt(q, i) ? "down" : "up") +
+              '">' +
+              (rec === i ? "推奨 " : "") +
+              "必要 " +
+              Temper.costAt(q, i) +
+              " / 所持 " +
+              P.stones[i] +
+              "</small></span>",
+            tier === i ? "chosen" : "",
+          ),
+        )
+        .join("") +
+      "</div>" +
+      '<div class="total11"><div><b>支払い</b>　' +
+      q.gold +
+      " G ＋ " +
+      s.name +
+      " ×" +
+      q.n +
+      "<br><small>" +
+      (lack
+        ? '<b class="down">' +
+          [
+            q.gold > P.gold ? q.gold - P.gold + " G 不足" : "",
+            q.n > P.stones[tier] ? s.name + " があと" + (q.n - P.stones[tier]) + "個必要" : "",
+          ]
+            .filter(Boolean)
+            .join(" / ") +
+          "</b>"
+        : "支払い後　" + (P.gold - q.gold) + " G ・ " + s.name + " ×" + (P.stones[tier] - q.n)) +
+      "</small></div>" +
+      button("no11", "戻る") +
+      button("pay11", "修理する", "gold", lack) +
+      "</div><small>推奨より1段階低いと必要数は2倍、2段階で4倍。上位石での値引きはありません。一括時は各品の必要数を合計します。</small>" +
+      q.list
+        .map(
+          (x) =>
+            '<div class="row11">' +
+            article(x) +
+            '<span class="rate11">' +
+            x.gold +
+            " G ＋ " +
+            s.name +
+            " ×" +
+            Temper.costAt({ list: [x] }, tier) +
+            "</span>" +
+            "</div>",
+        )
+        .join("") +
+      "</div>"
+    );
+  }
+  function select(id) {
+    let bill = Temper.bill(id);
+    if (!town() || !bill.n) return;
+    pending = bill;
+    tier = Math.max(...bill.list.map((x) => Temper.standard(x.g)));
+    note = "";
+    show("smith");
+    return true;
+  }
+  function pay() {
+    if (!pending || page !== "smith" || view2.smith !== "mend") return;
+    const q = pending;
+    if (!Temper.pay(q, tier)) {
+      reset();
+      note = "所持数と装備を確認してください。";
+      return;
+    }
+    const result =
+      (q.list.length === 1 ? q.list[0].g.name : q.list.length + "点") +
+      " を修理しました。−" +
+      q.gold +
+      " G ・ " +
+      FieldCore.tiers[tier].name +
+      " −" +
+      Temper.costAt(q, tier);
+    reset();
+    note = result;
+    sound("coin");
+    updateHUD();
+  }
+  Object.assign(deeds, {
+    anvil: visit,
+    home11: leave,
+    estimate: select,
+    no11: reset,
+    pay11: pay,
+    ore11: (i) => {
+      if (pending && FieldCore.tiers[+i]) tier = +i;
+    },
+  });
+  pages.retreat11 = retreat;
+  headings.retreat11 = "修理と帰還";
+  return {
+    meter,
+    hud,
+    risk,
+    summary,
+    list,
+    reset,
+    get estimating() {
+      return !!pending;
+    },
+  };
+})();

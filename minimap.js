@@ -24,7 +24,7 @@ function chartWorld(ms) {
       } else {
         let id = biome(x, z),
           gap = regionGap,
-          t = zones[id].ground,
+          t = outerWeight(x,z)>.5&&rimByZone[id]?rimByZone[id].color:zones[id].ground,
           slope =
             c < -20 ? 0 : clamp((h - ground(x - 3, z - 3)) * 0.085, -0.3, 0.3),
           l = 0.86 + slope + Math.min(h, 60) / 190;
@@ -46,6 +46,47 @@ function chartWorld(ms) {
     }
     chartPen.putImageData(img, 0, chartRow++);
   }
+  if (chartRow >= CHART) paintTowns();
+}
+// 地図に町の石畳と屋根を描き足す。
+function paintTowns() {
+  let c = chartPen,
+    k = CHART / (SPAN / U);
+  const roofs = { royal: "#3f6790", ice: "#7f9db2", waste: "#6d4a78", sky: "#e3bd63", forest: "#4d7a3c", desert: "#2f8f98", swamp: "#9c8a52", lava: "#5b3a40", moon: "#544888", grass: "#a2452a" };
+  c.save();
+  for (let t of towns) {
+    c.save();
+    c.translate(CHART / 2 + t.cx * k, CHART / 2 + t.cz * k);
+    c.rotate(-t.ry);
+    if (t.big) {
+      c.fillStyle = "#d8cfbd";
+      c.strokeStyle = "#5a5560";
+      c.lineWidth = 2.4;
+      c.beginPath();
+      c.arc(0, 0, t.r * k, 0, TAU);
+      c.fill();
+      c.stroke();
+    } else if (t.id !== "mirte") {
+      c.fillStyle = "#e2d3ae";
+      c.fillRect(-23 * k, -2.4 * k, 46 * k, 4.8 * k);
+      c.beginPath();
+      c.arc(0, 0, 8 * k, 0, TAU);
+      c.fill();
+    }
+    c.fillStyle = roofs[t.style];
+    c.strokeStyle = "#2a2230";
+    c.lineWidth = 0.7;
+    for (let [, u, v, f, w, d] of t.build) {
+      c.save();
+      c.translate(u * k, v * k);
+      c.rotate(-f);
+      c.fillRect((-w / 2) * k, (-d / 2) * k, w * k, d * k);
+      c.strokeRect((-w / 2) * k, (-d / 2) * k, w * k, d * k);
+      c.restore();
+    }
+    c.restore();
+  }
+  c.restore();
 }
 const chartAt = (p) => [(p.x / SPAN) * CHART, (p.y / SPAN) * CHART];
 const mini = $("mini"),
@@ -92,6 +133,7 @@ function drawMini() {
     c.strokeStyle = "#0a1220";
     c.stroke();
   };
+  if(P.d<0)for(let r of rims12)if(distance(P,r)<reach*1.05)dot(r,6,P.outer12.includes(r.id)?'#ffdf93':'#fff','gem');
   for (let e of enemies)
     if (distance(e, P) < reach * 1.1 && alive(e))
       dot(
@@ -105,7 +147,14 @@ function drawMini() {
   if (P.d < 0) {
     for (let b of beacons)
       dot(b, 6, P.beacons.includes(b.id) ? "#97ffe6" : "#ffda77", "gem");
-    if (Z.id === 4) for (let v of village) dot(hubAt(v), 4.6, "#ffe08a", "box");
+    for (let n of Town.visitors(reach * 1.05)) {
+      let m = Saga.mark(n.id);
+      dot(n, m === "！" || m === "？" ? 5.6 : 3.1, m === "！" ? "#ffe22e" : m === "？" ? "#7dffa8" : "#f3d9a6", m ? "gem" : "");
+    }
+    for (let t of towns) {
+      let q = unitsOf({ x: t.cx, z: t.cz });
+      if (distance(q, P) < reach * 1.3) dot(q, 5, "#ffe08a", "box");
+    }
     dot(hubAt(dungeon), 6, "#7de7ff", "gem");
     for (let a of abysses)
       if (a.gate === Z.id) dot(hubAt(abyssGate), 7, "#d778ff", "gem");
@@ -179,6 +228,7 @@ function drawAtlas() {
   };
   for (let z of zones)
     gem((z.x + dungeon.x) * f, (z.y + dungeon.y) * f, 8, "#7de7ff");
+  for(let r of rims12)gem(r.x*f,r.y*f,12,P.outer12.includes(r.id)?"#ffda8c":r.color);
   for (let z of abysses)
     gem((z.x + abyssGate.x) * f, (z.y + abyssGate.y) * f, 11, "#d778ff");
   const man = (p, col, r) => {
@@ -200,9 +250,10 @@ const reliefImage = new Image();
 reliefImage.onload = () => {
   chartPen.drawImage(reliefImage, 0, 0, CHART, CHART);
   chartRow = CHART;
+  paintTowns();
   if ($("atlas")) drawAtlas();
 };
-reliefImage.src = "relief.webp";
+reliefImage.src = "relief.webp?v=12.0";
 
 function chartMarks(c, f, s) {
   c.save();
@@ -231,12 +282,20 @@ function chartMarks(c, f, s) {
   c.strokeRect(34, s - 48, 100 * U * f, 8);
   c.fillRect(34, s - 48, 50 * U * f, 8);
   if (opt.dens) {
+    Wild.paint(c,f);
+    for(let r of rims12)for(let n of Outlands12.nodes(r)){
+      if(n.kind!==3)continue;
+      c.fillStyle=Wild.color(Wild.rimLevel(r,n.x,n.y,n.kind));
+      c.strokeStyle="#1f2535";c.lineWidth=1.5;
+      c.beginPath();c.arc(n.x*f,n.y*f,4.6,0,TAU);c.fill();c.stroke();
+    }
+
     for (let z of zones)
       for (let q of territory(z)) {
         if (!["tribe", "giant"].includes(q.kind)) continue;
         const x = (q.x + z.x) * f,
           y = (q.y + z.y) * f;
-        c.fillStyle = q.kind === "tribe" ? "#ffbb79" : "#fc8ecc";
+        c.fillStyle = Wild.color(Wild.level(z.x+q.x,z.y+q.y,0,territory(z).indexOf(q),z.id));
         c.strokeStyle = "#3e2633";
         c.beginPath();
         c.moveTo(x, y - 9);
@@ -256,10 +315,10 @@ function waypointPanel() {
     '<div class="route"><h3>探索ガイド</h3>' +
     (q
       ? "<b>⚑ " +
-        zones[zoneIndex(q)].name +
+        (rimAt12(q)||zones[zoneIndex(q)]).name +
         "　" +
         Math.ceil(distance(origin, q) / U) +
-        " m</b>" +
+        " m</b>" + (opt.dens?Wild.hint(q):"")+
         button("unpin", "ピンを外す", "wide")
       : "<p>地図の陸地をタップして、目的地にピンを立てます。地域名で転移先を選べます。</p>") +
     "<p>星灯台　" +
@@ -268,7 +327,7 @@ function waypointPanel() {
     Frontier.list() +
     button("dens", opt.dens ? "魔物の分布を隠す" : "魔物の分布を表示", "wide") +
     (opt.dens
-      ? '<small><span style="color:#ffbb79">▲ 野営地</span>　<span style="color:#fc8ecc">▲ 大型の魔物</span></small>'
+      ? '<small><span style="color:#ff8766">赤は危険地帯</span>　<span style="color:#67ffdf">緑は低め</span><br>● 外縁の巨獣　▲ 内陸の野営地・巨獣（先頭の魔物の魔石の色）</small>'
       : "") +
     "</div>"
   );

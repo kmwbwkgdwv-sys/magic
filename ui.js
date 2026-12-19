@@ -240,18 +240,22 @@ function quest() {
             ? boss.name + " を討伐"
             : "奥で眠るボスに近づく";
   }
+  if (P.quest < 2)
+    return [
+      "村長ガルドと話す",
+      P.kills < 3 ? "東のゴブリン　" + P.kills + " / 3" : "村長に報告する",
+    ][P.quest];
   let next = nextLevel();
-  return [
-    "村長ガルドと話す",
-    P.kills < 3 ? "東のゴブリン　" + P.kills + " / 3" : "村長に報告する",
-    !next
+  return (
+    Saga.text() ||
+    (!next
       ? "九つの聖堂を踏破　" +
         P.clears.slice(0, 9).filter(Boolean).length +
         " / 9"
       : P.lv >= next
         ? "転職の神殿へ"
-        : "次の転職　Lv." + next,
-  ][P.quest];
+        : "次の転職　Lv." + next)
+  );
 }
 function dataText(el, str) {
   if (el.textContent !== str) el.textContent = str;
@@ -261,6 +265,21 @@ function fill(el, v) {
   if (el.style.width !== s) el.style.width = s;
 }
 function updateHUD() {
+  Smith.hud();
+  let c = hero.chant;
+  // 道具欄のすぐ上に出す。画面の大きさで高さが違うので、出すときに測る。
+  if (c && $("chant").hidden)
+    $("chant").style.bottom =
+      Math.round(innerHeight - $("quick").getBoundingClientRect().top + 8) + "px";
+  $("chant").hidden = !c;
+  if (c) {
+    dataText($("chant").children[0], "詠唱　" + skills[c.id].name);
+    fill($("chant").querySelector("i"), c.t / c.max);
+    $("chant").style.setProperty("--tone", elementColors[skills[c.id].el]);
+  }
+  let alarm = Raid.hud();
+  $("raid").hidden = !alarm || P.d >= 0;
+  dataText($("raid"), alarm);
   if (P.pin && P.d < 0 && distance(P, P.pin) < U * 4) {
     delete P.pin;
     dirty = true;
@@ -338,7 +357,7 @@ function updateHUD() {
   }
   dataText(
     $("place"),
-    Z.name +
+    (rimAt12(P)||Z).name +
       "　" +
       (online
         ? connected
@@ -352,6 +371,7 @@ function updateHUD() {
     [
       !areaReady ? "同期中" : null,
       hero.ail ? hero.status : null,
+      hero.ward > 0 ? "加護" : null,
       hero.stride.wet > 0.28 ? "濡れ" : null,
       hero.stride.wind ? "息切れ" : null,
       hero.stride.clip === "reload" ? "装填" : null,
@@ -370,8 +390,8 @@ function updateHUD() {
       .join("・"),
   );
   Stride.hud();
-  $("use").hidden = !nearby;
-  if (nearby) dataText($("use"), nearby.name + "　›");
+  $("use").hidden = !nearby || !!hero.chant;
+  if (nearby) dataText($("use"), nearby.name + (nearby.npc ? "と話す" : "") + "　›");
   for (let k of ["s1", "s2", "s3", "s4", "ult"]) {
     let a = pads[k],
       id = k === "ult" ? P.ult : P.slots[+k[1] - 1],
@@ -487,15 +507,26 @@ const headings = {
   sellbook: "競売に出品",
   auction: "競売所",
   shop: "道具屋",
-  smith: "武器屋",
+  smith: "鍛冶屋 ・ 武器と防具",
+  tomes: "魔導書店",
+  inn: "宿屋",
+  tavern: "酒場",
+  trade: "交易所",
+  guild: "冒険者ギルド",
+  raid: "襲撃と警鐘",
+  tailor: "仕立屋",
+  career: "転職の恩恵",
+  log: "依頼帳",
+  towns: "町へ移動",
+  talk: "会話",
+  scene: "会話",
   elder: "村長 ガルド",
   gate: "地下聖堂",
   abyss: "超高難度の迷宮",
   exit: "帰還の門",
   chest: "踏破の宝箱",
   settings: "設定",
-  quest: "冒険の手引き",
-  dead: "力尽きた…",
+  guide: "冒険の手引き",
   confirm: "運命の選択",
   travel: "地域の情報",
   help: "操作方法",
@@ -512,16 +543,61 @@ const view2 = {
   min: 1000,
   hours: 1,
   el: 0,
+  npc: "garudo",
+  line: 0,
+  log: "now",
+  tome: "all",
+  trial: null,
+  town: null,
 };
+// スマホの「戻る」（Androidの戻るボタンや端からのスワイプ）では、ゲームから出ずに画面を閉じる。
+let dropping11=false,backHeld = false,
+  depth = 0;
+function holdBack() {
+  if (backHeld || dropping11) return;
+  try {
+    history.pushState({ astra8: 1 }, "");
+    backHeld = true;
+  } catch {}
+}
+function dropBack() {
+  if (!backHeld) return;
+  backHeld = false;
+  try {
+    if (history.state?.astra8) { dropping11=true; history.back(); }
+  } catch {dropping11=false;}
+}
+addEventListener("popstate", () => {
+  if(dropping11){dropping11=false;if(page)holdBack();return;}
+  // まだ自分で積んだ履歴の上にいるなら、何もしない。
+  if (history.state?.astra8) {
+    backHeld = !!page;
+    return;
+  }
+  if (!backHeld) return;
+  backHeld = false;
+  if (!P || !page) return;
+  // 外から直接開いた画面は閉じる。メニューからたどった画面は、ひとつ前へ戻る。
+  if (depth > 1 && $("back").style.visibility === "visible") {
+    depth -= 2;
+    show(previous);
+  } else hide();
+});
 function hide() {
   if (!P || P.hp <= 0) return;
+  if (page==="smith") Smith.reset();
+  dropBack();
+  depth = 0;
   $("shade").hidden = true;
   page = "";
   document.activeElement?.blur?.();
   reset();
   updateHUD();
 }
-$("back").onclick = () => show(previous);
+$("back").onclick = () => {
+  depth = Math.max(0, depth - 2);
+  show(previous);
+};
 $("close").onclick = hide;
 $("shade").onclick = (e) => {
   if (e.target === $("shade")) hide();
@@ -531,8 +607,17 @@ const gearName = (g) =>
   '<span style="color:' +
   colors[g.rank] +
   '">' +
-  g.name +
+  g.name + (g.plus?" ＋"+g.plus:"")+
   "</span>";
+const fitText = (g) => {
+  let why = barred(g);
+  return g.sig !== undefined
+    ? chip(signatures[g.sig].who + "専用", "#ffd27a") +
+        (why ? " <span class=down>" + why + "</span>" : "")
+    : needLv(g) > 1
+      ? "<span class=" + (why ? "down" : "up") + ">必要 Lv." + needLv(g) + "</span>"
+      : "";
+};
 function gearCard(g, compare) {
   let diff = "";
   if (compare) {
@@ -548,20 +633,32 @@ function gearCard(g, compare) {
   return (
     gearName(g) +
     diff +
+    Smith.meter(g) + (Temper.broken(g)?'<b class="down"> 効果停止中</b>':"") +
     sub(
       grades[g.rank] +
         " ・ " +
-        (g.slot ? slotNames[g.slot] : weaponNames[g.wt]) +
+        (g.axe?"戦斧（剣士系）":g.slot ? slotNames[g.slot] : weaponNames[g.wt]) +
         " ・ Lv." +
         (g.grow ? P.lv + "（成長）" : g.lv) +
         (fit ? "" : " ・ <span class=down>適性外で7割</span>") +
+        (fitText(g) ? " ・ " + fitText(g) : "") +
         "<br>" +
-        gearText(g) +
-        (g.a ? "<br>" + g.a.map(perkText).join("　") : "") +
+        (g.sig !== undefined ? signatures[g.sig].text + "<br>" : "") +
+        gearText(g) + (g.plus?"　鍛錬 ＋"+g.bonusPct+"%":"")+(!g.slot?"<br>通常攻撃　"+(["斬撃","魔弾","連刺","矢","光弾","拳打","刺突","炸裂弾","衝撃波","音波","大薙ぎ"][Combat.profile(g).id])+" ・ 射程 "+(Combat.profile(g).range/U).toFixed(1)+" m":"")+
+        (g.a
+          ? "<br>" +
+            g.a
+              .map((p) =>
+                p[0] === "cast"
+                  ? '<b class="cast8">' + perkText(p) + "</b>"
+                  : perkText(p),
+              )
+              .join("　")
+          : "") +
         (g.set !== undefined
           ? "<br>" +
             setList[g.set].name +
-            "セット（6つで " +
+            "セット（2点で30%・4点で65%・6点で " +
             perkText(setList[g.set].bonus) +
             "）"
           : ""),
@@ -570,46 +667,6 @@ function gearCard(g, compare) {
 }
 const fitScore = (g) =>
   gearScore(g) * (g.slot || !job() || g.wt === job().type ? 1 : 0.7);
-const describe = (s, rank = P.learned[s.id] || 1) => {
-  if (s.type === "passive") {
-    let [, label, v] = passives[s.key];
-    return (
-      label +
-      " " +
-      (v > 0 ? "+" : "−") +
-      (Math.abs(v) * rank * 100).toFixed(1).replace(".0", "") +
-      "%（常に有効）"
-    );
-  }
-  let k = 1 + 0.15 * (rank - 1);
-  if (s.kind === 5)
-    return (
-      "最大HPの" +
-      Math.round(s.heal * k * 100) +
-      "%＋魔力の半分を回復し、状態異常を治す"
-    );
-  let effect = [
-    "3連撃",
-    "与ダメージの30%回復",
-    "2.6秒動きを封じる",
-    "周囲すべてを攻撃",
-    "6秒間加速",
-    "",
-    "8秒間の障壁",
-    "強い一撃",
-    "5秒間の継続ダメージ",
-    "7秒間 被ダメージ+25%",
-    "突進して貫く",
-    "狙った場所に範囲攻撃",
-  ][s.kind];
-  return (
-    (s.magic ? "魔力" : "攻撃力") +
-    " × " +
-    (s.power * k * (s.kind === 0 ? 1.35 : 1)).toFixed(1) +
-    "　" +
-    (s.type === "ult" ? "広い範囲を4段攻撃、発動中は無敵" : effect)
-  );
-};
 const skillNote = (s) =>
   s.type === "passive"
     ? ""
@@ -629,6 +686,7 @@ function canLearn(s) {
   let rank = P.learned[s.id] || 0,
     has = s.req.map((i) => !!P.learned[i]),
     open = !s.req.length || (s.any ? has.some(Boolean) : has.every(Boolean));
+  if (s.tome !== undefined) return "魔導書を重ねて読むと強くなります";
   if (s.job >= 0 && !P.jobs.includes(s.job))
     return "この役職では覚えられません";
   if (rank >= 3) return "これ以上強化できません";
@@ -717,52 +775,6 @@ function treeView(ids) {
     "</div>"
   );
 }
-function skillDock() {
-  let s = skills[view2.skill];
-  if (!s) return "";
-  let rank = P.learned[s.id] || 0,
-    why = canLearn(s);
-  return (
-    '<div class="dock"><b>' +
-    s.name +
-    "</b> " +
-    (s.type === "passive" ? chip("心得", "#b9c7dc") : elChip(s.el)) +
-    (s.type === "ult" ? " " + chip("アクティブ", "#ffd36e") : "") +
-    "<br>" +
-    describe(s) +
-    (s.type === "passive" ? "" : "<br><small>" + skillNote(s) + "</small>") +
-    seg(
-      button(
-        "learn:" + s.id,
-        why && rank < 3
-          ? why
-          : rank >= 3
-            ? "★★★ 最大"
-            : (rank ? "強化 ★" + (rank + 1) : "習得") + "　" + s.cost + " SP",
-        "gold",
-        !!why,
-      ) +
-        (!rank || s.type === "passive"
-          ? ""
-          : s.type === "ult"
-            ? button(
-                "ultset:" + s.id,
-                P.ult === s.id ? "装備中" : "奥義枠にセット",
-                P.ult === s.id ? "chosen" : "",
-              )
-            : [0, 1, 2, 3]
-                .map((i) =>
-                  button(
-                    "slot:" + i + ":" + s.id,
-                    "枠" + (i + 1),
-                    P.slots[i] === s.id ? "chosen" : "",
-                  ),
-                )
-                .join("")),
-    ) +
-    "</div>"
-  );
-}
 const lineOwner = (l) => {
   let o = ownerOf(l.id);
   if (myLine() === l) return "あなたの役職";
@@ -804,82 +816,13 @@ const left = (ms) =>
       ? "残り " + (ms / 3600000).toFixed(1) + " 時間"
       : "残り " + Math.ceil(ms / 60000) + " 分";
 const pages = {
-  menu: () =>
-    "<b>Lv." +
-    P.lv +
-    "　" +
-    jobName() +
-    "</b> " +
-    (job() ? rankChip(jobRank()) : "") +
-    "　" +
-    (P.lv === 100 ? "MAX" : P.xp + " / " + xpNeed() + " EXP") +
-    "　<b>" +
-    P.gold +
-    " G</b>" +
-    grid(
-      [
-        ["status", "ステータス" + (P.ap ? "　+" + P.ap : "")],
-        ["skill", "スキルツリー　" + P.sp + " SP"],
-        ["bag", "装備と所持品"],
-        [
-          "book",
-          "転職の書" + (P.books.length ? "　" + P.books.length + "冊" : ""),
-        ],
-        ["map", "全体マップ"],
-        ["tree", "役職図鑑"],
-        ["auction", "競売所"],
-        ["quest", "冒険の手引き"],
-        ["settings", "設定・感度"],
-        ["help", "操作方法"],
-      ]
-        .map(([k, s]) => button(k, s))
-        .join(""),
-    ) +
-    button("town", "草原の村に帰る", "wide") +
-    button("leave", "保存してタイトルに戻る", "wide") +
-    sub(
-      online
-        ? "ワールド " +
-            room +
-            " ・ " +
-            (activePeers().length + 1) +
-            "/8人　オンライン中は世界の時間が進みます。"
-        : "ソロ ・ この端末に自動保存。メニュー中は時間が止まります。",
-    ),
-  elder: () =>
-    P.quest === 0
-      ? "<p>「おお、新しい冒険者か。わしはガルド。この村の東でゴブリンの部族が旅人を襲っておる。3体倒して、ここに戻ってきてくれんか？」</p><b>初めての討伐　報酬 120 G ＋ 100 EXP</b>" +
-        sub(
-          "画面をドラッグして見回し、「◎ 目標」で敵を向いて進み、近づいたら攻撃を長押し。赤い範囲が満ちる直前に回避しよう。黄色い範囲は跳躍でもよけられる。",
-        ) +
-        button("accept", "依頼を受ける", "wide gold")
-      : P.quest === 1
-        ? "<p>「ゴブリンの討伐はどうじゃ？　東の道を見てみるとよいぞ」</p>" +
-          button(
-            "report",
-            "討伐を報告する　" + P.kills + " / 3",
-            "wide gold",
-            P.kills < 3,
-          )
-        : "<p>「あの時は助かったのう。Lv.10になったら南東の青い屋根の神殿へ行きなされ。書物に記された隠し役職の噂も聞く。深淵の迷宮の奥に眠るというが……」</p>" +
-          button("rest", "村で休む ・ 全回復と食事", "wide gold"),
-  quest: () =>
-    "<b>◆ " +
-    quest() +
-    "</b><h3>転職と役職のレア度</h3><p>Lv.10、30、60、100に村の神殿で転職できます。派生で届くのは" +
-    rankChip(1) +
-    "まで。3次職の5番目がレアで、聖堂を3か所踏破すると選べます。" +
-    rankChip(2) +
-    "と" +
-    rankChip(3) +
-    "は<b>転職の書</b>でしか就けません。レア度が1つ上がるごとに、Lvが5上がるたびにもらえるポイントが1つ増えます。</p><h3>転職の書</h3><p>ごくまれに魔物が落とすほか、砂海・天空・月影にある超高難度の迷宮を踏破すると必ず手に入ります。ユニークとレジェンダリーは、1つのワールドに1冊ずつ。使う、競売に出す、店に売る、のどれかを選べます。</p><h3>戦い方</h3><p>名前の横の文字が弱点の属性です。弱点を突くと1.5倍。部族と群れは仲間を呼ぶので、凍結や煙幕で数を減らしましょう。ボスは近づくまで眠っています。</p><h3>空腹</h3><p>満腹が25を切ると回復が遅くなり、0になるとHPが減っていきます。食事ボタンですぐ食べられます。</p>" +
-    button("help", "操作方法", "wide") +
-    button("town", "村長のもとへ", "wide gold"),
   help: () =>
     "<p>画面をドラッグして視点を回転。スマホは左下のパッドで移動し、右下の攻撃を長押しすると近くの敵を攻撃します。速さは設定の「視点の感度」で変えられます。</p><p>赤い範囲は回避で、黄色い範囲は回避か跳躍でよけられます。回避はスタミナ30。ぎりぎりでよけると魔力が少し戻ります。</p>" +
     [
       ["移動 / 視点", "WASD・矢印 / ドラッグ・K・L"],
       ["攻撃・跳躍・回避", "J ・ Space ・ Shift"],
+      ["見切り", "敵の攻撃が届く直前に攻撃"],
+      ["詠唱の中断", "同じ技のボタンをもう一度"],
       ["スキル4枠 / 奥義", "1 2 3 4 / Q"],
       ["HP薬・魔力薬・食事・道具", "Z ・ X ・ C ・ V"],
       ["調べる・目標を向く", "E ・ F"],
@@ -915,7 +858,12 @@ const pages = {
                 [
                   "最大HP " + A.hp,
                   "物理攻撃 " + Math.round(A.atk),
-                  "魔法攻撃 " + Math.round(A.mag) + " ・ 最大魔力 " + A.mp,
+                  "魔法攻撃 " +
+                    Math.round(A.mag) +
+                    " ・ 最大魔力 " +
+                    A.mp +
+                    " ・ 詠唱短縮 " +
+                    percent(A.cast),
                   "防御 " + Math.round(A.def),
                   "移動 " +
                     Math.round(A.speed) +
@@ -932,110 +880,16 @@ const pages = {
           ),
         )
         .join("") +
+      button(
+        "career",
+        "転職の恩恵　刻印 " +
+          careerPoints() +
+          " ・ 全能力 +" +
+          percent(careerBoost()),
+        "wide",
+      ) +
       (myLine() ? "<h3>固有特性</h3>" + myLine().trait : "") +
-      (currentSet()
-        ? "<h3>セット効果</h3>" +
-          currentSet().name +
-          "　" +
-          perkText(currentSet().bonus)
-        : "")
-    );
-  },
-  skill: () => {
-    let h =
-      "<b>" +
-      P.sp +
-      " SP</b>　1レベルごとに1、5レベルごとにさらに1" +
-      seg(
-        P.slots
-          .map((id, i) =>
-            button(
-              "pick:" + id,
-              i + 1 + "　" + (id === null ? "空き" : skills[id].name),
-              "",
-              id === null,
-            ),
-          )
-          .join("") +
-          button(
-            "pick:" + P.ult,
-            P.ult === null ? "奥義　空き" : skills[P.ult].name,
-            "chosen",
-            P.ult === null,
-          ),
-      );
-    for (let id of [...P.jobs].reverse())
-      h +=
-        "<h3>◆ " +
-        jobs[id].name +
-        " " +
-        rankChip(jobs[id].rank) +
-        "</h3>" +
-        treeView(jobs[id].skills);
-    h += "<h3>◆ 冒険者の基本</h3>" + treeView(commonIds);
-    let next = nextLevel();
-    if (next)
-      h += sub(
-        "次のツリーは Lv." +
-          next +
-          " の転職で開放されます。実線はすべて、点線はどれか1つの習得が条件です。",
-      );
-    let dock = skillDock();
-    return dock
-      ? '<div class="split"><div>' + h + "</div>" + dock + "</div>"
-      : h + sub("技を押すと、説明と習得ボタンが出ます。");
-  },
-  job: () => {
-    let j = job(),
-      next = nextLevel(),
-      special = j?.line !== undefined,
-      list = children[j ? j.id : -1];
-    return (
-      "<p>現在　<b>" +
-      jobName() +
-      "</b> " +
-      (j ? rankChip(j.rank) : "") +
-      (j?.hero ? " 英雄職" : "") +
-      "</p>" +
-      (P.books.length
-        ? button(
-            "book",
-            "転職の書を使う　" + P.books.length + "冊",
-            "wide gold",
-          )
-        : "") +
-      (!next
-        ? "<p>この系譜の頂点に到達しました。</p>"
-        : "<b>" +
-          (P.quest < 2
-            ? "まず村長の依頼を完了しよう"
-            : P.lv < next
-              ? "Lv." + next + " から転職可能"
-              : "転職先を選ぼう") +
-          "</b>" +
-          list
-            .map((i) =>
-              row(
-                jobs[i].name +
-                  " " +
-                  rankChip(jobs[i].rank) +
-                  " " +
-                  elChip(jobs[i].el) +
-                  sub(
-                    stats[jobs[i].focus] +
-                      " +" +
-                      Math.round(jobs[i].bonus) +
-                      " ・ " +
-                      weaponNames[jobs[i].type] +
-                      (jobs[i].hero ? " ・ 英雄職" : "") +
-                      (jobs[i].tier === 2 && jobs[i].rank && !special
-                        ? " ・ 聖堂3か所の踏破が必要"
-                        : ""),
-                  ),
-                button("preview:" + i, "詳細"),
-              ),
-            )
-            .join(""))
+      Journey12.setStatus()
     );
   },
   confirm: () => {
@@ -1203,12 +1057,12 @@ const pages = {
       (l.rank === 3
         ? '<div class="warn"><b>レベルが Lv.' +
           P.lv +
-          " から Lv.1 に戻ります</b><br>振ったステータスポイント、残りのポイント、スキル、SPもすべて初期化されます。レベルの足りない装備は鞄に入ります。元には戻せません。<br><br>代わりに、レベルが上がるごとの成長が3倍以上になり、Lvが5上がるたびに +3 ポイント、持ち主と一緒に育つ武器を授かります。</div>"
+          " から Lv.1 に戻ります</b><br>振ったステータスポイント、残りのポイント、今の職までに覚えた役職スキル、SPはすべて失われます。元には戻せません。<br><br><b>残るもの</b>　魔導書で覚えた技と心得（今の職専用の書の技だけは失われます）、転職の刻印、すべての装備。専用武器と、必要レベルに届かない装備は外れて鞄に入ります。<br><br>代わりに、レベルが上がるごとの成長が3倍以上になり、Lvが5上がるたびに +3 ポイント、持ち主と一緒に育つ武器を授かります。</div>"
         : '<div class="warn">今の役職「' +
           jobName() +
-          "」から切り替わり、元には戻せません。レベルと振ったポイントはそのまま。スキルは初期化され、SP " +
+          "」から切り替わり、元には戻せません。レベルと振ったポイントはそのまま。役職のスキルは初期化され、SP " +
           spTotal(P.lv) +
-          " がすべて戻ります。</div>") +
+          " がすべて戻ります。魔導書で覚えた技は残ります。</div>") +
       (old?.rank >= 2
         ? "<p>今の役職の書は世界に還り、また誰かが見つけられるようになります。</p>"
         : "") +
@@ -1327,26 +1181,7 @@ const pages = {
   },
   map: () =>
     '<div class="split wide-map"><div class="atlas"><canvas id="atlas" width="1200" height="1200"></canvas>' +
-    zones
-      .map((z) =>
-        button(
-          "zone:" + z.id,
-          z.name +
-            (P.clears[z.id] ? "<sup class=clear7>✓</sup>" : "") +
-            "<br>Lv." +
-            z.lv +
-            "〜",
-          z.id === (Z.id < 9 ? Z.id : Z.gate) ? "here" : "",
-        ).replace(
-          "<button",
-          '<button style="left:' +
-            [23, 49, 73, 26, 46, 75.38, 24, 44, 76][z.id] +
-            "%;top:" +
-            [35, 26, 35, 47, 56, 49, 62, 71, 62][z.id] +
-            '%"',
-        ),
-      )
-      .join("") +
+    (!Journey12.details()?Journey12.pins():
     abysses
       .map((a) =>
         button("zone:" + a.gate, "◆", "deep").replace(
@@ -1362,48 +1197,31 @@ const pages = {
       )
       .join("") +
     Frontier.buttons() +
+    towns
+      .map((t) =>
+        button("town:" + t.id, "⌂", "deep town8").replace(
+          "<button",
+          '<button title="' +
+            t.name +
+            '" aria-label="' +
+            t.name +
+            '" style="left:' +
+            (50 + (t.cx * U * 100) / SPAN).toFixed(2) +
+            "%;top:" +
+            (50 + (t.cz * U * 100) / SPAN).toFixed(2) +
+            '%"' +
+            (P.towns.includes(t.id) ? "" : " disabled"),
+        ),
+      )
+      .join("") ) +
     "</div><div>" +
+    Journey12.controls() +
     waypointPanel() +
     sub(
-      '白い丸が自分、<span style="color:#7de7ff">水色</span>が地下聖堂、<span style="color:#d778ff">紫</span>が超高難度の迷宮、<span style="color:#5dffd8">緑</span>が仲間。地域名を押すと移動できます。',
+      '白い丸が自分、<span style="color:#7de7ff">水色</span>が地下聖堂、<span style="color:#d778ff">紫</span>が超高難度の迷宮、<span style="color:#5dffd8">緑</span>が仲間、⌂が訪れた町。地域名を押すと移動できます。',
     ) +
-    button("town", "草原の村へ", "wide") +
+    button("towns", "町の一覧から移動", "wide") +
     "</div></div>",
-  travel: () => {
-    let z = zones[selected],
-      a = abysses.filter((a) => a.gate === z.id);
-    return (
-      "<h3>" +
-      z.name +
-      "　Lv." +
-      z.lv +
-      "〜</h3><p>" +
-      (z.ail ? z.ail + "　" + ailHelp[z.ail] : "状態異常のない気候") +
-      "</p>" +
-      z.enemies
-        .map((n, i) =>
-          row(
-            n +
-              sub(
-                ["部族で暮らす", "群れで動く", "単体で現れる", "単体の巨獣"][i],
-              ),
-            "弱点 " + elChip(z.weak[i]),
-          ),
-        )
-        .join("") +
-      row(
-        "<b>" + z.boss + "</b>" + sub(dungeons[z.id] + "のボス"),
-        "弱点 " + elChip(z.weak[4]),
-      ) +
-      grid(
-        button("warp", "地域の中央へ", "gold") +
-          button("portal", "聖堂の入口へ") +
-          a
-            .map((a) => button("abyssgo:" + a.id, "超高難度「" + a.name + "」"))
-            .join(""),
-      )
-    );
-  },
   gate: () =>
     "<h3>" +
     dungeons[Z.id] +
@@ -1417,6 +1235,7 @@ const pages = {
     button("inside", "聖堂に入る", "wide gold"),
   abyss: () => {
     let a = abysses.find((a) => a.gate === Z.id);
+    if (!a) return "<p>この場所には迷宮の入口がありません。</p>";
     return (
       '<h3 style="color:#e3a3ff">' +
       a.name +
@@ -1444,9 +1263,6 @@ const pages = {
       Z.abyss ? "転職の書を手に入れる" : "装備を受け取る",
       "wide gold",
     ),
-  dead: () =>
-    "<p>村に戻ってもう一度挑戦しよう。経験値、金貨、装備は失われません。</p>" +
-    button("revive", "村で復活", "wide gold"),
   shop: () => {
     let list = Object.values(goods).filter((g) => g.type === view2.shop);
     return (
@@ -1503,166 +1319,6 @@ const pages = {
               ),
             )
             .join(""))
-    );
-  },
-  smith: () =>
-    '<b class="wallet7">' +
-    Artwork.coin +
-    "所持金　" +
-    P.gold +
-    " G</b>　鞄 " +
-    P.items.length +
-    " / 60" +
-    tabs("smith", view2.smith, [
-      ["weapon", "武器"],
-      ["armor", "防具・装飾"],
-      ["sell", "売却"],
-    ]) +
-    (view2.smith === "sell"
-      ? seg(
-          button("dumpgear:0", "普通をまとめて売る") +
-            button("dumpgear:1", "上質以下をまとめて売る"),
-        ) +
-        (P.items
-          .map((g, i) =>
-            row(gearCard(g, true), button("sell:" + i, sellPrice(g) + " G")),
-          )
-          .join("") || "<p>売れる装備はありません。</p>")
-      : (view2.smith === "weapon"
-          ? "<p>属性つきの武器は、通常攻撃で弱点を突けます。</p>" +
-            seg(
-              elements
-                .map((e, i) =>
-                  button(
-                    "tab:el:" + i,
-                    i ? e : "無属性",
-                    view2.el === i ? "chosen" : "",
-                  ),
-                )
-                .join(""),
-            )
-          : "") +
-        stock()
-          .map((g, i) =>
-            row(
-              gearCard(g, true),
-              button(
-                "buy:" + i,
-                price(g) + " G",
-                "",
-                P.gold < price(g) || P.items.length >= 60,
-              ),
-            ),
-          )
-          .join("")),
-  bag: () => {
-    let h =
-      '<b class="wallet7">' +
-      Artwork.coin +
-      P.gold +
-      " G</b>" +
-      tabs("bag", view2.bag, [
-        ["gear", "装備"],
-        ["goods", "道具"],
-        ["mats", "素材"],
-      ]);
-    if (view2.bag === "goods") {
-      const all = Object.values(goods).filter((q) => P.goods[q.id] > 0);
-      if (!all.length) return h + "<p>道具はありません。</p>";
-      const g = all.find((q) => q.id === view2.inspect) || all[0];
-      let details = row(
-        '<b style="color:' +
-          g.color +
-          '">' +
-          g.name +
-          "</b> × " +
-          P.goods[g.id] +
-          sub(g.text),
-        button("use1:" + g.id, "使う", "gold") +
-          (["buff", "foe"].includes(g.type)
-            ? button(
-                "tool:" + g.id,
-                P.tool === g.id ? "登録中" : "ボタンに登録",
-                P.tool === g.id ? "chosen" : "",
-              )
-            : ""),
-      );
-      let tiles = all
-        .map((q) =>
-          button(
-            "tab:inspect:" + q.id,
-            Artwork.item(q) +
-              "<span>" +
-              q.name +
-              "</span><em>" +
-              P.goods[q.id] +
-              "</em>",
-            q === g ? "picked7" : "",
-          ),
-        )
-        .join("");
-      return (
-        h +
-        '<div class="goods7"><div class="rack7">' +
-        tiles +
-        '</div><div class="focus7">' +
-        details +
-        "</div></div>" +
-        sub(
-          "道具を選ぶと効果を確認できます。戦闘中の回復薬・魔力薬・食べ物は、不足量に合わせて自動で選ばれます。",
-        )
-      );
-    }
-    if (view2.bag === "mats")
-      return (
-        h +
-        (P.mats
-          .map((n, i) =>
-            n ? row(Artwork.mat(i) + zones[i].mat + " × " + n) : "",
-          )
-          .join("") || "<p>素材はありません。</p>") +
-        sub("村の道具屋で売れます。")
-      );
-    let set = currentSet(),
-      list = P.items
-        .map((g, i) => [g, i])
-        .filter(([g]) => view2.slot < 0 || g.slot === view2.slot);
-    return (
-      h +
-      '<div class="slots">' +
-      P.equip
-        .map((g, i) =>
-          button(
-            "tab:slot:" + (view2.slot === i ? -1 : i),
-            "<small>" + slotNames[i] + "</small><br>" + gearName(g),
-            view2.slot === i ? "chosen" : "",
-          ),
-        )
-        .join("") +
-      "</div>" +
-      (set
-        ? "<b class=up>" + set.name + "セット　" + perkText(set.bonus) + "</b>"
-        : sub("6つとも同じセットにすると、セット効果がつきます。")) +
-      (view2.slot >= 0
-        ? row(gearCard(P.equip[view2.slot]), "<b>装備中</b>")
-        : "") +
-      seg(button("best", "おすすめを装備", "gold")) +
-      "<h3>" +
-      (view2.slot < 0 ? "所持装備" : slotNames[view2.slot]) +
-      "　" +
-      P.items.length +
-      " / 60</h3>" +
-      (list
-        .map(([g, i]) =>
-          row(
-            gearCard(g, true),
-            wearable(g)
-              ? button("equip:" + i, "装備する")
-              : button("", "Lv." + (g.lv - 3) + " から", "", true),
-          ),
-        )
-        .join("") || "<p>なし</p>") +
-      sub("鞄が満杯のとき、拾った装備は自動で売却します。")
     );
   },
   settings: () => {
@@ -1726,32 +1382,22 @@ const pages = {
       sub(
         "Spotifyなどの再生中はオンを推奨。同時再生はOSとブラウザに依存します。",
       ) +
-      button("test", "音を確認", "wide")
+      button("test", "音を確認", "wide") +
+      "<h3>不具合の記録</h3>" +
+      (Guard.count()
+        ? sub(
+            "この端末で起きた不具合が " +
+              Guard.count() +
+              " 件あります。固まったときは、コピーして送ってもらえると原因を探しやすくなります。",
+          ) +
+          '<pre class="errlog8">' +
+          safeText(Guard.report()) +
+          "</pre>" +
+          grid(button("copyErrors", "記録をコピー") + button("clearErrors", "記録を消す"))
+        : sub("この端末では、不具合は記録されていません。"))
     );
   },
 };
-// 武器屋の品ぞろえ。今のレベル帯と、その1つ下。
-let stockKey = "",
-  stockList = [];
-function stock() {
-  let b = bandOf(P.lv),
-    type = job()?.type,
-    key = [view2.smith, b, type, view2.el].join();
-  if (key === stockKey) return stockList;
-  stockKey = key;
-  stockList = [b, b - 1]
-    .filter((i) => i >= 0)
-    .flatMap((i) =>
-      view2.smith === "weapon"
-        ? (type === undefined ? [0, 1, 3] : [type]).flatMap((t) =>
-            [1, 0].map((r) => gear(0, setList[i], r, t, view2.el)),
-          )
-        : [1, 2, 3, 4, 5].flatMap((s) =>
-            (i === b ? [1, 0] : [1]).map((r) => gear(s, setList[i], r)),
-          ),
-    );
-  return stockList;
-}
 function promoteBlock(j) {
   let next = nextLevel();
   if (P.quest < 2) return "まず村長の依頼を完了しよう";
@@ -1770,41 +1416,63 @@ function promoteBlock(j) {
 let selected = -1;
 function show(p, preserve = false) {
   if (!P) return;
-  if (P.hp <= 0) p = "dead";
+  if (P.hp <= 0) return Temper.rescue();
   if (!pages[p]) return;
+  if (hero.chant) Arcana.stop("");
+  if (p !== "smith" && page==="smith") Smith.reset();
+  if (p !== page) view2.trial = null;
+  if(!preserve && p==="forge")Forge.reset();
   if (!preserve) {
     $("toast").hidden = true;
     if (p !== "usebook") view2.sure = false;
   }
   reset();
+  if ($("shade").hidden) depth = 1;
+  else if (p !== page) depth++;
   let scroll = preserve ? main.scrollTop : 0;
   previous =
     {
       confirm: "job",
       travel: "map",
-      help: "quest",
+      help: "guide",
       usebook: "book",
       sellbook: "book",
-    }[p] || "menu";
+    }[p] ||
+    (["shop", "smith", "tomes", "job", "auction", "inn", "tavern", "trade", "guild", "raid", "tailor"].includes(p) &&
+    nearby?.act === "talk"
+      ? "talk"
+      : "menu");
   page = p;
   $("shade").hidden = false;
   $("back").style.visibility = [
     "menu",
     "elder",
-    "dead",
     "gate",
     "abyss",
     "chest",
     "exit",
+    "talk",
+    "scene",
   ].includes(p)
     ? "hidden"
     : "visible";
-  $("close").style.visibility = p === "dead" ? "hidden" : "visible";
-  document.querySelector("h2").textContent = headings[p];
+  $("close").style.visibility = "visible";
+  document.querySelector("h2").textContent =
+    p === "talk" ? folkById[view2.npc].town.name : headings[p];
+  $("shade").classList.toggle("low8", ["talk", "scene", "elder"].includes(p));
   $("panel").dataset.page = p;
-  main.innerHTML = pages[p]();
-  main.scrollTop = scroll;
-  if (p === "map") drawAtlas();
+  // 画面の中身で不具合が起きても、閉じられない画面を残さない。
+  try {
+    main.innerHTML = pages[p]();
+    main.scrollTop = scroll;
+    if (p === "map") drawAtlas();
+  } catch (err) {
+    console.error(err);
+    Guard.note(err, "page " + p);
+    main.innerHTML = "<p>この画面を開けませんでした。×で閉じてください。</p>";
+    $("close").style.visibility = "visible";
+  }
+  holdBack();
 }
 
 function storeOpt() {
@@ -1845,7 +1513,9 @@ const deeds = {
     storeOpt();
   },
   tab: (k, v) => {
+    if(k==="smith")Smith.reset();
     view2[k] = ["slot", "el"].includes(k) ? +v : v;
+    view2.trial = null;
     show(page);
     return true;
   },
@@ -1858,15 +1528,6 @@ const deeds = {
   },
   preview: (i) => ((selected = +i), show("confirm"), true),
   zone: (i) => ((selected = +i), show("travel"), true),
-  revive: () => {
-    P.hp = A.hp;
-    P.mp = A.mp;
-    P.food = Math.max(P.food, 45);
-    hero.st = A.st;
-    moveTo(4);
-    return true;
-  },
-  town: () => (moveTo(4), true),
   warp: () => (moveTo(selected), true),
   portal: () => (moveTo(selected, dungeon.x, dungeon.y + 54), true),
   abyssgo: (i) => (
@@ -1876,6 +1537,7 @@ const deeds = {
   inside: () => (moveTo(Z.id, crypt.entry.x, crypt.entry.y, true), true),
   dive: (i) => (moveTo(+i, crypt.entry.x, crypt.entry.y, true), true),
   outside: () => {
+    if(Z.secret){moveTo(4);return true}
     if (Z.abyss) moveTo(Z.gate, abyssGate.x, abyssGate.y + 70);
     else moveTo(Z.id, dungeon.x, dungeon.y + 54);
     return true;
@@ -2014,38 +1676,8 @@ const deeds = {
   tool: (id) => {
     P.tool = id;
   },
-  equip: (i) => {
-    let g = P.items[+i];
-    if (!g || !wearable(g)) return;
-    P.items[+i] = P.equip[g.slot];
-    P.equip[g.slot] = g;
-    refresh();
-    sound("coin");
-  },
-  best: () => {
-    let n = 0;
-    for (let s = 0; s < 6; s++) {
-      let top = P.items
-        .filter((g) => g.slot === s && wearable(g))
-        .sort((a, b) => fitScore(b) - fitScore(a))[0];
-      if (top && fitScore(top) > fitScore(P.equip[s]) + 0.01) {
-        P.items[P.items.indexOf(top)] = P.equip[s];
-        P.equip[s] = top;
-        n++;
-      }
-    }
-    refresh();
-    toast(n ? n + "か所の装備を更新しました" : "今の装備が最適です");
-    if (n) sound("coin");
-  },
-  sell: (i) => {
-    if (!P.items[+i]) return;
-    P.gold += sellPrice(P.items[+i]);
-    P.items.splice(+i, 1);
-    sound("coin");
-  },
   dumpgear: (rank) => {
-    let out = P.items.filter((g) => g.rank <= +rank && !g.gift),
+    let out = P.items.filter((g) => g.rank <= +rank && !g.gift && g.sig === undefined && !g.plus && !Temper.broken(g)),
       sum = out.reduce((n, g) => n + sellPrice(g), 0);
     P.items = P.items.filter((g) => !out.includes(g));
     P.gold += sum;
@@ -2055,22 +1687,6 @@ const deeds = {
   mat: (i) => {
     P.gold += P.mats[+i] * (6 + zones[+i].lv);
     P.mats[+i] = 0;
-    sound("coin");
-  },
-  buy: (i) => {
-    let g = stock()[+i];
-    if (!g || P.gold < price(g) || P.items.length >= 60) return;
-    P.gold -= price(g);
-    if (wearable(g) && fitScore(g) > fitScore(P.equip[g.slot])) {
-      P.items.push(P.equip[g.slot]);
-      P.equip[g.slot] = g;
-      refresh();
-      toast(g.name + " を購入して装備した", Artwork.gear(g));
-    } else {
-      P.items.push(g);
-      toast(g.name + " を購入", Artwork.gear(g));
-    }
-    stockKey = "";
     sound("coin");
   },
   good: (id, n) => {
@@ -2109,12 +1725,37 @@ const deeds = {
     soundOn();
     sound("level");
   },
+  copyErrors: () => {
+    let text = "ASTRAVEIL v12.0 不具合の記録\n" + navigator.userAgent + "\n\n" + Guard.report();
+    const done = () => toast("記録をコピーしました");
+    const fallback = () => {
+      let t = document.createElement("textarea");
+      t.value = text;
+      t.style.cssText = "position:fixed;left:0;top:0;opacity:0";
+      document.body.append(t);
+      t.select();
+      try {
+        document.execCommand("copy");
+        done();
+      } catch {
+        toast("コピーできませんでした");
+      }
+      t.remove();
+    };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+    return true;
+  },
+  clearErrors: () => {
+    Guard.clear();
+  },
 };
 main.onclick = (e) => {
   let b = e.target.closest("button");
-  if (!b || b.disabled) return;
+  if (!b || b.disabled || !b.dataset.do) return;
   let [k, ...args] = b.dataset.do.split(":");
-  if (k !== "dumpbook") view2.dump = null;
+  if (!["dumpbook", "selltome", "sell"].includes(k)) view2.dump = null;
+  if (k !== "reroot") view2.again = false;
   // 同じ名前の処理がある行き先より、処理を優先する。
   if (deeds[k]) {
     if (deeds[k](...args)) return;
@@ -2125,25 +1766,75 @@ main.onclick = (e) => {
   save();
   if (page) show(page, true);
 };
+// スマホでは、メモリが足りなくなると描画が止まることがある。
+// しばらく待っても戻らなければ、保存して読み込み直すボタンを出す。
+let lostTimer = 0;
 view.addEventListener("webglcontextlost", (e) => {
   e.preventDefault();
   loading = true;
+  Guard.note("WebGL context lost", "gpu");
   $("loader").textContent = "描画を立て直しています…";
   $("loader").hidden = false;
   if (P) saveNow();
+  clearTimeout(lostTimer);
+  lostTimer = setTimeout(() => {
+    if (!loading) return;
+    $("loader").innerHTML =
+      '<div style="text-align:center">描画が止まりました。<br>進行は保存しています。<br><br><button id="reloadGame" class="gold">読み込み直す</button></div>';
+    $("reloadGame").onclick = async () => {
+      $("reloadGame").disabled = true;
+      try {
+        if (P) await Promise.race([saveNow(), new Promise((r) => setTimeout(r, 2500))]);
+      } catch {}
+      location.reload();
+    };
+  }, 4000);
 });
 view.addEventListener("webglcontextrestored", () => {
+  clearTimeout(lostTimer);
   loading = false;
   $("loader").hidden = true;
+  resize();
 });
 let last = 0,
   lastHud = 0,
   lastMini = 0,
+  lastBehind = 0,
   troubles = 0;
 Landscape.refresh();
+// 1か所の不具合で画面全体が止まらないようにする。
+// 処理と描画を分けて守り、続くときは戦闘の状態を片づけて立て直す。
+function trouble(err, where) {
+  console.error(err);
+  Guard.note(err, where);
+  if (++troubles > 3 && P) {
+    troubles = 0;
+    hazards = [];
+    shots = [];
+    queue = [];
+    effectsList = [];
+    try {
+      Arcana.clear();
+    } catch {}
+    hero.chant = null;
+    toast("表示を立て直しました");
+  }
+}
+function guarded(where, fn) {
+  try {
+    fn();
+  } catch (err) {
+    trouble(err, where);
+  }
+}
 function frame(ms) {
-  Landscape.refresh();
   requestAnimationFrame(frame);
+  try {
+    Landscape.refresh();
+    if (renderer && sized !== innerWidth + "x" + innerHeight && !Landscape.portrait()) resize();
+  } catch (err) {
+    trouble(err, "resize");
+  }
   if (
     loading ||
     ms - last < (!P && $("collection").hidden ? 88 : opt.low ? 30 : 12)
@@ -2151,22 +1842,15 @@ function frame(ms) {
     return;
   let dt = Math.min(0.06, (ms - last) / 1000);
   last = ms;
-  // 1か所の不具合で画面全体が止まらないようにする。
   try {
     step(ms, dt);
     troubles = Math.max(0, troubles - 0.02);
   } catch (err) {
-    console.error(err);
-    if (++troubles > 3 && P) {
-      troubles = 0;
-      hazards = [];
-      shots = [];
-      queue = [];
-      effectsList = [];
-      toast("表示を立て直しました");
-    }
+    trouble(err, "frame");
   }
 }
+// 一覧の画面を開いているあいだは、後ろの世界をときどきだけ描く（スマホの負担を減らす）。
+const openWorld = ["talk", "scene", "elder"];
 function step(ms, dt) {
   if (Landscape.portrait()) {
     if (P && online) {
@@ -2176,14 +1860,21 @@ function step(ms, dt) {
     return;
   }
   if (!P && Collection.draw(ms / 1000)) return;
+  let borrowed = false;
+  if (P && page) guarded("mirror", () => (borrowed = Mirror.draw(ms)));
   chartWorld(P ? 3 : 7);
   if (!P) {
     drawTitle(ms / 1000);
     return;
   }
-  update(dt);
-  flushDamage();
-  drawGame(ms / 1000, dt);
+  guarded("update", () => {
+    update(dt);
+    flushDamage();
+  });
+  if (!page || borrowed || openWorld.includes(page) || ms - lastBehind > 200) {
+    lastBehind = ms;
+    guarded("draw", () => drawGame(ms / 1000, dt));
+  }
   if (ms - lastHud > 90) {
     updateHUD();
     lastHud = ms;

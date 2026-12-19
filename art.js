@@ -84,6 +84,24 @@ function batch(root) {
   }
   return root;
 }
+// 子のグループを親の座標に開いて、まとめ描きの対象にする。
+function lift(root, g) {
+  let list = [];
+  const walkTree = (o, m) => {
+    o.updateMatrix();
+    let w = m.clone().multiply(o.matrix);
+    if (o.isMesh) list.push([o, w]);
+    for (let c of o.children) walkTree(c, w);
+  };
+  walkTree(g, new T.Matrix4());
+  for (let [o, w] of list) {
+    o.removeFromParent();
+    w.decompose(o.position, o.quaternion, o.scale);
+    root.add(o);
+  }
+  g.removeFromParent();
+  return root;
+}
 function instanced(parent, geo, m, list, shadow = true) {
   if (!list.length) return;
   let obj = new T.InstancedMesh(geo, m, list.length),
@@ -186,6 +204,7 @@ function prepare() {
   createWoods();
   settlement();
   Frontier.setup();
+  Outlands12.setup();
   camps();
   catacomb();
   atmosphere();
@@ -249,11 +268,12 @@ function createTerrain() {
         );
   };
   landMat = land;
-  for (let i = -20; i < 20; i++)
-    for (let j = -20; j < 20; j++) {
+  const halfTiles = Math.ceil(SPAN / (2 * U * TILE));
+  for (let i = -halfTiles; i < halfTiles; i++)
+    for (let j = -halfTiles; j < halfTiles; j++) {
       let x = (i + 0.5) * TILE,
         z = (j + 0.5) * TILE;
-      if (coast(x, z) < -TILE * 0.8) continue;
+      if (coast(x, z) < -TILE * 1.35) continue;
       let t = buildTile(i, j, 6);
       tiles.push({
         i,
@@ -307,8 +327,9 @@ function createTerrain() {
   let range = mesh(field, ridge, farMat);
   range.castShadow = false;
   Dawn.range(range);
-  range.scale.set(2.24, 1.8, 2.24);
-  let plane = new T.PlaneGeometry(3000, 3000);
+  const scaleRidge = (SPAN / (2 * U) + 40) / 472;
+  range.scale.set(scaleRidge, 1.8, scaleRidge);
+  let plane = new T.PlaneGeometry(3800, 3800);
   plane.rotateX(-PI / 2);
   sea = mesh(
     field,
@@ -332,7 +353,7 @@ function createTerrain() {
  vec3 reflection=texture2D(skyTex,vec2(atan(r.z,r.x)/6.283+.46,.50+asin(abs(r.y))*.318)).rgb;
  float fr=pow(1.-clamp(dot(v,n),0.,1.),3.);
  vec3 c=mix(vec3(.016,.29,.32),reflection,.16+.65*fr)+vec3(1.,.93,.72)*pow(max(0.,dot(r,normalize(vec3(.63,.66,-.48)))),94.)*3.;
- float bed=texture2D(depthTex,(pos.xz+.5)/1920.+.5).r;
+ float bed=texture2D(depthTex,(pos.xz+.5)/2880.+.5).r;
  float fringe=smoothstep(.38,.78,bed+.075*ripple.x);
  float surf=1.-smoothstep(.02,.065,abs(bed-.679-.045*sin(clock*2.3+pos.x*.86+pos.z*.46)-ripple.y*.24));
  c=mix(c,vec3(.055,.49,.41),.62*fringe*(1.-fr));
@@ -415,9 +436,16 @@ function* tileMaker(i, j, step) {
     if (
       id === 7 &&
       band > 0.9 &&
+      !inTown(x, z, 7) &&
       Math.abs(noise(x * 0.095, z * 0.095) - 0.5) < 0.027
     )
       rgb.setRGB(3.8, 0.34, 0.05);
+    const region=rimByZone[id], blend12=region?outerWeight(x,z)*shoreBand:0;
+    if(blend12){
+      rgb.lerp(tone.setHex(region.tone).multiplyScalar(id===0?2:1.38),blend12*.82);
+      if(id===6||id===3||id===8)gr=lerp(gr,.55*gr,blend12);
+      if(id===7&&Math.abs(wave(x*.07,z*.07))<.06)rgb.setRGB(3.7,.37,.022);
+    }
     c[k * 3] = rgb.r * mult;
     c[k * 3 + 1] = rgb.g * mult;
     c[k * 3 + 2] = rgb.b * mult;
@@ -694,6 +722,8 @@ function createWoods() {
               : [0xc6c864, 0x95b864, 0x96a75c, 0xdac577, 0xa8c271][
                   Math.floor(r() * 5)
                 ];
+    const edge=rimByZone[id];
+    if(edge&&outerWeight(x,z)>.5)tint=[0xd8faff,0xcbb2fa,0xf6eea7,0xffb952,0xe78d55,0x58e4c2,0xb64825,0xff86bf][edge.id];
     cell(x, z)[kind].push([
       x,
       y - 0.16,
@@ -709,9 +739,11 @@ function createWoods() {
   // 道、家、入口、部族の野営地には木や岩を置かない。
   const clear = [
     ...hubs.map((h) => [h.x, h.z, 12]),
+    ...rims12.flatMap(b=>[[b.bx,b.bz,14],[...b.cache,5],[...b.altar,6]]),
     ...beacons.map((b) => [b.bx, b.bz, 12]),
     ...gates.map((g) => [g.x, g.z, 7]),
-    ...houses.map((h) => [wx(h.x), wz(h.y), 5.5]),
+    ...towns.map((t) => [t.cx, t.cz, t.big ? t.r + 5 : t.id === "mirte" ? 12 : t.r + 2]),
+    ...blocks.map((b) => [b.x, b.z, 5.2]),
     ...zones.flatMap((z) =>
       territory(z)
         .filter((t) => t.kind === "tribe")
@@ -720,9 +752,9 @@ function createWoods() {
   ];
   const blocked = (x, z) =>
     clear.some(([a, b, d]) => (a - x) ** 2 + (b - z) ** 2 < d * d);
-  for (let i = 0; i < 85000; i++) {
-    let x = (r() - 0.5) * 1880,
-      z = (r() - 0.5) * 1880,
+  for (let i = 0; i < 128000; i++) {
+    let x = (r() - 0.5) * 2820,
+      z = (r() - 0.5) * 2820,
       a = r(),
       b = r(),
       c = coast(x, z);
@@ -753,7 +785,7 @@ function createWoods() {
         s * 0.91,
         s,
         TAU * r(),
-        id === 0 ? 0xd7edff : id === 7 ? 0x58393d : 0xaaaca4,
+        rimByZone[id]&&outerWeight(x,z)>.5?tinted(rimByZone[id].tone,rimByZone[id].ink,.43):id === 0 ? 0xd7edff : id === 7 ? 0x58393d : 0xaaaca4,
         r() * 0.85,
       ]);
       if (s > 0.5) addCollider(x, z, s * 0.76);
@@ -954,70 +986,6 @@ function patches(x, z, rush) {
   }
 }
 
-function house(x, z, blue, kind) {
-  let root = group(field, x, ground(x, z) - 0.12, z);
-  let covering = blue ? roof2 : roof;
-  box(root, stone, 0, 0.18, 0, 4.98, 1.22, 3.25);
-  box(root, plaster, 0, 1.75, 0, 4.85, 2.48, 3.19);
-  for (let x of [-2.39, -0.6, 0.6, 2.39])
-    box(root, wood, x, 1.61, 1.61, 0.156, 3.12, 0.21);
-  for (let y of [0.69, 2.76, 3]) box(root, wood, 0, y, 1.64, 5.03, 0.14, 0.21);
-  box(root, wood, 0, 1.2, 1.64, 1.14, 2.39, 0.115);
-  for (let j of [-1, 1]) {
-    let xx = 1.5 * j;
-    box(root, dark, xx, 1.67, 1.62, 1.04, 1.26, 0.14);
-    box(root, windows, xx, 1.67, 1.71, 0.82, 1.05, 0.06);
-    for (let y of [1.23, 1.66, 2.12])
-      box(root, wood, xx, y, 1.77, 0.94, 0.065, 0.09);
-    box(root, wood, xx, 1.67, 1.75, 0.067, 1.08, 0.09);
-    for (let k = 0; k < 10; k++)
-      box(
-        root,
-        covering,
-        0,
-        4.32 - k * 0.164,
-        j * (k * 0.241),
-        5.97,
-        0.19,
-        0.39,
-      ).rotation.x = j * 0.615;
-  }
-  box(root, wood, 0, 4.3, 0, 6.03, 0.26, 0.29);
-  box(root, stone, -1.68, 3.84, -0.71, 0.64, 2.6, 0.74);
-  for (let k = 0; k < 4; k++)
-    box(root, wood, 0, 3.16 + k * 0.29, 0, 4.85, 0.32, 3 - 0.78 * k);
-  // 看板。武器屋は剣、競売所は金貨、道具屋は瓶。
-  if (!blue) {
-    let sign = group(root, 0, 2.5, 2.05);
-    rod(root, wood, [0, 2.86, 1.6], [0, 2.86, 2.4], 0.04);
-    box(sign, wood, 0, 0, 0, 0.92, 0.62, 0.08);
-    if (kind === "smith") {
-      rod(sign, steel, [-0.22, -0.2, 0.07], [0.24, 0.22, 0.07], 0.045, 0.01, 4);
-      rod(sign, gold, [-0.2, -0.04, 0.07], [-0.05, -0.2, 0.07], 0.025);
-    } else if (kind === "auction") {
-      for (let i = 0; i < 3; i++)
-        rod(
-          sign,
-          gold,
-          [(i - 1) * 0.2, i === 1 ? 0.08 : -0.08, 0.05],
-          [(i - 1) * 0.2, i === 1 ? 0.08 : -0.08, 0.1],
-          0.14,
-          0.14,
-          14,
-        );
-    } else {
-      oval(sign, lightGlass, 0, -0.06, 0.06, 0.15, 0.15, 0.06);
-      rod(sign, rawhide, [0, 0.06, 0.06], [0, 0.22, 0.06], 0.05);
-    }
-    batch(sign);
-  }
-  if (blue) {
-    rod(root, roof2, [1.42, 2, -0.25], [1.42, 5.4, -0.25], 0.8, 0.73, 8);
-    rod(root, roof2, [1.42, 5.4, -0.25], [1.42, 8.4, -0.25], 1.11, 0.035);
-    oval(root, gold, 1.42, 8.46, -0.25, 0.14, 0.22, 0.14);
-  }
-  batch(root);
-}
 function runeGate(x, z, abyss) {
   let g = group(field, x, ground(x, z), z);
   if (abyss) g.scale.set(1.35, 1.35, 1.35);
@@ -1059,7 +1027,7 @@ function runeGate(x, z, abyss) {
   addLod(g, 120, 6);
 }
 function settlement() {
-  for (let h of houses) house(wx(h.x), wz(h.y), h.act === "job", h.act);
+  Town.setup();
   for (let g of gates) runeGate(g.x, g.z, gates.indexOf(g) > 8);
   // Ruined citadel on the opposite headland
   let x = 94,
@@ -1408,13 +1376,9 @@ function form(p, m, rows, pleats = 0, steps = 28) {
   g.computeVertexNormals();
   return mesh(p, g, m);
 }
-const palette = [
-  0x28516b, 0x533064, 0x243443, 0x245043, 0xe7d6b5, 0x772d28, 0x2d4468,
-  0x543350, 0x215559, 0x8c5732,
-];
-function humanoid(role = "hero", type = 0) {
+// 村の店主と魔物の人型。冒険者の体は wardrobe.js で組み立てる。
+function humanoid(role, type = 0) {
   let root = group(scene),
-    player = role === "hero",
     elder = role === "elder",
     gob = role === "foe",
     look = gob ? type : {},
@@ -1422,15 +1386,11 @@ function humanoid(role = "hero", type = 0) {
   rig.name = "rig";
   let plate = gob
     ? Sculpt.finish(look.armor, Sculpt.bronze)
-    : player
-      ? metal
-      : Sculpt.finish(Sculpt.liveries[role], 1);
+    : Sculpt.finish(Sculpt.liveries[role], 1);
   let fabric = mat(
     gob
       ? look.cloth
-      : player
-        ? palette[type] || palette[0]
-        : Sculpt.liveries[role],
+      : Sculpt.liveries[role],
   );
   fabric.userData.layer = 8;
   let skin = mat(
@@ -1482,136 +1442,7 @@ function humanoid(role = "hero", type = 0) {
   skin.userData.layer = 9;
   Sculpt.face(head, skin, role, look);
   Sculpt.torso(rig, head, role, look, plate, fabric);
-  if (player) {
-    // Open cowl with a deep fold at the nape.
-    let hood = mat(0x374e6a, null, {
-      side: T.DoubleSide,
-      bumpMap: tex.hide,
-      bumpScale: 0.013,
-    });
-    hood.userData.layer = 8;
-    edge.userData.layer = 8;
-    Sculpt.hood(head, hood);
-    form(
-      head,
-      hood,
-      [
-        [0.106, 0.154, 0.188, 0],
-        [0.155, 0.142, 0.162, -0.016],
-        [0.2, 0.1, 0.128, -0.025],
-        [0.23, 0.049, 0.071, -0.031],
-        [0.237, 0.002, 0.003, -0.03],
-      ],
-      0.053,
-    );
-    for (let i = 0; i < 3; i++) {
-      let band = mesh(
-        rig,
-        new T.TorusGeometry(0.162 - i * 0.009, 0.045, 8, 36),
-        edge,
-        0,
-        0.49 + i * 0.039,
-        0,
-      );
-      band.rotation.x = PI / 2 + 0.17;
-      band.rotation.y = 0.09 * i;
-      band.scale.x = 1.17;
-    }
-    // Travel cloak with woven edging, leather baldric, brass fittings.
-    let cloak = group(rig, 0, 0.46, -0.055),
-      cols = 30,
-      rows = 26,
-      clothG = new T.PlaneGeometry(1, 1, cols, rows),
-      p = clothG.attributes.position,
-      colors = [];
-    for (let k = 0; k < p.count; k++) {
-      let u = p.getX(k) * 2,
-        v = 0.5 - p.getY(k),
-        fold = 0.038 * sin(12 * u + v * 0.84) + 0.013 * cos(20 * u - v);
-      p.setXYZ(
-        k,
-        u * (0.208 + 0.147 * v),
-        -v * (0.985 - 0.14 * u * u + 0.045 * cos(u * 7)),
-        -0.127 -
-          0.246 * v -
-          0.065 * sin(v * PI) +
-          u * u * 0.117 +
-          fold * (0.4 + 0.6 * v),
-      );
-      let col = new T.Color(
-        k % (cols + 1) === 1 ||
-          k % (cols + 1) === cols - 1 ||
-          Math.floor(k / (cols + 1)) === rows - 1
-          ? 0xe3a34c
-          : 0xffffff,
-      );
-      colors.push(...col.toArray());
-    }
-    clothG.computeVertexNormals();
-    clothG.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-    let cape = mat(palette[type] || palette[0], null, {
-      side: T.DoubleSide,
-      vertexColors: true,
-      bumpMap: tex.hide,
-      bumpScale: 0.014,
-    });
-    Dawn.dress(rig, head, cape);
-    mesh(cloak, clothG, cape);
-    root.userData.cloak = cloak;
-    for (let d of [-1, 1]) {
-      rod(cloak, gold, [0, -0.195, -0.263], [d * 0.09, -0.31, -0.281], 0.006);
-      rod(cloak, gold, [d * 0.09, -0.31, -0.281], [0, -0.484, -0.34], 0.006);
-    }
-    part(cloak, gems, gold, 0, -0.316, -0.3, 0.031, 0.088, 0.017);
-    let sling = box(rig, rawhide, 0, 0.245, -0.249, 0.062, 0.629, 0.027);
-    sling.rotation.z = -0.62;
-    sling.rotation.x = 0.16;
-    for (let k = 0; k < 3; k++)
-      oval(
-        rig,
-        gold,
-        0.119 - k * 0.033,
-        0.411 - k * 0.047,
-        -0.241,
-        0.009,
-        0.009,
-        0.009,
-      );
-    let sat = group(rig, -0.179, 0.028, -0.276);
-    sat.rotation.z = -0.24;
-    box(sat, rawhide, 0, 0, 0, 0.204, 0.177, 0.09);
-    box(sat, leather, 0, 0.039, -0.052, 0.212, 0.104, 0.024);
-    box(sat, gold, 0, -0.007, -0.073, 0.033, 0.04, 0.013);
-    let spare = group(rig, -0.192, 0.254, -0.2);
-    spare.rotation.z = 0.54;
-    rod(spare, rawhide, [0, -0.62, 0], [0, 0.212, 0], 0.037, 0.052, 10);
-    rod(spare, gold, [0, 0.191, 0], [0, 0.257, 0], 0.061, 0.062, 12);
-    rod(spare, steel, [-0.167, 0.274, 0], [0.167, 0.274, 0], 0.022, 0.021, 8);
-    rod(spare, rawhide, [0, 0.275, 0], [0, 0.551, 0], 0.026);
-    for (let n = 0; n < 6; n++)
-      rod(
-        spare,
-        gold,
-        [0, 0.293 + n * 0.043, 0],
-        [0, 0.3 + n * 0.043, 0],
-        0.027,
-      );
-    oval(spare, gold, 0, 0.572, 0, 0.042, 0.057, 0.043);
-    batch(spare);
-    let roll = group(rig, 0, 0.369, -0.218);
-    roll.rotation.z = 0.125;
-    rod(roll, leather, [-0.195, 0, 0], [0.195, 0, 0], 0.069, 0.069, 24);
-    for (let x of [-0.132, 0.132])
-      rod(
-        roll,
-        rawhide,
-        [x - 0.021, 0, 0],
-        [x + 0.021, 0, 0],
-        0.074,
-        0.074,
-        18,
-      );
-  } else if (gob) foeHelm(head, rig, look, plate, fabric);
+  if (gob) foeHelm(head, rig, look, plate, fabric);
   for (let d of [-1, 1]) {
     let hip = group(rig, 0.096 * d, -0.014, 0),
       knee = group(hip, 0, -0.445, 0.014);
@@ -1621,13 +1452,11 @@ function humanoid(role = "hero", type = 0) {
     oval(knee, plate, 0, 0, 0.034, 0.085, 0.105, 0.078);
     rod(knee, rawhide, [0, -0.032, 0], [0, -0.418, -0.028], 0.097, 0.062, 12);
     rod(knee, leather, [0, -0.071, 0], [0, -0.14, -0.003], 0.105, 0.095);
-    let foot = player ? group(knee, 0, -0.407, 0) : null;
-    if (player) knee.position.z = 0;
     oval(
-      foot || knee,
+      knee,
       dark,
       0,
-      player ? -0.015 : -0.422,
+      -0.422,
       0.032,
       0.078,
       0.065,
@@ -1639,71 +1468,14 @@ function humanoid(role = "hero", type = 0) {
     elbow.name = "elbow" + d;
     rod(
       arm,
-      gob || player ? skin : fabric,
+      gob ? skin : fabric,
       [0, 0, 0],
       [0.074 * d, -0.311, 0.018],
       0.088,
       0.068,
       12,
     );
-    if (player) {
-      // 袖から出る上腕、手首の巻き革、留め糸。
-      Sculpt.sweep(
-        arm,
-        skin,
-        [
-          [d * 0.03, -0.131, 0.005, 0.087, 0.086],
-          [d * 0.053, -0.179, 0.017, 0.093, 0.096],
-          [d * 0.056, -0.213, 0.021, 0.088, 0.095],
-          [d * 0.069, -0.261, 0.018, 0.073, 0.076],
-          [d * 0.074, -0.308, 0.013, 0.07, 0.065],
-        ],
-        20,
-      );
-      for (let n = 0; n < 3; n++) {
-        let y = -0.129 - 0.012 * n;
-        rod(
-          arm,
-          fabric,
-          [0.046 * d, y, 0.013],
-          [0.046 * d, y - 0.019, 0.013],
-          0.102,
-          0.104,
-          20,
-        );
-      }
-      for (let d2 of [-1, 1]) {
-        for (let n = 0; n < 9; n++) {
-          let y = -0.09 - n * 0.018;
-          rod(
-            elbow,
-            rawhide,
-            [d2 * 0.042, y, 0.078],
-            [d2 * 0.041, y - 0.009, 0.079],
-            0.0028,
-            0.0028,
-            5,
-          );
-        }
-        Sculpt.sweep(elbow, rawhide, [
-          [0.061 * d2, -0.066, 0.056, 0.006],
-          [d2 * 0.053, -0.142, 0.081, 0.005],
-          [d2 * 0.042, -0.254, 0.075, 0.005],
-        ]);
-      }
-      for (let j = 0; j < 4; j++)
-        Sculpt.peb(
-          elbow,
-          skin,
-          d * 0.031,
-          -0.265 - j * 0.026,
-          0.096,
-          0.015,
-          0.014,
-          0.02,
-        );
-    }
-    if (player || gob || elder || role === "smith") {
+    if (gob || elder || role === "smith") {
       oval(arm, plate, 0, -0.022, 0, 0.122, 0.114, 0.144);
       for (let n = 0; n < 3; n++) {
         let x = d * (0.02 + n * 0.021),
@@ -1730,20 +1502,18 @@ function humanoid(role = "hero", type = 0) {
         0.081 - n * 0.016,
         0.078 - n * 0.016,
       );
-    Sculpt.limbs(arm, elbow, knee, d, plate, role, foot);
-    if (d === 1 && (gob || player)) {
+    Sculpt.limbs(arm, elbow, knee, d, plate, role);
+    if (d === 1 && gob) {
       let prop = group(elbow, 0, -0.307, 0.062);
       prop.name = "prop";
-      if (gob) {
-        foeWeapon(prop, look);
-        batch(prop);
-      } else root.userData.prop = prop;
+      foeWeapon(prop, look);
+      batch(prop);
     }
     batch(hip);
     batch(knee);
     batch(arm);
     batch(elbow);
-    limbs.push({ d, hip, knee, arm, elbow, foot });
+    limbs.push({ d, hip, knee, arm, elbow });
   }
   batch(head);
   batch(rig);
@@ -1751,36 +1521,10 @@ function humanoid(role = "hero", type = 0) {
     rig,
     limbs,
     head,
-    player,
     elder,
     gob,
     fabric,
   });
-  if (player) {
-    // マントと職ごとの布色は個別に保ち、細かな装飾を関節単位でまとめる。
-    let cloak = root.userData.cloak,
-      prop = root.userData.prop,
-      hand = prop.parent;
-    rig.remove(cloak);
-    hand.remove(prop);
-    root.traverse((m) => {
-      if (m.isMesh && m.material === fabric) m.userData.keep = true;
-    });
-    bake(root);
-    rig.add(cloak);
-    hand.add(prop);
-    let surface = skinMat.clone();
-    surface.onBeforeCompile = (s) => Sculpt.shader(s, false);
-    root.traverse((m) => {
-      if (m.isMesh && m.material === skinMat) m.material = surface;
-    });
-    Tailor.kit(root, surface);
-    for (let b of limbs) {
-      root.add(b.hip);
-      b.hip.position.y = 0.936;
-    }
-    arm(root, 0);
-  }
   return root;
 }
 function animateHuman(o, time, move, air, swing, roll = 0, raise = 0) {
@@ -1818,17 +1562,13 @@ function animateHuman(o, time, move, air, swing, roll = 0, raise = 0) {
   }
 }
 let avatar,
-  chief,
   friends = new Map(),
   discs = [],
   shadowPool = [],
   discCount = 0,
   shadowCount = 0;
-let residents;
 function castActors() {
-  avatar = humanoid();
-  residents = Sculpt.town();
-  chief = residents.get("elder");
+  avatar = Wardrobe.actor();
 }
 function shadow(p, size) {
   let s = shadowPool[shadowCount++];
@@ -1854,6 +1594,8 @@ function shadow(p, size) {
   s.scale.set(size * 1.3, size, 1);
 }
 
+// 描画の大きさを決めたときの画面の大きさ。向きを変えたあとに食い違っていたら測り直す。
+let sized = "";
 function resize() {
   if (!renderer) return;
   let w = innerWidth,
@@ -1874,6 +1616,7 @@ function resize() {
     ),
   );
   renderer.setSize(w, h, false);
+  sized = w + "x" + h;
   let res = low ? 768 : 2048;
   if (sun.shadow.mapSize.width !== res) {
     sun.shadow.map?.dispose();
@@ -1934,17 +1677,22 @@ function objective() {
     return P.chests[Z.id]
       ? crypt.chest
       : enemies.find((e) => alive(e) && !e.minion) || crypt.exit;
-  if (Z.id === 4) {
-    if (P.quest === 1 && P.kills < 3)
+  if (P.quest < 2) {
+    if (P.quest === 1 && P.kills < 3 && Z.id === 4)
       return (
         enemies
-          .filter((e) => e.kind === 0 && alive(e))
+          .filter((e) => e.kind === 0 && alive(e) && !e.raid)
           .sort((a, b) => distance(P, a) - distance(P, b))[0] ||
         hubAt({ x: 3450, y: 2600 })
       );
-    if (P.quest < 2 || (nextLevel() && P.lv >= nextLevel()))
-      return hubAt(village[P.quest < 2 ? 0 : 2]);
+    return folkById.garudo;
   }
+  // 襲撃のあいだは、いちばん近い襲撃者を指す。
+  let foe = Raid.nearest();
+  if (foe) return foe;
+  let goal = Saga.goal();
+  if (goal) return goal;
+  if (Z.id === 4 && nextLevel() && P.lv >= nextLevel()) return folkById.selene;
   return hubAt(dungeon);
 }
 function project(p, dy = 0) {
@@ -2178,12 +1926,7 @@ function render(t, dt, title = false) {
   } else {
     for (let k = 0.12; k < 1.01; k += 0.08) {
       let q = pivot.clone().lerp(eye, k);
-      if (
-        houses.some(
-          (h) =>
-            Math.abs(q.x - wx(h.x)) < 2.88 && Math.abs(q.z - wz(h.y)) < 2.31,
-        )
-      ) {
+      if (q.y < ground(q.x, q.z) + 5.4 && pushOut(q.x, q.z, 0.16)) {
         eye.lerpVectors(pivot, eye, Math.max(0.14, k - 0.13));
         break;
       }
@@ -2232,11 +1975,13 @@ function render(t, dt, title = false) {
     for (let q of lod)
       q.obj.visible = q.sphere.distanceToPoint(p) < q.limit * (low ? 0.6 : 1);
   }
-  let jobType = title ? 0 : job()?.type || 0;
-  avatar.userData.fabric.color.setHex(palette[jobType]);
-  avatar.userData.cloak.children[0].material.color.setHex(palette[jobType]);
-  vestments(avatar, title ? null : job());
-  arm(avatar, title ? 0 : (P.equip[0].wt ?? 0), title ? 0 : P.equip[0].el);
+  let worn = title ? titleLook() : null;
+  Wardrobe.dress(
+    avatar,
+    worn ? worn.fit : Wardrobe.fitOf(P),
+    worn ? worn.wt : (Temper.active(P.equip[0]).wt ?? 0),
+    worn ? worn.el : Temper.active(P.equip[0]).el,
+  );
   avatar.position.copy(p);
   avatar.position.y += h.z / U;
   let roll = h.dodge > 0 ? sin((PI * h.dodge) / 0.23) : 0;
@@ -2253,22 +1998,10 @@ function render(t, dt, title = false) {
 
   shadow(p, 1.34);
   if (h.inv > 0 || h.shield > 0) ring(p, 0.82, "#6bfeff", 0.9);
-  Sculpt.visit(residents, p, t, !title && !inside && id === 4);
+  if (title) Town.hide();
+  else Town.draw(p, t, dt);
   if (!title) {
     if (inside) treasure.visible = !!P.chests[id];
-    if (!inside && id === 4) {
-      for (let o of village) {
-        let pos = point(hubAt(o));
-        if (p.distanceTo(pos) < 24)
-          tag(
-            pos,
-            (o.act === "elder" && P.quest < 2 ? "◆ " : "") + o.name,
-            "#ffe0a1",
-            o.act === "elder" ? 2.12 : 2.84,
-            13,
-          );
-      }
-    }
     if (!inside) {
       let g = point(hubAt(dungeon));
       if (g.distanceTo(p) < 38) tag(g, dungeons[id], "#ffdf9c", 4.88);
@@ -2281,11 +2014,17 @@ function render(t, dt, title = false) {
     } else if (treasure.visible)
       tag(treasure.position, "踏破の宝箱", "#ffe8ae", 1.76);
     if (!inside) Frontier.draw(p, t);
+    if (!inside) Outlands12.draw(p,t);
     drawFoes(p, t, dt);
     drawPeers(p, t, dt);
     drawHazards();
     drawShots();
     renderEffects(dt);
+    Arcana.draw();
+    Combat.draw();
+    Forge.draw();
+    Duel.draw();
+    drawSpots(p);
     compass();
   } else hideFoes();
   drawSparks(title ? 0 : dt);
@@ -2298,6 +2037,30 @@ function render(t, dt, title = false) {
 }
 function drawGame(t, dt) {
   render(t, dt);
+}
+// 題字の横に立つ冒険者。端末にセーブがあれば、その装備で現れる。
+function drawSpots(p) {
+  if (P.d >= 0) return;
+  for (let s of Saga.spots()) {
+    if (!s.seen) continue;
+    let q = point(s),
+      d = q.distanceTo(p);
+    if (d > 60) continue;
+    ring(q, 0.7 + 0.16 * sin(clock / 260), "#ffe27a", 0.8);
+    tag(q, "◆ 調べる", "#ffe27a", 1.1 + 0.08 * sin(clock / 300), 13);
+  }
+}
+let titleCache;
+function titleLook() {
+  if (!titleCache) {
+    titleCache = { fit: "1.0.0.0.0.0-010", wt: 0, el: 0 };
+    try {
+      let old = JSON.parse(localStorage.getItem(localKey));
+      if (old?.equip?.length === 6)
+        titleCache = { fit: Wardrobe.fitOf(old), wt: Temper.active(old.equip[0]).wt ?? 0, el: Temper.active(old.equip[0]).el || 0 };
+    } catch {}
+  }
+  return titleCache;
 }
 function drawTitle(t) {
   render(t, 0.04, true);

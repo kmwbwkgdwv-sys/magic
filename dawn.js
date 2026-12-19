@@ -3,7 +3,7 @@
 const Dawn = (() => {
   const tones = [
     0x84e5ff, 0xf195a0, 0xffdf84, 0x76ffbc, 0x61e7ff, 0xffbd50, 0x92ffe2,
-    0xff6837, 0xc195ff, 0xf38aff, 0xff5444, 0xc39aff,
+    0xff6837, 0xc195ff, 0xf38aff, 0xff5444, 0xc39aff, 0xbc70ff,
   ];
   const night = { value: 0 },
     amber = { value: 0 },
@@ -193,53 +193,13 @@ const Dawn = (() => {
     crest.colorSpace = T.SRGBColorSpace;
     return crest;
   }
-  function dress(rig, head, cape) {
+  function emblem(cape) {
     cape.emissive.setHex(0xffefba);
     cape.emissiveMap = silk();
     cape.emissiveIntensity = 1.32;
-    // フードの縁を金糸でかがり、背面に留め具を置く
-    for (let j = -7; j < 7; j++) {
-      let seam = (n) => [
-        0.165 * sin(n * 0.177),
-        0.029 + 0.146 * cos(n * 0.177),
-        -0.093 - 0.11 * cos(n * 0.177),
-      ];
-      rod(head, gold, seam(j), seam(j + 1), 0.004, 0.004, 5);
-    }
-    part(head, gems, gold, 0, 0.125, -0.211, 0.019, 0.032, 0.011);
-    for (let d of [-1, 1]) {
-      for (let i = 0; i < 3; i++) {
-        let q = part(
-          rig,
-          gems,
-          i === 0 ? gold : metal,
-          d * (0.226 + i * 0.032),
-          0.488 - i * 0.027,
-          -0.077,
-          0.086,
-          0.046,
-          0.134,
-        );
-        q.rotation.z = d * 0.26;
-      }
-      for (let j = 0; j < 6; j++) {
-        let t = j * 0.34;
-        rod(
-          head,
-          gold,
-          [0.145 * d, 0.02 + 0.115 * sin(t), -0.032 - 0.13 * cos(t)],
-          [
-            0.145 * d,
-            0.02 + 0.115 * sin(t + 0.34),
-            -0.032 - 0.13 * cos(t + 0.34),
-          ],
-          0.005,
-        );
-      }
-      part(rig, gems, lightGlass, 0.28 * d, 0.463, -0.183, 0.022, 0.039, 0.025);
-    }
   }
   function drape(cloak, t, move) {
+    if (!cloak.children[0].visible) return;
     const g = cloak.children[0].geometry,
       p = g.attributes.position;
     let rest = (g.userData.rest ??= p.array.slice());
@@ -270,23 +230,17 @@ const Dawn = (() => {
     });
     const elite = e.boss || e.role === "chief";
     if (rig && head && o.getObjectByName("arm1")) {
+      if(!e.boss){
+        const bronze9=Sculpt.finish(elite?0xd5a34b:0x715541,2),cloth9=Sculpt.finish(tinted(zones[z].tint,0x2c1722,.66),8);
+        for(let d of [-1,1]){
+          Sculpt.sweep(rig,cloth9,[[d*.12,.47,.095,.032],[d*.128,.454,.163,.022],[d*.21,.413,.123,.016]],6);
+          for(let k=0;k<3;k++)Sculpt.peb(rig,bronze9,d*(.096+k*.025),.41+.017*k,.157,.009,.009,.007);
+          if(elite)Sculpt.tuft(rig,bronze9,[d*.245,.421,.008],[d*.404,.677,-.095],.067,.03,.54)
+        }
+        if(e.role==="mage")Sculpt.halo(head,jewel,0,.225,-.22,.29,.008,24);
+      }
       if (e.boss && e.zone === 4) {
         // ゴブリンロードの腹鎧と王冠
-        let iron = mat(0x512c34);
-        for (let j = 0; j < 3; j++) {
-          part(
-            rig,
-            gems,
-            j === 1 ? gold : iron,
-            0,
-            0.079 + j * 0.116,
-            0.223,
-            0.254 - j * 0.024,
-            0.101,
-            0.088,
-          );
-        }
-        part(rig, gems, jewel, 0, 0.198, 0.306, 0.042, 0.072, 0.031);
         for (let d of [-1, 1]) {
           rod(
             head,
@@ -329,7 +283,7 @@ const Dawn = (() => {
           rod(arm, j % 2 ? gold : metal, a, b, 0.052, 0.002, 6);
         }
         part(arm, gems, jewel, d * 0.11, 0.016, 0.048, 0.034, 0.051, 0.036);
-        if (elite) {
+        if (elite && (!e.boss || e.zone === 4)) {
           rod(
             rig,
             gold,
@@ -647,5 +601,5 @@ const Dawn = (() => {
       .lerp(new T.Color(0x997171), w)
       .lerp(new T.Color(0x526490), n);
   }
-  return { setup, tick, dress, drape, adorn, range: (o) => (moat = o) };
+  return { setup, tick, emblem, drape, adorn, range: (o) => (moat = o) };
 })();

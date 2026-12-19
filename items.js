@@ -7,8 +7,7 @@ const slotNames = ["武器", "頭", "胴", "膝", "靴", "アクセサリー"],
   gradeValue = [1, 1.18, 1.4, 1.66, 1.98],
   bands = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 const bandOf = (lv) => clamp(Math.floor(lv / 10), 0, 10);
-const gearPower = (lv, rank) =>
-  Math.ceil((2 + lv * 0.92) * gradeValue[rank] * 10) / 10;
+const gearPower = (lv, rank) => Math.ceil((2 + lv * 0.92) * gradeValue[rank] * 10) / 10;
 // 追加効果。装備・セット・心得・固有特性はすべて同じ鍵で合算する。
 const perks = {
   hp: ["最大HP", 0.03],
@@ -23,21 +22,33 @@ const perks = {
   ls: ["HP吸収", 0.005],
   gold: ["獲得金貨", 0.06],
   drop: ["ドロップ率", 0.05],
-  ...Object.fromEntries(
-    elements.slice(1).map((e, i) => ["e" + (i + 1), [e + "の威力", 0.05]]),
-  ),
+  heal: ["回復量", 0.05],
+  cdr: ["再使用時間の短縮", 0.022],
+  skill: ["技の威力", 0.03],
+  parry: ["見切りの威力", 0.12],
+  // 詠唱時間の短縮は、英雄級と伝説にごくまれに付く。
+  cast: ["詠唱時間の短縮", 0.05],
+  critDmg: ["会心の威力", 0.1],
+  dr: ["被ダメージの軽減", 0.03],
+  area: ["技の範囲", 0.05],
+  mpCost: ["消費魔力の軽減", 0.05],
+  hpr: ["HPの自然回復", 0.5],
+  burn: ["攻撃時の炎上", 0.05],
+  null: ["攻撃の無効化", 0.02],
+  freeze: ["攻撃時の凍結", 0.02],
+  ...Object.fromEntries(elements.slice(1).map((e, i) => ["e" + (i + 1), [e + "の威力", 0.05]])),
 };
-const perkText = ([k, v]) =>
-  perks[k][0] + " +" + (v * 100).toFixed(v < 0.1 ? 1 : 0).replace(".0", "") + "%";
+const perkText = ([k, v]) => perks[k][0] + " +" + Number((v * 100).toFixed(3)) + "%";
 const setList = [
-  ["旅人", "樫木", "鋼鉄", "翡翠", "琥珀", "白銀", "黒曜", "星屑", "月光", "天空", "神代"].map(
-    (name, i) => ({
-      name,
-      lv: bands[i],
-      from: "shop",
-      bonus: [["hp", "def", "atk", "mag", "mpr", "hp", "crit", "mag", "spd", "aspd", "atk"][i], [0.05, 0.05, 0.04, 0.04, 0.12, 0.05, 0.03, 0.05, 0.05, 0.05, 0.06][i]],
-    }),
-  ),
+  ["旅人", "樫木", "鋼鉄", "翡翠", "琥珀", "白銀", "黒曜", "星屑", "月光", "天空", "神代"].map((name, i) => ({
+    name,
+    lv: bands[i],
+    from: "shop",
+    bonus: [
+      ["hp", "def", "atk", "mag", "mpr", "hp", "crit", "mag", "spd", "aspd", "atk"][i],
+      [0.05, 0.05, 0.04, 0.04, 0.12, 0.05, 0.03, 0.05, 0.05, 0.05, 0.06][i],
+    ],
+  })),
   [
     ["氷狼", "spd", 0.07],
     ["亡霊騎士", "ls", 0.02],
@@ -86,8 +97,68 @@ const setList = [
 ]
   .flat()
   .map((s, id) => ({ id, ...s }));
-const setFrom = (from, zone) =>
-  setList.find((s) => s.from === from && s.zone === zone);
+// 各地方の探索・狩猟・秘儀に対応した装備。既存32シリーズの番号は維持する。
+const rimPerks12 = [
+  [
+    ["def", 0.12],
+    ["freeze", 0.045],
+    ["e3", 0.16],
+  ],
+  [
+    ["mp", 0.18],
+    ["cdr", 0.077],
+    ["critDmg", 0.28],
+  ],
+  [
+    ["heal", 0.2],
+    ["aspd", 0.105],
+    ["e7", 0.19],
+  ],
+  [
+    ["hpr", 0.62],
+    ["spd", 0.075],
+    ["drop", 0.16],
+  ],
+  [
+    ["gold", 0.23],
+    ["crit", 0.06],
+    ["e6", 0.165],
+  ],
+  [
+    ["mpCost", 0.12],
+    ["mpr", 0.23],
+    ["ls", 0.022],
+  ],
+  [
+    ["burn", 0.105],
+    ["atk", 0.115],
+    ["parry", 0.33],
+  ],
+  [
+    ["mag", 0.125],
+    ["area", 0.13],
+    ["skill", 0.15],
+  ],
+];
+for (const r of rims12)
+  r.sets.forEach((name, k) => {
+    const id = setList.length;
+    setList.push({ id, name, zone: r.zone, rim: r.id, path: k, from: "outer", lv: r.lv, bonus: rimPerks12[r.id][k] });
+  });
+const setCode12 = (id) => (id < 32 ? id + 1 : 140 + id - 32);
+function loadouts12(list) {
+  const counts = new Map();
+  for (const g of list)
+    if (g.set !== undefined && setList[g.set] && !Temper.broken(g)) counts.set(g.set, (counts.get(g.set) || 0) + 1);
+  return [...counts.entries()].map(([id, n]) => {
+    const set = setList[id],
+      [key, v] = set.bonus,
+      step = Math.floor(n / 2),
+      factor = [0, 0.3, 0.65, 1][step];
+    return { set, n, step, bonus: [key, v * factor] };
+  });
+}
+const setFrom = (from, zone) => setList.find((s) => s.from === from && s.zone === zone);
 // 一点物。魔物がごくまれに落とす。[名前, 枠, 武器種, 属性, 特別な効果]
 const relics = [
   [
@@ -136,16 +207,30 @@ const relics = [
     ["欠けた月", 5, 0, 0, ["e7", 0.2]],
   ],
 ];
+// 追加効果の抽選表。レア度が上がるほど良い組から選ばれ、詠唱短縮は最後の組だけにある。
+const perkPools = [
+  ["atk", "mag", "hp", "def", "mp", "mpr"],
+  ["crit", "spd", "aspd", "gold", "drop", "heal", "e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8"],
+  ["ls", "cdr", "skill", "parry"],
+  ["cast"],
+];
+const perkOdds = [
+  [1, 0, 0, 0],
+  [1, 0, 0, 0],
+  [0.72, 0.28, 0, 0],
+  [0.5, 0.39, 0.102, 0.008],
+  [0.36, 0.4, 0.215, 0.025],
+];
 function rollPerks(rank, r = Math.random) {
-  let keys = Object.keys(perks),
+  let pools = perkPools.map((p) => p.slice()),
     out = [];
   for (let n = [0, 1, 2, 2, 3][rank]; n > 0; n--) {
-    let k = keys.splice(Math.floor(r() * keys.length), 1)[0];
-    out.push([
-      k,
-      Math.round(perks[k][1] * (0.75 + r() * 0.5) * (0.8 + rank * 0.3) * 1000) /
-        1000,
-    ]);
+    let q = r(),
+      i = 0;
+    while (i < 3 && (q -= perkOdds[rank][i]) >= 0) i++;
+    while (!pools[i].length) i--;
+    let k = pools[i].splice(Math.floor(r() * pools[i].length), 1)[0];
+    out.push([k, Math.round(perks[k][1] * (0.75 + r() * 0.5) * (0.8 + rank * 0.3) * 1000) / 1000]);
   }
   return out;
 }
@@ -155,17 +240,14 @@ function gear(slot, set, rank, wt = 0, el = 0, lv = set.lv) {
     lv,
     rank,
     set: set.id,
-    name:
-      set.name +
-      "の" +
-      (slot ? pieceNames[slot] : weaponNames[wt]) +
-      (el ? "・" + elements[el] : ""),
+    name: set.name + "の" + (slot ? pieceNames[slot] : weaponNames[wt]) + (el ? "・" + elements[el] : ""),
     value: gearPower(lv, rank),
   };
   if (!slot) g.wt = wt;
   if (el) g.el = el;
   let a = rollPerks(rank);
   if (a.length) g.a = a;
+  g.dur = Temper.max(g);
   return g;
 }
 function relic(zone, i) {
@@ -175,6 +257,7 @@ function relic(zone, i) {
   if (!slot) g.wt = wt;
   if (el) g.el = el;
   g.a = [special, ...rollPerks(2).filter((p) => p[0] !== special[0])];
+  g.dur = Temper.max(g);
   return g;
 }
 // 転職祝いの武器。レジェンダリーの武器だけは持ち主のレベルと一緒に育つ。
@@ -191,10 +274,459 @@ function jobWeapon(j, lv) {
   g.value = gearPower(g.lv, g.rank);
   g.a = rollPerks(g.rank);
   if (j.rank === 3) g.grow = 1;
+  g.dur = Temper.max(g);
   return g;
 }
-const starter = () => [0, 1, 2, 3, 4, 5].map((i) => gear(i, setList[0], 0));
-const gearValue = (g) => (g.grow ? gearPower(P.lv, g.rank) : g.value);
+// 旅の始まりの持ち物。肌着と木の剣だけの、いちばん薄着の姿。
+const starterNames = ["木の剣", "麻の髪ひも", "麻の肌着", "麻の短ズボン", "草編みのサンダル", "木彫りのお守り"];
+const starter = (wt = 0) =>
+  starterNames.map((name, slot) => {
+    let g = { slot, lv: 1, rank: 0, name, value: 1.6, plain: 1 };
+    if (!slot) {
+      g.wt = wt;
+      g.name = "木の" + weaponNames[wt];
+    }
+    g.dur = Temper.max(g);
+    return g;
+  });
+// 専用武器。その職（と、そこから続く職）だけが装備できる。
+// [名前, 職, 武器種, 属性, [刃, 縁, 柄, 石], 特別な効果, 由来]
+const signatures = [
+  [
+    "暁を継ぐ聖剣アウロラ",
+    24,
+    0,
+    7,
+    [0xfff4d8, 0xffcf62, 0x2f5aa8, 0xfff0a0],
+    [
+      ["atk", 0.16],
+      ["crit", 0.1],
+      ["parry", 0.5],
+    ],
+    "勇者だけが鞘から抜ける、夜明け色の剣",
+  ],
+  [
+    "終焉の王笏ゲヘナ",
+    25,
+    1,
+    8,
+    [0x3a2030, 0xb8324a, 0x1c1420, 0xff4a6a],
+    [
+      ["mag", 0.18],
+      ["cast", 0.14],
+      ["skill", 0.12],
+    ],
+    "魔王の玉座に立てかけられていた杖",
+  ],
+  [
+    "無銘・虚ろの双牙",
+    26,
+    2,
+    8,
+    [0x2a2640, 0x8a7ad0, 0x16121e, 0xb49aff],
+    [
+      ["crit", 0.14],
+      ["critDmg", 0.35],
+      ["spd", 0.1],
+    ],
+    "影さえ斬る、名前のない刃",
+  ],
+  [
+    "天照の大弓",
+    27,
+    3,
+    1,
+    [0xffd27a, 0xff8a3a, 0x7a2a1c, 0xffb03a],
+    [
+      ["atk", 0.16],
+      ["e1", 0.25],
+      ["aspd", 0.12],
+    ],
+    "矢の代わりに日の光をつがえる弓",
+  ],
+  [
+    "破壊神の右腕",
+    28,
+    5,
+    6,
+    [0x5a3a30, 0xd0863a, 0x2a1a16, 0xff7a3a],
+    [
+      ["atk", 0.18],
+      ["critDmg", 0.4],
+      ["hp", 0.1],
+    ],
+    "大地を割ったと伝わる籠手",
+  ],
+  [
+    "竜神槍ウロボロス",
+    29,
+    6,
+    2,
+    [0x8fd8e8, 0x2a7aa0, 0x1c3448, 0x6fe0ff],
+    [
+      ["hp", 0.16],
+      ["atk", 0.12],
+      ["dr", 0.08],
+    ],
+    "尾をかむ竜が巻きついた槍",
+  ],
+  [
+    "創世の書ゲネシス",
+    30,
+    7,
+    7,
+    [0xfff8ea, 0xe0b04a, 0x8a6a3a, 0xb8fff0],
+    [
+      ["mag", 0.16],
+      ["heal", 0.3],
+      ["cast", 0.12],
+    ],
+    "まだ書かれていない頁のある、はじまりの本",
+  ],
+  [
+    "時空の竪琴クロノス",
+    31,
+    9,
+    4,
+    [0xdfe8ff, 0x9a8aff, 0x3a3a6a, 0xa8c8ff],
+    [
+      ["cdr", 0.12],
+      ["mag", 0.14],
+      ["cast", 0.12],
+    ],
+    "弾くたびに一拍だけ時が戻る琴",
+  ],
+  [
+    "真紅の契り刃",
+    14,
+    0,
+    8,
+    [0xb02a3a, 0x4a1420, 0x1c1014, 0xff4a5a],
+    [
+      ["ls", 0.04],
+      ["atk", 0.14],
+      ["crit", 0.08],
+    ],
+    "血の盟約で鍛えた剣",
+  ],
+  [
+    "禁書アポクリファ",
+    15,
+    1,
+    8,
+    [0x4a3a6a, 0xa87aff, 0x1e1628, 0xd08aff],
+    [
+      ["mag", 0.16],
+      ["cast", 0.1],
+      ["mpCost", 0.12],
+    ],
+    "頁ではなく杖に綴じられた禁じられた言葉",
+  ],
+  [
+    "刻盗みの短針",
+    16,
+    2,
+    5,
+    [0xd8c07a, 0x6a5a3a, 0x2a2a2a, 0x8effd0],
+    [
+      ["cdr", 0.1],
+      ["aspd", 0.12],
+      ["spd", 0.08],
+    ],
+    "大時計から抜き取られた針",
+  ],
+  [
+    "銀河弓ミルキーウェイ",
+    17,
+    3,
+    7,
+    [0xc8d8ff, 0x7a8ae0, 0x2a2a5a, 0xe8f0ff],
+    [
+      ["crit", 0.12],
+      ["critDmg", 0.3],
+      ["atk", 0.1],
+    ],
+    "弦に星の砂をまとう弓",
+  ],
+  [
+    "黒翼の審判杖",
+    18,
+    4,
+    8,
+    [0x2c2c3c, 0xc9ccd8, 0x14141c, 0xa8c0ff],
+    [
+      ["mag", 0.14],
+      ["skill", 0.14],
+      ["heal", 0.15],
+    ],
+    "片翼の天使が落とした聖杖",
+  ],
+  [
+    "雷帝の鉄拳",
+    19,
+    5,
+    4,
+    [0x8a94c8, 0xffe14f, 0x2c2c54, 0xfff27a],
+    [
+      ["aspd", 0.14],
+      ["atk", 0.12],
+      ["e4", 0.2],
+    ],
+    "握ると雲が鳴る",
+  ],
+  [
+    "氷獄龍の逆鱗槍",
+    20,
+    6,
+    3,
+    [0xcff4ff, 0x5ab8e0, 0x22506a, 0x8ff0ff],
+    [
+      ["freeze", 0.05],
+      ["def", 0.14],
+      ["atk", 0.12],
+    ],
+    "溶けない氷でできた穂先",
+  ],
+  [
+    "七十二柱の契約書",
+    21,
+    7,
+    8,
+    [0x5a1e2e, 0xd0a04a, 0x2a1016, 0xff6a5a],
+    [
+      ["mag", 0.15],
+      ["burn", 0.15],
+      ["cast", 0.08],
+    ],
+    "すべての頁に署名がある",
+  ],
+  [
+    "真理の錬成槌",
+    22,
+    8,
+    1,
+    [0xf0c860, 0xfff0b0, 0x6a3a1c, 0xff9a4a],
+    [
+      ["gold", 0.3],
+      ["mag", 0.14],
+      ["drop", 0.2],
+    ],
+    "打ったものの本質を変える槌",
+  ],
+  [
+    "終楽章レクイエム",
+    23,
+    9,
+    8,
+    [0x4a4058, 0xc0b0e0, 0x1c1824, 0xd8c8ff],
+    [
+      ["mag", 0.15],
+      ["mpr", 0.4],
+      ["dr", 0.06],
+    ],
+    "最後の一音だけが弾けない竪琴",
+  ],
+  [
+    "蒼炎剣ヴェルグ",
+    4,
+    0,
+    1,
+    [0x5a9ae0, 0x2a3a6a, 0x1a1a2a, 0x6ac8ff],
+    [
+      ["atk", 0.12],
+      ["mag", 0.1],
+      ["ls", 0.02],
+    ],
+    "青い火がともる魔剣",
+  ],
+  [
+    "影縫いの忍刀",
+    6,
+    2,
+    8,
+    [0x3a3a4a, 0x7a6ab0, 0x141418, 0xb090ff],
+    [
+      ["crit", 0.1],
+      ["spd", 0.08],
+      ["aspd", 0.08],
+    ],
+    "影を縫いとめる黒い刃",
+  ],
+  [
+    "蒼龍槍ソウテン",
+    10,
+    6,
+    2,
+    [0x9ad0f0, 0x2a6aa8, 0x1c2c48, 0x6fd0ff],
+    [
+      ["hp", 0.12],
+      ["atk", 0.1],
+      ["e2", 0.15],
+    ],
+    "龍の背で振るうための長槍",
+  ],
+  [
+    "無想の太刀",
+    "剣聖",
+    0,
+    0,
+    [0xe6edf2, 0x8a94a0, 0x2a3444, 0xcfe8ff],
+    [
+      ["atk", 0.12],
+      ["parry", 0.6],
+      ["crit", 0.08],
+    ],
+    "構えを捨てた者の刀",
+  ],
+  [
+    "刻詠みの杖",
+    "時空術師",
+    1,
+    4,
+    [0xb8c0f0, 0x6a6ac0, 0x2a2a50, 0xb0b8ff],
+    [
+      ["mag", 0.12],
+      ["cast", 0.1],
+      ["cdr", 0.06],
+    ],
+    "針のない時計が埋まった杖",
+  ],
+  [
+    "夜帳の短剣",
+    "影使い",
+    2,
+    8,
+    [0x4a4468, 0x2a2440, 0x141018, 0xa890ff],
+    [
+      ["crit", 0.1],
+      ["critDmg", 0.25],
+      ["spd", 0.06],
+    ],
+    "抜くと灯りがひとつ消える",
+  ],
+  [
+    "虹弦の魔弓",
+    "魔弓手",
+    3,
+    7,
+    [0xe0c8ff, 0x7ac8e0, 0x3a2a5a, 0xffc8f0],
+    [
+      ["atk", 0.1],
+      ["mag", 0.1],
+      ["aspd", 0.08],
+    ],
+    "弦の色が毎朝変わる",
+  ],
+  [
+    "大聖堂の鐘杖",
+    "大司教",
+    4,
+    7,
+    [0xf6ecd0, 0xe0b04a, 0x6a4a2a, 0xfff0b0],
+    [
+      ["heal", 0.25],
+      ["mag", 0.12],
+      ["cast", 0.08],
+    ],
+    "振ると遠くで鐘が鳴る",
+  ],
+  [
+    "北斗の鉄甲",
+    "拳聖",
+    5,
+    5,
+    [0xa8b8c0, 0x3a7a6a, 0x1c2a2a, 0x8effc8],
+    [
+      ["atk", 0.12],
+      ["aspd", 0.1],
+      ["parry", 0.5],
+    ],
+    "七つの星が刻まれた拳甲",
+  ],
+  [
+    "飛竜の角槍",
+    "飛竜兵",
+    6,
+    5,
+    [0xd8c8a0, 0x7a5a3a, 0x3a2a1c, 0xa0ffd0],
+    [
+      ["atk", 0.12],
+      ["spd", 0.06],
+      ["hp", 0.08],
+    ],
+    "抜け落ちた竜の角から削り出した槍",
+  ],
+  [
+    "星霊の契約書",
+    "契約者",
+    7,
+    7,
+    [0x3a5a8a, 0xd8c060, 0x1c2a44, 0xfff0a0],
+    [
+      ["mag", 0.12],
+      ["mpr", 0.3],
+      ["cast", 0.08],
+    ],
+    "星の名が書きこまれた魔導書",
+  ],
+  [
+    "機神の歯車槌",
+    "機巧師",
+    8,
+    4,
+    [0x9aa4ac, 0xd0883a, 0x3a3230, 0x7ad8ff],
+    [
+      ["mag", 0.12],
+      ["def", 0.12],
+      ["cdr", 0.06],
+    ],
+    "自分で回り続ける槌",
+  ],
+  [
+    "呪歌の黒琴",
+    "呪歌師",
+    9,
+    8,
+    [0x4a2a4a, 0xb06aa0, 0x1c101c, 0xff90e0],
+    [
+      ["mag", 0.12],
+      ["ls", 0.02],
+      ["skill", 0.08],
+    ],
+    "弾き手を選ぶ黒檀の琴",
+  ],
+].map(([name, who, wt, el, c, a, text], id) => {
+  let job = typeof who === "string" ? jobs.find((j) => j.name === who) : null,
+    line = job ? null : lines[who];
+  return { id, name, wt, el, c, a, text, job: job?.id, line: line?.id, who: job ? job.name : line.name };
+});
+// 選ばれた職の専用武器。ユニーク以上の職のものは、持ち主と一緒に育つ。
+function signature(id, lv = 60) {
+  let s = signatures[id],
+    g = {
+      slot: 0,
+      lv: s.line !== undefined && lines[s.line].rank > 1 ? 1 : clamp(lv, 30, 80),
+      rank: 4,
+      name: s.name,
+      wt: s.wt,
+      el: s.el,
+      sig: id,
+      a: s.a.map((p) => p.slice()),
+    };
+  if (g.lv === 1) g.grow = 1;
+  g.value = gearPower(g.lv, 4) * 1.12;
+  g.dur = Temper.max(g);
+  return g;
+}
+const signatureFits = (g, list = P.jobs) => {
+  let s = signatures[g.sig];
+  return s.job !== undefined ? list.includes(s.job) : list.some((id) => jobs[id].line === s.line);
+};
+// 今の職で使える専用武器。なければ undefined。
+const mySignature = () =>
+  signatures.find((s) => (s.job !== undefined ? P.jobs.includes(s.job) : P.jobs.some((id) => jobs[id].line === s.line)));
+const gearValue = (g) =>
+  (g.grow ? gearPower(P.lv, g.rank) * (g.sig !== undefined ? 1.12 : 1) : g.value) * (1 + (g.bonusPct || 0) / 100);
 // 表示と計算で共用する、装備1つ分の能力。
 function gearStats(g) {
   let v = gearValue(g);
@@ -223,10 +755,20 @@ const gearText = (g) =>
   Object.entries(gearStats(g))
     .map(([k, v]) => statNames[k] + " +" + Math.round(v))
     .join("　");
-const gearScore = (g) => gearValue(g) * (1 + (g.a?.length || 0) * 0.05);
-const sellPrice = (g) => Math.ceil(8 + g.value * 3);
+const gearScore = (g) => (Temper.broken(g) ? 0 : gearValue(g) * (1 + (g.a?.length || 0) * 0.05));
+const sellPrice = (g) => (g.plain ? 1 : Math.ceil(8 + g.value * 3));
 const price = (g) => Math.ceil(g.value * 10 * (g.el ? 1.35 : 1) + 18);
-const wearable = (g) => g.lv <= P.lv + 3 || g.grow;
+// 装備に必要なレベル。強い装備ほど、本来のレベルに届くまで身につけられない。
+const needLv = (g) => (g.grow ? 1 : Math.max(1, g.lv - [5, 3, 1, 0, 0][g.rank]));
+const barred = (g) =>
+  Temper.broken(g)
+    ? "破損・要修理"
+    : g.sig !== undefined && !signatureFits(g)
+      ? "「" + signatures[g.sig].who + "」専用"
+      : P.lv < needLv(g)
+        ? "Lv." + needLv(g) + " から"
+        : "";
+const wearable = (g) => !barred(g);
 
 // 道具。price はレベルに応じて少しずつ上がる。
 const goods = {
@@ -265,17 +807,5 @@ const bookPrice = [1500, 9000, 70000, 350000];
 // 転職の書の抽選。1冊でも世界にあるユニーク以上は選ばれない。
 function rollBookRank(kind) {
   let r = Math.random();
-  return kind === "abyss"
-    ? r < 0.05
-      ? 3
-      : r < 0.25
-        ? 2
-        : 1
-    : r < 0.03
-      ? 3
-      : r < 0.18
-        ? 2
-        : r < 0.68
-          ? 1
-          : 0;
+  return kind === "abyss" ? (r < 0.05 ? 3 : r < 0.25 ? 2 : 1) : r < 0.03 ? 3 : r < 0.18 ? 2 : r < 0.68 ? 1 : 0;
 }

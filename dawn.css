@@ -301,6 +301,7 @@ header h2:after {
 }
 @media (min-width: 750px) and (min-height: 501px) {
   #panel[data-page="map"] {
+    width: min(960px, 96vw, calc(92vh + 180px));
     width: min(960px, 96vw, calc(92dvh + 180px));
   }
   .wide-map {
@@ -310,6 +311,7 @@ header h2:after {
     gap: 20px;
   }
   .wide-map .atlas {
+    width: min(100%, calc(92vh - 109px));
     width: min(100%, calc(92dvh - 109px));
   }
 }
@@ -649,3 +651,23 @@ header h2:after {
   }
   #posePanel {z-index: 3;}
 }
+
+/* 装備の比較。左右ドラッグとつまみ操作の領域を避けて右側に配置。 */
+#grades10:not([hidden]){position:absolute;right:max(5%,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:7px}
+#collection #grades10 button{font-family:serif;letter-spacing:.12em;min-width:116px;padding:12px 17px;background:linear-gradient(100deg,#142236e0,#07121fa6);border:1px solid #6f7a8855;border-radius:3px;color:var(--metal);text-align:left}
+#collection #grades10 button:before{content:"◇";margin-right:10px}
+#collection #grades10 [aria-pressed=true]{border-color:var(--metal);background:#29334b;box-shadow:inset 2px 0 var(--metal)}
+#collection #grades10 [aria-pressed=true]:before{content:"◆"}
+#collection .collection-caption{max-width:32vw}
+#collection .collection-caption small{color:#e8bd82}
+#collection .collection-bar select,#collection .collection-bar button{background-color:#09101ddb}
+@media(max-height:540px),(max-width:850px){
+ #collection #grades10 button{padding:6px 9px;font-size:12px;min-width:85px;min-height:32px}
+ #grades10:not([hidden]){gap:4px;right:max(3%,env(safe-area-inset-right))}
+ #collection .collection-caption{max-width:28vw}
+}
+@media(max-height:345px){
+ #collection #grades10 button{min-height:25px;padding:4px;font-size:11px}
+ #grades10:not([hidden]){gap:3px}
+}
+

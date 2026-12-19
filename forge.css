@@ -1,0 +1,175 @@
+.itile.gem9 {
+  background-image: url(icons/forge.webp);
+  background-size: 321.54% 321.54%;
+}
+.itile.axe9 {
+  background: #0a1728;
+  --edge7: #c9a054;
+}
+.head9,
+.form9 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.head9 small {
+  margin-left: auto;
+  color: #c6daef;
+}
+.head9 b {
+  color: #ffe5b4;
+}
+.head9 .itile {
+  width: 32px;
+  height: 32px;
+}
+.stones9,
+.shelf9,
+.seals9 {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 12px 0;
+}
+#panel .stones9 button {
+  position: relative;
+  background: linear-gradient(165deg, #1a334b, #081529);
+  padding: 7px 1px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 11px;
+}
+#panel .stones9 .itile {
+  height: 58px;
+  width: 58px;
+  margin: 0;
+}
+#panel .stones9 .chosen {
+  border-color: #f7c97d;
+  box-shadow: inset 0 0 15px #bb833740;
+  background: #44341e;
+}
+.stones9 strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffd383;
+}
+#panel .f9 .row {
+  background: #08142799;
+  border-radius: 9px;
+  margin: 7px 0;
+  padding: 10px;
+  align-items: center;
+}
+#panel .f9 .row button {
+  white-space: nowrap;
+}
+.f9 p {
+  color: #b0c6da;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.form9 label {
+  display: grid;
+  color: #c6daef;
+  font-size: 12px;
+  gap: 4px;
+  flex: 1;
+}
+.form9 select {
+  background: #122337;
+  border: 1px solid #56708a;
+  color: #fff;
+  font-size: 15px;
+  padding: 8px;
+  border-radius: 7px;
+}
+.form9 {
+  margin-top: 10px;
+}
+.msg9 {
+  border-left: 2px solid #61f5c3;
+  color: #95f6d9;
+  font-size: 13px;
+  padding: 6px 9px;
+  margin: 5px 0;
+}
+.seals9,
+.shelf9 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.seals9 div,
+.shelf9 div {
+  border-radius: 7px;
+  color: #99aebe;
+  border: 1px solid #53728866;
+  font-size: 12px;
+  padding: 8px;
+  background: #0a16299c;
+}
+.seals9 .got9 {
+  color: #ffeeab;
+  border-color: #e9c471aa;
+}
+@media (max-height: 500px) {
+  #panel .stones9 .itile {
+    width: 35px;
+    height: 35px;
+  }
+  .head9 .itile {
+    width: 23px;
+    height: 23px;
+  }
+  .stones9 {
+    margin: 6px 0;
+  }
+  #panel .stones9 button {
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    gap: 0 1px;
+    padding: 3px 2px;
+    align-items: center;
+  }
+  #panel .stones9 .itile {
+    grid-row: 1/3;
+    width: 31px;
+    height: 31px;
+  }
+  .stones9 span {
+    font-size: 10px;
+  }
+  #panel .f9 .row {
+    margin: 4px 0;
+  }
+  .form9 {
+    margin-top: 5px;
+  }
+  #panel .f9 .row {
+    padding: 6px;
+  }
+  .shelf9 .itile {
+    width: 28px;
+    height: 28px;
+  }
+  .form9 select {
+    padding: 4px;
+  }
+}
+
+@media (max-height: 500px) and (max-width: 690px) {
+  #panel .stones9 button {
+    display: flex;
+    gap: 1px;
+    padding: 2px 0;
+  }
+  #panel .stones9 .itile {
+    height: 24px;
+    width: 24px;
+  }
+  .stones9 {
+    gap: 2px;
+  }
+}

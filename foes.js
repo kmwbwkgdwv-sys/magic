@@ -61,9 +61,12 @@ function populate() {
   shots = [];
   groups = [];
   bossNow = null;
+  Raid.reset();
   const den = () => (groups.push([]), groups.length - 1);
   const join = (g, o) => {
-    let e = makeFoe({ ...o, grp: g, slot: groups[g].length });
+    const slot=groups[g].length;
+    if(P.d<0) o.lv=Wild.level(o.x,o.y,slot,g,Z.id);
+    let e = makeFoe({ ...o, grp: g, slot });
     groups[g].push(e);
     return e;
   };
@@ -150,9 +153,8 @@ function populate() {
         join(g, {
           x: x + Math.cos(i * 1.9) * (i ? 62 : 0),
           y: y + Math.sin(i * 1.9) * (i ? 62 : 0),
-          lv: t.lv,
           role:
-            t.lv === 1 && Z.id === 4
+            Z.id===4 && Math.hypot(x-ox,y-oz)<65*U
               ? "grunt"
               : i === 0
                 ? "chief"
@@ -165,8 +167,7 @@ function populate() {
         join(g, {
           x,
           y,
-          lv: t.lv,
-          role: i || t.lv < 3 ? "wolf" : "alpha",
+          role: i || Wild.level(x,y,i,g,Z.id)<3 ? "wolf" : "alpha",
           kind: 1,
           den: "pack",
         });
@@ -174,15 +175,19 @@ function populate() {
       join(g, {
         x,
         y,
-        lv: t.lv,
         role: t.kind,
         kind: t.kind === "giant" ? 3 : 2,
         den: t.kind,
       });
   }
+  Outlands12.spawn(Z);
 }
 function rouse(e) {
   if (e.boss || e.minion) return;
+  if (e.raid) {
+    if (e.mode !== "wind") e.mode = "chase";
+    return;
+  }
   for (let m of groups[e.grp] || [])
     if (m.mode === "idle" || m.mode === "home") {
       m.mode = "chase";
@@ -271,7 +276,7 @@ function updateHazards(dt, play) {
     } else if (h.done && h.life && play && clock >= h.next) {
       h.next = clock + 500;
       if (inHazard(h, P)) {
-        take(A.hp * 0.035, { ground: true });
+        take(A.hp * 0.035, { ground: true, foe: true });
         if (h.ail) {
           hero.status = h.ail;
           hero.ail = 3;
@@ -371,6 +376,13 @@ function updateFoes(t, dt, play) {
     }
     if (e.boss) updateBoss(e, t, dt, list);
     else if (!e.freeze) winding += updateMob(e, t, dt, list, winding, before);
+    if (e.raid && !e.dash) {
+      let out = pushOut(wx(e.x), wz(e.y), 0.1);
+      if (out) {
+        e.x = out.x * U + ox;
+        e.y = out.z * U + oz;
+      }
+    }
     if (P.d >= 0) {
       e.x = clamp(e.x, e.y < 790 ? 130 : 310, e.y < 790 ? 770 : 590);
       e.y = clamp(e.y, 125, 1660);
@@ -394,6 +406,7 @@ function advance(e, x, y, v, dt) {
   return d;
 }
 function patrol(e, t) {
+  if (e.raid) return Raid.path(e);
   let a = (t + e.phase) * 0.00042;
   if (e.den === "pack") {
     // 群れはまとまって縄張りを巡る。
@@ -433,10 +446,10 @@ function updateMob(e, t, dt, list, winding) {
   if (e.minion && e.mode === "idle") e.mode = "chase";
   if (e.mode === "idle") {
     let [x, y] = patrol(e, t);
-    advance(e, x, y, 60, dt);
+    advance(e, x, y, e.raid ? 112 : 60, dt);
     if (Math.hypot(x - e.x, y - e.y) > 3) e.ang = Math.atan2(y - e.y, x - e.x);
     // 昼寝中の巨獣や精霊は、近づくか攻撃するまで襲ってこない。
-    if (near && d < e.aggro * (hero.safe > 0 && near === P ? 0.4 : 1)) rouse(e);
+    if (near && !(P.d<0&&e.lv>3&&near.lv<=5&&Math.hypot(near.x-ox,near.y-oz)<55*U) && d < e.aggro * (hero.safe > 0 && near === P ? 0.4 : 1)) rouse(e);
     return 0;
   }
   if (e.mode === "home") {
@@ -446,7 +459,7 @@ function updateMob(e, t, dt, list, winding) {
     e.provoked = false;
     return 0;
   }
-  if (!near || d > 780 || (away > 900 && !e.minion && P.d < 0)) {
+  if (!near || d > 780 || (away > 900 && !e.minion && !e.raid && P.d < 0)) {
     e.mode = "home";
     return 0;
   }
@@ -489,6 +502,15 @@ function mobAttack(e, p, d) {
     e.wind0 = clock;
     e.cd = cd * (0.68 + ((e.n * 7 + e.slot * 3) % 5) * 0.08);
   };
+  if(e.rim!==undefined){
+    ail=rims12[e.rim].ail;
+    if(kind==="giant"&&e.n%2){
+      let x=p.x,y=p.y;
+      hazard(e,{shape:"circle",x,y,r:74,delay:930,k:1.1,ail});
+      hazard(e,{shape:"donut",x,y,r1:78,r:156,delay:1820,k:1.18,ail});
+      wait(2220,3.7);return;
+    }
+  }
   const lunge = (len, w, ms, k) => {
     hazard(e, {
       shape: "line",

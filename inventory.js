@@ -29,11 +29,20 @@ const Artwork = (() => {
   }
   const item = (g) => tile(kinds.indexOf(g.id), false, g.color);
   const gear = (g) =>
+    (g.plain||g.initial9||g.set===1)&&!g.slot&&!g.wt?Forge.icon(6):g.eclipse?Forge.icon(7):g.axe?Forge.axeIcon():
     tile(
       g.slot ? 9 + g.slot : (g.wt ?? 0),
       true,
       colors[g.rank],
-      g.el ? elements[g.el] : g.relic ? "★" : g.gift ? "✦" : "",
+      g.sig !== undefined
+        ? "専"
+        : g.el
+          ? elements[g.el]
+          : g.relic
+            ? "★"
+            : g.gift
+              ? "✦"
+              : "",
     );
   const mat = (i) => tile(15 + i, true, zones[i].tint);
   const book = (l) =>
@@ -43,6 +52,8 @@ const Artwork = (() => {
       ranks[l.rank].color,
       elements[jobs[l.steps[0]].el],
     );
+  const tome = (rank, el, lore) =>
+    tile(18 + rank, false, tomeRanks[rank].color, lore ? "心" : elements[el]);
   function quick(pad, g) {
     if (pad.dataset.image === g.id) return;
     pad.dataset.image = g.id;
@@ -55,6 +66,7 @@ const Artwork = (() => {
     gear,
     mat,
     book,
+    tome,
     quick,
     coin: tile(22),
     chest: tile(23),
@@ -85,7 +97,7 @@ const Landscape = (() => {
         hero.moving = false;
         sendPosition(true);
       }
-    } else if (!loading && P) resize();
+    } else if (renderer) resize();
   };
   window.addEventListener("resize", refresh);
   window.addEventListener("pageshow", refresh);

@@ -48,7 +48,9 @@ function fresh(name) {
   return {
     name,
     beacons: [],
-    worldVersion: 4,
+    worldVersion: 6,
+    outer12:[],tokens12:Array(8).fill(0),
+    stones:FieldCore.init().stones,echo9:{areas:[],claims:[],made:0,slain:0},
     x: zones[4].x + home.x,
     y: zones[4].y + home.y,
     d: -1,
@@ -80,6 +82,24 @@ function fresh(name) {
     clears: Array(12).fill(0),
     chests: {},
     seen: {},
+    ...journey(),
+  };
+}
+// v8 で増えた記録。魔導書、転職の経歴、依頼、外見など。
+function journey() {
+  return {
+    tomes: {},
+    lore: [null, null, null, null, null],
+    career: [],
+    turns: 0,
+    tasks: {},
+    boards: [],
+    done: {},
+    track: null,
+    tally: {},
+    raid: 0,
+    towns: ["mirte"],
+    face: [0, 0, 0],
   };
 }
 // v1 / v2 のセーブを今の形に直す。レベル、転職、装備、金貨は残し、SPは全額返す。
@@ -107,7 +127,7 @@ function migrate(p) {
     p = {
       ...base,
       ...p,
-      worldVersion: 4,
+      worldVersion: 6,
       equip: worn,
       items: p.items.map(convert),
       learned: base.learned,
@@ -131,7 +151,7 @@ function migrate(p) {
     delete p.pots;
     delete p.ward;
   }
-  // v3座標の原点を新しい地図の中央へ移す。聖堂は独自座標を維持。
+  // v3座標を従来の地図の原点へ移す。聖堂は独自座標を維持。
   if (old === 3) {
     if (p.d < 0) {
       p.x += 9000;
@@ -144,6 +164,24 @@ function migrate(p) {
     p.worldVersion = 4;
   }
   p.beacons ??= [];
+  // v7 までのセーブに、v8 の記録を足す。就いたことのある職は経歴に数える。
+  if (!p.career) {
+    Object.assign(p, { ...journey(), ...p });
+    p.career = [...new Set(p.jobs)];
+    p.turns = p.jobs.length;
+  }
+  // 聖堂座標は不変。地上の座標とピンのみを新原点へ平行移動。
+  if(old>=3&&old<6){
+    if(p.d<0){p.x+=12000;p.y+=12000}
+    if(p.pin){p.pin.x+=12000;p.pin.y+=12000}
+  }
+  p.worldVersion=6;
+  p.outer12??=[];p.tokens12??=Array(8).fill(0);
+  p.stones??=FieldCore.init().stones;
+  p.echo9??={areas:[],claims:[],made:0,slain:0};
+  p.clears[12]??=0;
+  Temper.init(p);
+
   return p;
 }
 function calc() {
@@ -152,21 +190,41 @@ function calc() {
     b = {},
     flat = { atk: 0, mag: 0, def: 0, hp: 0, mp: 0, speed: 0 };
   const add = (k, v) => (b[k] = (b[k] || 0) + v);
+  if(P.echo9.areas.length===9) add("hp",.05);
   for (let id of P.jobs) s[jobs[id].focus] += jobs[id].bonus;
   for (let g of P.equip) {
+    if (Temper.broken(g)) continue;
     let fit = g.slot || !j || g.wt === j.type ? 1 : 0.7;
     for (let [k, v] of Object.entries(gearStats(g))) flat[k] += v * fit;
     for (let [k, v] of g.a || []) add(k, v);
   }
-  let set = currentSet();
-  if (set) add(...set.bonus);
+  for (let part of loadouts12(P.equip)) if (part.step) add(...part.bonus);
   for (let [id, rank] of Object.entries(P.learned)) {
     let k = skills[id];
-    if (k?.type !== "passive") continue;
+    if (k?.type !== "passive" || k.tome !== undefined) continue;
     let v = passives[k.key][2] * rank;
     if (k.key === "el") add("e" + (j?.el || 0), v);
     else add(k.key, Math.abs(v));
   }
+  // 魔導書の心得は、秘伝枠に入れたものだけが効く。
+  for (let id of P.lore) {
+    let k = skills[id];
+    if (!k || !canUse(k)) continue;
+    let v = k.v * (1 + 0.25 * ((P.learned[id] || 1) - 1));
+    if (k.lore === "el") add("e" + (j?.el || 0), v);
+    else if (k.lore === "bare") {
+      if (P.equip.slice(1, 5).every((g) => g.plain)) {
+        add("atk", v);
+        add("mag", v);
+      }
+    } else add(k.lore, v);
+  }
+  // 転職を重ねた分だけ、すべての能力が底上げされる。
+  let boost = careerBoost(),
+    points = careerPoints();
+  for (let k of ["hp", "atk", "mag", "def"]) add(k, boost);
+  for (let [need, , extra] of blessings)
+    if (points >= need) for (let [k, v] of Object.entries(extra)) add(k, v);
   for (let [k, v] of Object.entries(myLine()?.perk || {})) add(k, v);
   let [h, a, m, d, v] = s,
     n = (P.lv - 1) * ranks[jobRank()].growth,
@@ -188,13 +246,15 @@ function calc() {
     regen: 17 + Math.min(v, 90) * 0.18,
     crit: 0.05 + v * 0.0008 + (b.crit || 0),
     cdr: Math.min(0.6, b.cdr || 0),
+    cast: Math.min(0.5, b.cast || 0),
+    mpCost: Math.min(0.6, b.mpCost || 0),
     guard: (1 - Math.min(0.5, b.dr || 0)) * (on("guard") ? 0.75 : 1),
     food: b.food || 0,
   };
 }
 function currentSet() {
   let id = P.equip[0].set;
-  return id !== undefined && P.equip.every((g) => g.set === id)
+  return id !== undefined && P.equip.every((g) => g.set === id && !Temper.broken(g))
     ? setList[id]
     : null;
 }
@@ -244,14 +304,21 @@ function start(profile) {
   resize();
   loadZone();
   soundOn();
+  settleLoadout();
+  refresh();
   Stride.init();
   Stride.hud();
   updateHUD();
+  if (P.hp <= 0) return Temper.rescue();
   save();
   if (P.quest === 0 && nearby?.act === "elder") show("elder");
 }
 function loadZone() {
+  Combat.clear();
+  Forge.clear();
   Magic.clear();
+  Arcana.clear();
+  Town.rush();
   Z = P.d >= 0 ? realms[P.d] : zones[zoneIndex(P)];
   effectsList = [];
   queue = [];
@@ -284,11 +351,33 @@ function moveTo(zone, x = home.x, y = home.y, inside = false) {
   sendPosition(true);
   toast(
     (inside ? (z.abyss ? "超高難度　" : "地下聖堂　") : "") +
-      Z.name +
+      (rimAt12(P)||Z).name +
       "　Lv." +
-      Z.lv +
+      (rimAt12(P)||Z).lv +
       "〜",
   );
+}
+// 町の入口へ移る。王都は北門を入ったところから始まる。
+function enterTown(id) {
+  let t = townOf(id),
+    p = unitsOf(townAt(t, ...(t.big ? [0, -33] : t.id === "mirte" ? [0, 0] : [0, 1.5])));
+  moveTo(t.zone, p.x - zones[t.zone].x, p.y - zones[t.zone].y);
+  visitTown();
+  if (t.big) cameraYaw = hero.angle = Math.PI / 2;
+  Stride.init();
+}
+// 町に足を踏み入れたら名前を覚え、次からは地図から行けるようにする。
+function visitTown() {
+  if (P.d >= 0) return;
+  let t = inTown(wx(P.x), wz(P.y));
+  if (t === hero.town) return;
+  hero.town = t;
+  if (!t) return;
+  let first = !P.towns.includes(t.id);
+  if (first) P.towns.push(t.id);
+  if(P.shelter11!==t.id){P.shelter11=t.id;dirty=true;}
+  announce(t.name, first ? t.note : "Lv." + zones[t.zone].lv + "〜 の地方", "#ffe3a0");
+  if (first) save();
 }
 function findNear() {
   let objects =
@@ -300,12 +389,22 @@ function findNear() {
             : []),
         ]
       : [
-          ...(Z.id === 4 ? village : []),
           { ...dungeon, name: dungeons[Z.id], act: "gate" },
           ...abysses
             .filter((a) => a.gate === Z.id)
             .map((a) => ({ ...abyssGate, name: a.name, act: "abyss" })),
         ].map((o) => ({ ...o, x: o.x + Z.x, y: o.y + Z.y }));
+  if (P.d < 0) {
+    for (let n of Town.visitors(84))
+      objects.push({
+        x: n.x,
+        y: n.y,
+        name: n.name,
+        act: n.id === "garudo" && P.quest < 2 ? "elder" : "talk",
+        npc: n.id,
+      });
+    objects.push(...Saga.spots());
+  }
   nearby = objects
     .filter((o) => distance(o, P) < 82)
     .sort((a, b) => distance(a, P) - distance(b, P))[0];
@@ -328,6 +427,7 @@ const guardsLeft = () =>
   enemies.filter((m) => !m.boss && !m.minion && infoHP(m) > 0).length;
 function alive(e) {
   if (infoHP(e) <= 0) return false;
+  if (e.raid) return Raid.marching(e);
   if (e.boss) return !guardsLeft();
   // 手下は、ボスの体力が減ると現れる。
   if (e.minion) {
@@ -339,6 +439,7 @@ function alive(e) {
 const open = (e) => alive(e) && (!e.boss || e.awake);
 function gain(n) {
   let old = P.lv;
+  if (careerPoints() >= 12) n = Math.ceil(n * 1.1);
   P.xp += n;
   while (P.lv < 100 && P.xp >= xpNeed()) {
     P.xp -= xpNeed();
@@ -352,7 +453,7 @@ function gain(n) {
   }
   if (P.lv === 100) P.xp = 0;
   if (old !== P.lv) {
-    refresh(true);
+    refresh(P.hp>0);
     sound("level");
     burst(P, "#ffe79a", 46, 2.6);
     return "　Lv." + P.lv + " に上昇！";
@@ -397,6 +498,12 @@ function loot(e) {
       ),
     );
   }
+  // 魔導書と専用武器。通常の魔物からはごくまれにしか出ない。
+  let q = Math.random() / m;
+  if (q < 0.00035 && e.lv >= 40) out.push(giveTome(pickTome(2)));
+  else if (q < 0.0022 && e.lv >= 14) out.push(giveTome(pickTome(1)));
+  else if (q < 0.0052) out.push(giveTome(pickTome(0)));
+  if (e.lv >= 50 && Math.random() < 0.00012 * m) out.push(findSignature(e.lv));
   let food = ["wolf", "alpha"].includes(e.role) ? 0.3 : 0.06;
   if (Math.random() < food) {
     giveGood("meat");
@@ -409,12 +516,43 @@ function loot(e) {
   }
   return out;
 }
+// 専用武器を見つける。半分は今の職のものになる。
+function findSignature(lv) {
+  let mine = mySignature(),
+    s = mine && Math.random() < 0.5 ? mine : pick(signatures),
+    g = signature(s.id, lv);
+  sound("book");
+  announce("専用武器を発見！", g.name + "（" + s.who + "専用）", "#ffd27a");
+  return obtain(g, true);
+}
+// ボスの珍しい戦利品。レベルの高いボスほど良い書が混ざる。
+function bossTreasure(e) {
+  let out = [],
+    k = luck(),
+    deep = Z.abyss;
+  if (Math.random() < 0.06 * k) out.push(giveTome(pickTome(1)));
+  if (e.lv >= 45 && Math.random() < (deep ? 0.2 : 0.07) * k) out.push(giveTome(pickTome(2)));
+  if (e.lv >= 80 && Math.random() < (deep ? 0.12 : 0.04) * k) {
+    let key = pickTome(3);
+    out.push(giveTome(key));
+    announce("秘奥の書を発見！", tomeName(tomes[key]), tomeRanks[3].color);
+  }
+  if (e.lv >= 55 && Math.random() < (deep ? 0.08 : 0.025) * k) out.push(findSignature(e.lv));
+  let own = myScroll();
+  if (own && e.lv >= 60 && Math.random() < (deep ? 0.12 : 0.04) * k) {
+    out.push(giveTome(own.key));
+    announce("職専用の書を発見！", tomeName(own), tomeRanks[3].color);
+  }
+  return out;
+}
 function reward(e, r) {
   let key = areaKey() + "_" + e.id;
   if (P.seen[key] >= r.dead) return;
   P.seen[key] = r.dead;
   if (P.quest === 1 && e.zone === 4 && e.kind === 0)
     P.kills = Math.min(3, P.kills + 1);
+  P.tally.kill = (P.tally.kill || 0) + 1;
+  if (e.boss) P.tally.boss = (P.tally.boss || 0) + 1;
   let big = e.boss
     ? Z.abyss
       ? 60
@@ -437,6 +575,7 @@ function reward(e, r) {
   let icons = "";
   let msg = "+" + xp + " EXP　+" + money + " G",
     up = gain(xp);
+  if(e.rim!==undefined)msg+=Outlands12.drop(e);
   if (A.killMp) P.mp = Math.min(A.mp, P.mp + A.mp * A.killMp);
   if (Math.random() < 0.6) {
     let m = Z.id < 9 ? Z.id : Z.gate;
@@ -444,7 +583,9 @@ function reward(e, r) {
     msg += "　" + zones[m].mat;
     icons += Artwork.mat(m);
   }
-  if (e.boss) {
+  if(e.boss && Z.secret){
+    P.clears[12]++;hazards=[];shots=[];sound("clear");
+  }else if (e.boss) {
     P.clears[Z.id]++;
     P.chests[Z.id] = true;
     hazards = [];
@@ -460,6 +601,8 @@ function reward(e, r) {
             Math.random() < 0.15 ? 4 : 3,
           ),
         );
+    let rare = bossTreasure(e);
+    if (rare.length) msg += "　" + rare.join("　");
     if (!Z.abyss && Math.random() < 0.012 * luck()) findBook("boss");
     sound("clear");
   } else if (!e.minion) {
@@ -469,6 +612,11 @@ function reward(e, r) {
     if (Math.random() < p * luck()) findBook("field");
   }
   if (P.quest === 1 && P.kills === 3) msg += "　村長に報告しよう";
+  msg += Saga.kill(e);
+  if (e.raid) Raid.felled(e);
+  const stone=Forge.reward(e);
+  icons=stone.icon+icons;
+  msg=stone.text+"　"+msg;
   fly(e, "+" + xp + " EXP", "#8fffd5");
   for (let id in goods)
     if ((P.goods[id] || 0) > (beforeGoods[id] || 0))
@@ -513,6 +661,7 @@ function take(n, o = {}) {
     }
     return false;
   }
+  if(P.d<0 && P.lv<=5 && !o.ground && o.lv>3 && Math.hypot(P.x-ox,P.y-oz)<U*55)return false;
   if (o.low && hero.z > 9) {
     fly(P, "跳躍！", "#9cffee");
     sound("evade");
@@ -524,6 +673,8 @@ function take(n, o = {}) {
     hero.hurt = 0.3;
     return false;
   }
+  // 攻撃を1度でも受けると、障壁の上からでも詠唱は途切れる。
+  if (!o.ground || o.foe) Arcana.broken();
   let lv = o.lv || P.lv,
     v = Math.ceil(
       Math.max(1, o.ground ? n : n * (1 - A.def / (A.def + 70 + 3.2 * lv))) *
@@ -550,6 +701,14 @@ function take(n, o = {}) {
     sound("hurt");
     if (!o.ground) shake = Math.min(0.3, 0.08 + (v / A.hp) * 0.7);
   }
+  if (P.hp <= 0 && A.guts && !(hero.guts > clock)) {
+    hero.guts = clock + 180000;
+    P.hp = 1;
+    hero.safe = 1.6;
+    burst(P, "#ffd27a", 40, 2.6);
+    toast("不屈の心　HP1で踏みとどまった！");
+    sound("evade");
+  }
   if (P.hp <= 0 && A.revive && !(hero.revive > clock)) {
     hero.revive = clock + A.revive * 1000;
     P.hp = Math.ceil(A.hp * 0.6);
@@ -558,9 +717,11 @@ function take(n, o = {}) {
     toast("固有特性　不屈の復活！");
     sound("heal");
   }
+  if(v>0 && (!o.ground || o.foe)) Temper.wear(P.equip.slice(1));
   return true;
 }
 function healBy(n) {
+  if (P.hp <= 0) return 0;
   let v = Math.ceil(Math.min(A.hp - P.hp, n));
   if (v <= 0) return 0;
   P.hp += v;
@@ -611,7 +772,8 @@ function hitEnemy(e, power, { el = 0, magic = false, skill = null } = {}) {
   burst(e, elementColors[el], skill ? 13 : 6, 1);
   e.provoked = true;
   rouse(e);
-  if (!e.boss && e.role !== "giant") {
+  // 何度も当たる大魔法では、途中で範囲の外へ押し出さない。
+  if (!e.boss && e.role !== "giant" && !(skill?.kind > 11)) {
     let d = Math.max(1, distance(e, P));
     e.push = {
       x: ((e.x - P.x) / d) * (skill ? 95 : 50),
@@ -635,99 +797,92 @@ function ignite(e, total, sec = 4) {
   e.dotTime = Math.max(e.dotTime || 0, sec);
 }
 function aimAt(range) {
-  if (target && distance(target, P) < range + 40) {
-    hero.angle = Math.atan2(target.y - P.y, target.x - P.x);
-    hero.dir = target.x > P.x ? 1 : -1;
-    return true;
-  }
+  const auto=Combat.select(range,cameraYaw,.62);
+  hero.angle=auto?Math.atan2(auto.y-P.y,auto.x-P.x):cameraYaw;
+  hero.dir=cos(hero.angle)>0?1:-1;
+  return !!auto;
 }
 const ready = () => areaReady && (!online || connected);
 const reach = (e) => (e.boss ? 46 : e.role === "giant" ? 26 : 8);
-function inFront(e, range) {
-  let d = distance(P, e);
-  return (
-    d <= range + reach(e) &&
-    (d < 30 || Math.cos(Math.atan2(e.y - P.y, e.x - P.x) - hero.angle) > 0.05)
-  );
-}
 function basic() {
   if (
     hero.dodge > 0 ||
     hero.hit > 0 ||
+    hero.chant ||
     !ready() ||
     ["gather", "eat", "drink", "reload", "tool"].includes(hero.stride.clip)
   )
     return;
   hero.safe = 0;
   if (!hero.moving) hero.angle = cameraYaw;
-  let type = job()?.type,
-    magic = magicTypes.includes(type),
-    far = farTypes.includes(type),
-    range = far ? 235 : type === 6 ? 94 : 76,
-    el = P.equip[0].el || 0;
+  const weapon=P.equip[0], active=Temper.active(weapon), type=active.wt??0,
+    spec=Combat.profile(active),magic=!active.bareHands&&magicTypes.includes(type),range=spec.range,el=active.el||0;
+  // 直前の攻撃からの間。見切りは、手を止めてからの一撃でだけ決まる。
+  hero.calm = clock - (hero.lastHit ?? -9999);
+  hero.lastHit = clock;
   hero.swing = 0.22;
-  hero.hit = A.rate * (hero.haste > 0 ? 0.65 : 1);
+  hero.hit = spec.pace*A.rate * (hero.haste > 0 ? 0.65 : 1);
   hero.combo = hero.comboTime > 0 ? (hero.combo + 1) % 3 : 0;
   hero.comboTime = 1.1;
   if (!Stride.aim) aimAt(range);
   else hero.angle = cameraYaw;
-  let bow = P.equip[0].wt === 3;
+  let bow = type === 3,angle=hero.angle;
   Stride.clip(
     bow ? "shoot" : "attack",
-    Math.max(0.19, Math.min(0.39, hero.hit * 0.94)),
-    0.39,
+    Math.min(.65,hero.hit*.94),
+    spec.id===10?.56:spec.id===8?.50:.39,
     () => {
       if (hero.dodge || P.hp <= 0 || !ready()) return;
-      resolveAttack(type, magic, far, range, el);
+      if(P.equip[0]===weapon && !!active.bareHands===Temper.broken(weapon)){
+        Combat.attack(spec,angle,el,magic);
+        if(!active.bareHands)Temper.wear([weapon]);
+      }
     },
   );
-}
-function resolveAttack(type, magic, far, range, el) {
-  let power = [0.92, 0.96, 1.3][hero.combo] * (far ? 0.86 : 1),
-    col = el ? elementColors[el] : magic ? "#97efff" : "#fff4ce",
-    hits = 0;
-  sound("hit");
-  if (far) {
-    if (target && inFront(target, range)) {
-      bolt(P, target, col);
-      hitEnemy(target, power, { el, magic });
-      hits++;
-    }
-    fx(P.x, P.y, 30, col, hero.angle);
-  } else {
-    Magic.spawn(P, range / U, col, "slash", el, hero.angle, hero.combo);
-    fx(P.x, P.y, range, col, hero.angle);
-    for (let e of enemies)
-      if (open(e) && inFront(e, range)) {
-        hitEnemy(e, power * (hits ? 0.6 : 1), { el, magic });
-        hits++;
-      }
-  }
-  if (hits) {
-    sound("impact");
-    P.mp = Math.min(A.mp, P.mp + 1 + A.mp * 0.008);
-  }
 }
 const skillCd = (s) => s.cd * (1 - A.cdr),
   skillMp = (s) => Math.max(1, Math.round(s.mp * (1 - (A.mpCost || 0)))),
   skillPower = (s) => s.power * (1 + 0.15 * ((P.learned[s.id] || 1) - 1));
 function cast(id) {
   let s = skills[id];
+  // 詠唱中に同じ技をもう一度押すと、自分から中断できる。
+  if (hero.chant) {
+    if (hero.chant.id === id) Arcana.stop("詠唱を中断");
+    return;
+  }
   if (!s || hero.dodge > 0 || hero.cool[id] > 0 || !ready()) return;
+  if (!canUse(s)) {
+    toast("今の職では使えない技です");
+    return;
+  }
   if (P.mp < skillMp(s)) {
     toast("魔力が足りません");
     return;
   }
+  if (Arcana.chantTime(s) > 0) return Arcana.begin(s);
+  unleash(id);
+}
+// 技を放つ。echo は二重詠唱の2発目で、威力だけが下がり、魔力と待ち時間はかからない。
+function unleash(id, echo = 0) {
+  if(P.hp<=0)return;
+  const weapon=P.equip[0];
+  releaseSkill11(id,echo);
+  if(!echo && ![5,17,18,19].includes(skills[id].kind))Temper.wear([weapon]);
+}
+function releaseSkill11(id, echo) {
+  let s = skills[id];
   Stride.clip("cast", 0.45, 0.4, () => Stride.foley("fiber", 0.6));
-  P.mp -= skillMp(s);
+  if (!echo) {
+    P.mp -= skillMp(s);
+    hero.cool[id] = skillCd(s);
+  }
   dirty = true;
-  hero.cool[id] = skillCd(s);
   hero.safe = 0;
   hero.swing = 0.22;
   hero.hit = Math.max(hero.hit, 0.28);
   if (!hero.moving) hero.angle = cameraYaw;
   let col = elementColors[s.el],
-    p = skillPower(s),
+    p = skillPower(s) * (echo || 1),
     magic = s.magic ?? A.mag > A.atk,
     range = s.range * (1 + (A.area || 0)),
     o = { el: s.el, magic, skill: s };
@@ -743,27 +898,31 @@ function cast(id) {
     fx(P.x, P.y, 60, "#90ffbb");
     hero.ail = 0;
     sound("heal");
+    Arcana.tell(s, P);
     return;
   }
   if (!Stride.aim) aimAt(range);
   else hero.angle = cameraYaw;
+  if (s.kind > 11) {
+    Arcana.release(s, p, o, range);
+    return;
+  }
+  const focus=Combat.select(range,hero.angle,Stride.aim?.05:.16);
   const strikeAll = (list, power = p) => {
     for (let e of list) hitEnemy(e, power, o);
     if (list.length) sound("impact");
     return list;
   };
   const around = (c, r) =>
-    enemies.filter((e) => open(e) && distance(c, e) <= r + reach(e));
+    enemies.filter((e) => open(e) && distance(c, e) <= r + reach(e)&&Combat.clearPath(c,e));
   if (s.type === "ult") {
     let r = s.radius * (1 + (A.area || 0)),
       c =
-        farTypes.includes(s.wt) && target && distance(target, P) < range + 40
-          ? { x: target.x, y: target.y }
-          : {
-              x: P.x + Math.cos(hero.angle) * 60,
-              y: P.y + Math.sin(hero.angle) * 60,
-            };
+        farTypes.includes(s.wt) && focus
+          ? { x: focus.x, y: focus.y }
+          : Combat.ground(P,hero.angle,60);
     Magic.spawn(c, r / U, col, "ult", s.el);
+    Arcana.tell(s, c);
     hero.inv = Math.max(hero.inv, 0.6);
     for (let i = 0; i < 4; i++)
       later(i * 130, () => {
@@ -777,6 +936,7 @@ function cast(id) {
   }
   if (s.kind === 3) {
     Magic.spawn(P, range / U, col, "area", s.el);
+    Arcana.tell(s, P);
     fx(P.x, P.y, range, col);
     fx(P.x, P.y, range * 0.6, col);
     strikeAll(around(P, range));
@@ -784,14 +944,12 @@ function cast(id) {
   }
   if (s.kind === 11) {
     let c =
-        target && distance(target, P) < range + 40
-          ? { x: target.x, y: target.y }
-          : {
-              x: P.x + Math.cos(hero.angle) * 120,
-              y: P.y + Math.sin(hero.angle) * 120,
-            },
+        focus
+          ? { x: focus.x, y: focus.y }
+          : Combat.ground(P,hero.angle,120),
       r = s.radius * (1 + (A.area || 0));
     Magic.spawn(c, r / U, col, "area", s.el);
+    Arcana.tell(s, c);
     fx(c.x, c.y, r, col);
     later(260, () => {
       fx(c.x, c.y, r, col);
@@ -800,19 +958,9 @@ function cast(id) {
     });
     return;
   }
-  const center =
-    range > 150 && target && inFront(target, range) && ![4, 6].includes(s.kind)
-      ? target
-      : P;
-  Magic.spawn(
-    center,
-    center === P ? Math.min(2.36, range / U) : 1.56,
-    col,
-    s.kind === 6 ? "heal" : "area",
-    s.el,
-  );
-  if (range <= 150 && ![4, 6].includes(s.kind))
-    Magic.spawn(P, Math.min(4, range / U), col, "slash", s.el, hero.angle, 2);
+  const center = range>150&&focus&&![4,6].includes(s.kind)?focus:P;
+  Arcana.tell(s,center);
+  if([4,6,10].includes(s.kind))Magic.spawn(P,1.52,col,s.kind===6?"heal":"area",s.el);
   if (s.kind === 10) {
     hero.rush = {
       x: Math.cos(hero.angle),
@@ -835,36 +983,20 @@ function cast(id) {
     hero.shieldTime = 8;
     fx(P.x, P.y, 56, "#9fe8ff");
   }
-  let far = range > 150,
-    hits = far
-      ? target && inFront(target, range) && open(target)
-        ? [target]
-        : []
-      : enemies.filter((e) => open(e) && inFront(e, range));
-  fx(P.x, P.y, far ? 34 : range, col, hero.angle);
-  for (let e of hits) if (far) bolt(P, e, col);
-  if (s.kind === 0) {
-    for (let i = 0; i < 3; i++)
-      later(i * 110, () => strikeAll(hits.filter(open), p * 0.45));
-    return;
-  }
-  for (let e of hits) {
-    let n = hitEnemy(e, p, o);
-    if (s.kind === 1) {
-      let v = healBy(Math.min(n * 0.3, A.hp * 0.2));
-      if (v) fly(P, "+" + v, "#91ffba");
-    }
-    if (s.kind === 2) stun(e, 2.6);
-    if (s.kind === 8) ignite(e, n * 1.1, 5);
-    if (s.kind === 9) e.brk = 7;
-  }
-  if (hits.length) sound("impact");
+  Combat.skill(s,range,p,o,col);
 }
 function act(k) {
   if (!P || page || P.hp <= 0 || Landscape.portrait()) return;
+  // 詠唱中は動けない。同じ技を押して中断することだけができる。
+  if (hero.chant && !/^(s[1-4]|ult)$/.test(k)) return;
   if (k === "use") {
     if (nearby?.act === "gather") Stride.gather();
-    else if (nearby) show(nearby.act);
+    else if (nearby?.act === "spot") Saga.inspect(nearby.spot);
+    else if (nearby) {
+      view2.npc = nearby.npc;
+      view2.line = Math.floor(Math.random() * 99);
+      show(nearby.act);
+    }
     return;
   }
   if (k === "jump" && hero.jump <= 0 && !hero.dodge && hero.st >= 12) {
@@ -1021,15 +1153,11 @@ function walk(dx, dy) {
   P.y += dy;
   avoidObjects();
   keepAshore(P);
-  if (Z.id === 4)
-    for (let h of houses) {
-      let x = P.x - h.x,
-        y = P.y - h.y;
-      if (Math.abs(x) < 68 && Math.abs(y) < 46) {
-        if (68 - Math.abs(x) < 46 - Math.abs(y)) P.x = h.x + (x > 0 ? 68 : -68);
-        else P.y = h.y + (y > 0 ? 46 : -46);
-      }
-    }
+  let out = pushOut(wx(P.x), wz(P.y));
+  if (out) {
+    P.x = out.x * U + ox;
+    P.y = out.z * U + oz;
+  }
 }
 function hunger(dt) {
   let old = P.food,
@@ -1048,6 +1176,7 @@ function hunger(dt) {
     }
 }
 function update(dt) {
+  if (P.hp <= 0) return Temper.rescue();
   const paused = !!page;
   // 同期中や再接続中も歩けるようにし、戦いだけを止める。
   let play = !paused && P.hp > 0;
@@ -1058,13 +1187,13 @@ function update(dt) {
       queue = queue.filter((q) => q.at > clock);
       for (let q of due) q.fn();
     }
+    Raid.tick(dt);
     updateFoes(now(), dt, play && ready());
+    if(P.hp<=0) return Temper.rescue();
+    Combat.tick(dt);
+    Town.tick(dt);
   }
-  if (P.hp <= 0) {
-    if (paused && page === "dead") return;
-    show("dead");
-    return;
-  }
+  if (P.hp <= 0) return Temper.rescue();
   if (!play) {
     hero.moving = false;
     hero.stride.ax = hero.stride.az = 0;
@@ -1092,6 +1221,7 @@ function update(dt) {
     "bind",
   ])
     hero[k] = Math.max(0, (hero[k] || 0) - dt);
+  Arcana.tick(dt);
   if (!hero.shieldTime) hero.shield = 0;
   for (let k in hero.cool) if ((hero.cool[k] -= dt) <= 0) delete hero.cool[k];
 
@@ -1123,7 +1253,7 @@ function update(dt) {
     hero.shield = Math.max(hero.shield, A.hp * myLine().perk.shield);
     hero.shieldTime = 15;
   }
-  let [x, y] = motion(),
+  let [x, y] = hero.chant ? [0, 0] : motion(),
     speed =
       A.speed *
       (hero.haste ? 1.35 : 1) *
@@ -1167,18 +1297,22 @@ function update(dt) {
     }
   }
   Frontier.discover();
+  Outlands12.discover();
+  visitTown();
+  Saga.watch();
   if (held) basic();
   hero.tick += dt;
   if (hero.tick >= 1) {
     hero.tick = 0;
-    let shelter = P.d >= 0 ? crypt.exit : { x: Z.x + home.x, y: Z.y + home.y };
+    const local=rimAt12(P)||Z;
+    let shelter = local!==Z?local:P.d >= 0 ? crypt.exit : { x: Z.x + home.x, y: Z.y + home.y };
     if (
-      Z.ail &&
+      local.ail &&
       !(P.buffs.ward > now()) &&
       distance(P, shelter) > 135 &&
       !(P.d >= 0 && P.y < crypt.hall)
     ) {
-      hero.status = Z.ail;
+      hero.status = local.ail;
       hero.ail = 3;
     }
     if (hero.ail > 0) {
@@ -1195,6 +1329,7 @@ function update(dt) {
         refresh();
       }
   }
+  if (P.hp <= 0) return Temper.rescue();
   findNear();
   sendPosition();
   if (dirty && Date.now() - lastSave > 3500) save();
@@ -1204,32 +1339,36 @@ function enterJob(id) {
   let g = jobWeapon(jobs[id], P.lv),
     old = P.equip[0];
   P.jobs.push(id);
-  if (old.wt !== g.wt || gearScore(g) >= gearScore(old)) {
+  P.turns++;
+  rememberJob(id);
+  if (old.plain || old.wt !== g.wt || gearScore(g) >= gearScore(old)) {
+    Temper.keep(old);
     P.equip[0] = g;
-    obtain(old, true);
+    if (!old.plain) obtain(old, true);
   } else obtain(g, true);
   P.learned[jobs[id].skills[0]] = 1;
   let free = P.slots.indexOf(null);
   if (free >= 0) P.slots[free] = jobs[id].skills[0];
+  settleLoadout();
   refresh(true);
   return g;
 }
 function applyBook(line) {
   let old = myLine();
   P.sp = spTotal(P.lv);
-  P.learned = { 0: 1 };
-  P.slots = [0, null, null, null];
-  P.ult = null;
+  // 魔導書で覚えた技は残る。レジェンダリーになるときだけ、前の職専用の書の技も失う。
+  shedSkills(line.rank === 3 && old?.id !== line.id);
   P.jobs = [];
   if (line.rank === 3) {
     P.lv = 1;
     P.xp = P.ap = P.sp = 0;
     P.stats = [0, 0, 0, 0, 0];
-    let base = starter();
+    // 装備はなくならない。レベルが足りなくなったものを鞄へ移す。
+    let base = starter(line.type);
     P.equip = P.equip.map((g, i) => {
-      if (wearable(g)) return g;
+      if (g.plain || P.lv >= needLv(g)) return g;
       obtain(g, true);
-      return base[i];
+      return Temper.base(base[i]);
     });
   }
   if (!P.known.includes(line.id)) P.known.push(line.id);
@@ -1320,6 +1459,8 @@ function sound(s) {
   let notes = {
     hit: [160, 90],
     skill: [330, 660],
+    quest: [523, 659, 784],
+    horn: [146, 196, 146, 220],
     level: [440, 554, 659, 880],
     evade: [600, 890],
     jump: [240, 450],
