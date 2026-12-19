@@ -130,7 +130,7 @@ const Store142 = (() => {
           "</div>" +
           (cmp ? '<div class="caption141">装備した場合</div><div class="cmp13">' + Armory.diff(A, cmp) + "</div>" : "") +
           line("値段", num(p) + " G") +
-          (fineShop() ? "" : desc("希少の品は、王都と鍛冶の町ボルカノで扱っています。")),
+          (g.artisan144 ? desc(Temper.town().name+"の銘品。土地の属性に合わせた特別な細工が施されています。") : desc("危険な地方の町には、土地ごとの銘品が入荷します。")),
         button("buy:" + i, P.items.length >= 60 ? "鞄がいっぱい" : P.gold < p ? "ゴールドが足りない" : "購入 " + num(p) + " G", "gold", P.gold < p || P.items.length >= 60) +
           tryButton("stock." + i),
       );

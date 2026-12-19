@@ -29,6 +29,7 @@ const Artwork = (() => {
   }
   const item = (g) => tile(kinds.indexOf(g.id), false, g.color);
   const gear = (g) =>
+    g.sig!==undefined&&signatures[g.sig]?'<i aria-hidden="true" class="itile relic144" style="--edge7:#eac889;--ix:'+(g.sig%6*20)+'%;--iy:'+Math.floor(g.sig/6)*20+'%"></i>':
     (g.plain||g.initial9||g.set===1)&&!g.slot&&!g.wt?Forge.icon(6):g.eclipse?Forge.icon(7):g.axe?Forge.axeIcon():
     tile(
       g.slot ? 9 + g.slot : (g.wt ?? 0),
@@ -74,9 +75,10 @@ const Artwork = (() => {
   };
 })();
 const Landscape = (() => {
-  const portrait = () => innerHeight >= innerWidth;
+  const portrait = () => Screen144.size.h >= Screen144.size.w;
   let blocked;
   const refresh = () => {
+    Screen144.measure();
     const stop = portrait();
     if (stop === blocked) return;
     blocked = stop;

@@ -63,6 +63,7 @@ function populate() {
   hazards = [];
   shots = [];
   groups = [];
+  nestReset = {};
   bossNow = null;
   Raid.reset();
   const den = () => (groups.push([]), groups.length - 1);
@@ -132,6 +133,15 @@ function populate() {
       aggro: 0,
     });
     bossNow = b;
+    if(Z.secret){
+      for(let i=0;i<6;i++){
+        const k=i%3;
+        makeFoe({x:310+k*140,y:240+Math.floor(i/3)*125,lv:Z.lv,
+          role:["wolf","mage","archer"][k],kind:k===0?1:0,
+          name:["蝕晶サソリ","月蝕の術師","影縫いの弓兵"][k],crystal144:k===0,
+          minion:i<3?.7:.35,den:"guard",grp:-1,tough:.58,delay:BOSS_RESPAWN})
+      }
+    }
     if ([4, 1, 8, 10, 11].includes(Z.id))
       for (let i = 0; i < 4; i++)
         makeFoe({
@@ -185,6 +195,7 @@ function populate() {
       });
   }
   Outlands12.spawn(Z);
+  Expanse144.populate(Z);
   Wildlife14.populate14(Z);
 }
 function rouse(e) {
@@ -355,6 +366,10 @@ function updateFoes(t, dt, play) {
       }
       continue;
     }
+    if (Z.secret&&e.minion&&!e.up) {
+      burst(e,"#d890ff",24,2.6);
+      if(e.role==="mage"){sound("boss");announce("蝕王の召喚", "眷属を倒して結界を解け","#edacff")}
+    }
     if (!e.up) {
       e.up = true;
       e.x = e.bx;
@@ -387,6 +402,7 @@ function updateFoes(t, dt, play) {
     }
     if (e.boss) updateBoss(e, t, dt, list);
     else if (!e.freeze) winding += updateMob(e, t, dt, list, winding, before);
+    if (play && !e.freeze) jab(e, dt);
     if(e.family14!==undefined&&P.d<0)avoidObjects(e);
     if (e.raid && !e.dash) {
       let out = pushOut(wx(e.x), wz(e.y), 0.1);
@@ -502,6 +518,21 @@ function updateMob(e, t, dt, list, winding) {
     }
   }
   return 0;
+}
+// v14.3: 予兆のない近接攻撃。すぐそばにいると、ためも予告の範囲もなく殴ってくる。
+// 予告の攻撃だけをよけ続けて、格上の魔物を倒すことはできない。
+const jabReach = (e) => 34 + 26 * (e.size || 1) + (e.boss ? 46 : 0);
+function jab(e, dt) {
+  e.jabCd = (e.jabCd ?? 0.9 + (e.slot || 0) * 0.3) - dt;
+  if (e.jabCd > 0 || e.pvp14 || e.asleep14 || e.dash || !open(e) || P.hp <= 0) return;
+  if (e.boss ? !e.awake : e.mode !== "chase") return;
+  if (distance(e, P) > jabReach(e)) return;
+  e.jabCd = (e.boss ? 2.8 : 2) + ((e.n + (e.slot || 0)) % 4) * 0.25;
+  e.jab = clock;
+  e.ang = Math.atan2(P.y - e.y, P.x - e.x);
+  if (take(e.dmg * 0.3 * gapTaken(e.lv), { lv: e.lv })) {
+    burst(P, "#ffb08a", 5, 1.2);
+  }
 }
 function mobAttack(e, p, d) {
   let a = e.ang,
@@ -1180,6 +1211,7 @@ function updateBoss(e, t, dt, list) {
     if (near && d < 235 && now() - (e.wakeLock || 0) > 0) {
       e.awake = true;
       e.wakeAt = clock;
+      e.bound144 = false;
       e.previousLife = infoHP(e) / e.max;
       e.staggerUntil = 0;
       e.cycle = -1;
@@ -1209,12 +1241,16 @@ function updateBoss(e, t, dt, list) {
     hp = infoHP(e) / e.max,
     list2 = hp <= 0.5 ? [...base, ...extra] : base;
   // 残り体力の節目で露出する核。攻撃予告は消さず、回避と反撃を両立させる。
-  if ([0.75, 0.25].some((mark) => e.previousLife > mark && hp <= mark)) {
+  // 蝕王の反撃機会は眷属の撃破直後。結界の最中に弱点表示を出さない。
+  const sealed = !!(Z.secret && Expanse144.summoned());
+  if (sealed) e.staggerUntil = 0;
+  if (Z.secret ? !sealed && e.bound144 : [0.75, 0.25].some((mark) => e.previousLife > mark && hp <= mark)) {
     e.staggerUntil = clock + 4500;
     Magic.spawn(e, 2.22, "#ffdc6a", "area", 7);
     burst(e, "#fff1a2", 40, 3.4);
     sound("level");
   }
+  e.bound144 = sealed;
   e.previousLife = hp;
   if (hp <= 0.5 && !e.rage) {
     e.rage = true;

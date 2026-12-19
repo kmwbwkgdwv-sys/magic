@@ -95,7 +95,7 @@ async function useBook(k) {
     burst(P, ranks[line.rank].color, 120, 5);
     announce(
       ranks[line.rank].name + "職　" + jobName(),
-      g.name + " を授かった" + (lost?.ids.length && line.rank !== 3 ? "　前の職の技 " + lost.ids.length + "個を忘れた（SP +" + lost.sp + "）" : ""),
+      g.name + " を授かった" + (lost?.ids.length ? "　前の職の技 " + lost.ids.length + "個を忘れた" + (line.rank !== 3 ? "（SP +" + lost.sp + "）" : "") : ""),
       ranks[line.rank].color,
     );
   } catch (e) {

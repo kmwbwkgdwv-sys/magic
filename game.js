@@ -35,18 +35,28 @@ const job = () => jobs[P.jobs.at(-1)],
   jobRank = () => job()?.rank || 0,
   myLine = () => lines[job()?.line],
   areaKey = () => (P.d >= 0 ? "d" + P.d : "z" + Z.id);
-// 一般の同レベル・単独討伐を基準に設定。ボス・協力報酬は別枠。
-const unitXp14 = lv => Math.floor(20 + lv * 3.7);
-// 目標レベルの境界。例えばLv.9→10は10体、Lv.10→11は30体。
+// v14.3: 1体の経験値は魔物のレベルが上がるほど大きく増える（2次の曲線）。
+// 次のレベルまでの必要経験値は「同じレベルの魔物をおよそ何体倒すか」から計算する。
+// Lv.1は16、Lv.10は58、Lv.30は186、Lv.50は362、Lv.100は1012。
+const unitXp14 = (lv) => Math.round(12 + lv * 4 + lv * lv * 0.06);
+// 次のレベルまでの体数。Lv.1は9体、Lv.10は17体、Lv.30は35体、Lv.50は53体、Lv.99は97体。
+const huntCount141 = (lv) => Math.round(8 + lv * 0.9);
+const xpNeed = (lv = P.lv) => unitXp14(lv) * huntCount141(lv);
+// 古いセーブの経験値を、今の曲線での割合に直す。
 const huntSteps141 = [[10,10],[30,30],[50,50],[80,70],[100,100]];
-const huntCount141 = lv => (huntSteps141.find(([limit])=>lv < limit) || huntSteps141.at(-1))[1];
-const xpNeed = (lv=P.lv) => unitXp14(lv) * huntCount141(lv);
+const xpNeed141 = (lv) => Math.floor(20 + lv * 3.7) * (huntSteps141.find(([limit]) => lv < limit) || huntSteps141.at(-1))[1];
 function updateXp141(p) {
-  if (p.xpCurve141) return;
-  const need = xpNeed(p.lv);
-  const old = unitXp14(p.lv) * (p.lv < 10 ? 30 : 80);
-  p.xp = p.lv >= 100 ? 0 : clamp(Math.round((p.xp || 0) * need / old),0,need-1);
-  p.xpCurve141 = true;
+  if (!p.xpCurve141) {
+    const need = xpNeed141(p.lv);
+    const old = Math.floor(20 + p.lv * 3.7) * (p.lv < 10 ? 30 : 80);
+    p.xp = p.lv >= 100 ? 0 : clamp(Math.round(((p.xp || 0) * need) / old), 0, need - 1);
+    p.xpCurve141 = true;
+  }
+  if (!p.xpCurve143) {
+    const need = xpNeed(p.lv);
+    p.xp = p.lv >= 100 ? 0 : clamp(Math.round(((p.xp || 0) * need) / xpNeed141(p.lv)), 0, need - 1);
+    p.xpCurve143 = true;
+  }
 }
 const spTotal = (lv) => lv - 1 + Math.floor(lv / 5);
 const nextLevel = () => {
@@ -58,8 +68,9 @@ function fresh(name) {
   return {
     name,
     beacons: [],
-    worldVersion: 6,
+    worldVersion: 7,
     xpCurve141: true,
+    xpCurve143: true,
     outer12:[],tokens12:Array(8).fill(0),
     stones:FieldCore.init().stones,echo9:{areas:[],claims:[],made:0,slain:0},
     x: zones[4].x + home.x,
@@ -144,6 +155,7 @@ function migrate(p) {
       ...base,
       ...p,
       xpCurve141: !!p.xpCurve141,
+      xpCurve143: !!p.xpCurve143,
       worldVersion: 6,
       equip: worn,
       items: p.items.map(convert),
@@ -192,7 +204,12 @@ function migrate(p) {
     if(p.d<0){p.x+=12000;p.y+=12000}
     if(p.pin){p.pin.x+=12000;p.pin.y+=12000}
   }
-  p.worldVersion=6;
+  // 地上の既存地点を一律420 m移動。ダンジョン座標は独立。
+  if(old>=3&&old<7){
+    if(p.d<0){p.x+=10500;p.y+=10500}
+    if(p.pin){p.pin.x+=10500;p.pin.y+=10500}
+  }
+  p.worldVersion=7;
   updateXp141(p);
   // v13: 道具のボタンは自分でセットする形に。今まで持っていた品はそのまま割り当てる。
   if (!p.belt13) {
@@ -249,12 +266,7 @@ function calc() {
       }
     } else add(k.lore, v);
   }
-  // 転職を重ねた分だけ、すべての能力が底上げされる。
-  let boost = careerBoost(),
-    points = careerPoints();
-  for (let k of ["hp", "atk", "mag", "def"]) add(k, boost);
-  for (let [need, , extra] of blessings)
-    if (points >= need) for (let [k, v] of Object.entries(extra)) add(k, v);
+  // v14.3: 「転職の恩恵」（刻印による底上げと恩恵）はなくした。
   for (let [k, v] of Object.entries(myLine()?.perk || {})) add(k, v);
   let [h, a, m, d, v] = s,
     n = (P.lv - 1) * ranks[jobRank()].growth,
@@ -412,7 +424,7 @@ function visitTown() {
   let busy = hero.fight > 0 || hero.rest > 0 || enemies.some((e) => e.mode !== "idle" && e.mode !== "home" && alive(e) && distance(e, P) < 700);
   if (first || (!busy && now() - (shownTown13[t.id] || 0) > 120000)) {
     shownTown13[t.id] = now();
-    announce(t.name, first ? t.note : "Lv." + zones[t.zone].lv + "〜 の地方", "#ffe3a0");
+    announce(t.name, first ? t.note : "Lv." + (t.difficulty||zones[t.zone].lv) + "〜 の地方", "#ffe3a0");
   }
   if (first) save();
 }
@@ -448,36 +460,98 @@ function findNear() {
     .filter((o) => distance(o, P) < (o.reach || 82))
     .sort((a, b) => distance(a, P) - distance(b, P))[0];
   nearby = Tamer.offer() || nearby;
-  if (!nearby && Stride.resource(point(P)))
-    nearby = { act: "gather", name: Z.mat + "を採取" };
+}
+// ---- v14.3: 巣（部族の野営地や群れ）の湧き直し ----
+// 2体以上の群れは、1体ずつは戻らない。全滅してから10秒後にそろって戻る。
+// 全滅していなくても、近くに冒険者がいなくなれば（60 m）、倒れた仲間が元どおりになる。
+const NEST_BACK = 10000,
+  NEST_FAR = 60 * U;
+let nestReset = {};
+const nestOf = (e) =>
+  !e.boss && !e.minion && !e.raid && (e.den === "tribe" || e.den === "pack") && groups[e.grp]?.length > 1 ? groups[e.grp] : null;
+// 群れが最後にそろって戻った時刻。これより前に倒れた記録は、もう倒れていない。
+function nestEpoch(list, t, recs = records) {
+  let ep = nestReset[list[0].grp] || 0,
+    last = 0;
+  for (let m of list) {
+    let a = recs[m.id];
+    if (!a || !(a.dead > ep)) return ep;
+    last = Math.max(last, a.dead);
+  }
+  return last + NEST_BACK <= t ? last + NEST_BACK : ep;
+}
+// 倒れたままか。巣の仲間は群れの規則、それ以外は1体ずつの待ち時間で決める。
+function stillDead(e, a, t) {
+  if (!a?.dead) return false;
+  if(e.minion&&bossNow&&a.dead<(records[bossNow.id]?.wake144||0))return false;
+  let list = nestOf(e);
+  return list ? a.dead > nestEpoch(list, t) : t - a.dead < e.delay;
+}
+// 1秒ごとに巣を見る。全滅から10秒たった巣と、誰も近くにいなくなった巣（60 m）は、倒れた仲間を戻す。
+// 戻すときは記録も満タンに書き直すので、あとから来た冒険者にも同じに見える。
+let nestCheckAt = 0;
+function nestTick() {
+  if (P.d >= 0 || clock < nestCheckAt) return;
+  nestCheckAt = clock + 1000;
+  let t = now(),
+    who = [P, ...(online ? activePeers().filter((a) => a.d === P.d) : [])];
+  for (let list of groups) {
+    if (!list || list.length < 2 || !nestOf(list[0])) continue;
+    if (!list.some((m) => records[m.id]?.dead > 0)) continue;
+    let g = list[0].grp;
+    if (list.some((m) => stillDead(m, records[m.id], t))) {
+      let hx = 0,
+        hy = 0;
+      for (let m of list) (hx += m.bx), (hy += m.by);
+      hx /= list.length;
+      hy /= list.length;
+      if (who.every((a) => Math.hypot(a.x - hx, a.y - hy) > NEST_FAR)) nestReset[g] = t;
+    }
+    let ep = nestEpoch(list, t);
+    if (ep > 0) {
+      nestReset[g] = Math.max(nestReset[g] || 0, ep);
+      revive(list, ep, t);
+    }
+  }
+}
+function revive(list, ep, t) {
+  for (let m of list) {
+    let a = records[m.id];
+    if (!(a?.dead > 0) || a.dead > ep) continue;
+    let fresh = { hp: m.max, dead: 0, at: t };
+    if (!online) {
+      records[m.id] = fresh;
+      continue;
+    }
+    if (m.reviving > Date.now()) continue;
+    m.reviving = Date.now() + 1500;
+    // サーバーの規則で、倒れてから11.5秒たつまでは書き直せない。届くまで1.5秒ごとにやり直す。
+    fb.runTransaction(
+      fb.ref(db, rootRef + "areas/" + areaKey() + "/" + m.id),
+      (b) => (b && b.dead > 0 && b.dead <= ep && b.dead <= now() - 11600 ? { hp: m.max, dead: 0, at: now() } : undefined),
+      { applyLocally: false },
+    ).catch((err) => console.warn("nest", err?.code || err));
+  }
 }
 function infoHP(e, t = now()) {
   let a = records[e.id];
-  return !a
-    ? e.max
-    : a.dead
-      ? t - a.dead >= e.delay
-        ? e.max
-        : 0
-      : t - a.at > 60000
-        ? e.max
-        : a.hp;
+  return !a ? e.max : a.dead ? (stillDead(e, a, t) ? 0 : e.max) : t - a.at > 60000 ? e.max : a.hp;
 }
 const guardsLeft = () =>
   enemies.filter((m) => !m.boss && !m.minion && infoHP(m) > 0).length;
 function alive(e) {
   if (infoHP(e) <= 0) return false;
   if (e.raid) return Raid.marching(e);
-  if (e.boss) return !guardsLeft();
+  if (e.boss) return Expanse144.locked() || !guardsLeft();
   // 手下は、ボスの体力が減ると現れる。
   if (e.minion) {
     let b = enemies.find((m) => m.boss);
-    return b.awake && infoHP(b) > 0 && infoHP(b) / b.max < e.minion;
+    return b.awake && infoHP(b) > 0 && infoHP(b) / b.max <= e.minion;
   }
   return true;
 }
 const open = (e) => e.pvp14||!e.asleep14&&alive(e) && (!e.boss || e.awake);
-const personalXp141 = n => careerPoints() >= 12 ? Math.ceil(n * 1.1) : n;
+const personalXp141 = (n) => n;
 function gain(n) {
   let old = P.lv;
   P.xp += personalXp141(n);
@@ -530,7 +604,7 @@ function loot(e) {
     out.push(
       obtain(randomGear(setFrom("field", z), e.lv>=30 && Math.random() < 0.2 ? 3 : 2)),
     );
-  else if (Math.random() < (e.lv<=10?.15:.085) * m) {
+  else if (Math.random() < Math.min(.11,(e.lv<=10?.075:.035)*m)) {
     let r = Math.random();
     out.push(
       obtain(
@@ -604,7 +678,7 @@ function reward(e, r) {
       (P.d >= 0 ? 1.5 : 1) *
       (e.minion ? 0.3 : 1);
   let money = Math.ceil(
-      big * (6 + e.lv * 1.35 + Math.random() * 7) * (1 + (A.gold || 0)),
+      big * (4 + e.lv * 1.02 + Math.random() * 5) * (1 + (A.gold || 0)),
     ),
     xp = Math.max(1,Math.round(unitXp14(e.lv)*(e.boss?(Z.abyss?20:8):e.minion?0.2:1)*gapXp(e.lv)));
   P.gold += money;
@@ -616,17 +690,13 @@ function reward(e, r) {
   let msg = "+" + personalXp141(xp) + " EXP　+" + money + " G" + (mates ? "　パーティー +" + Math.round(mates * 100) + "%" : ""),
     up = gain(xp);
   msg += Tamer.gain(xp);
-  if(e.rim!==undefined)msg+=Outlands12.drop(e);
+  if(e.rim!==undefined&&!e.crystal144)msg+=Outlands12.drop(e);
   msg+=Atelier14.drop(e);
   if (A.killMp) P.mp = Math.min(A.mp, P.mp + A.mp * A.killMp);
-  if (Math.random() < 0.6) {
-    let m = Z.id < 9 ? Z.id : Z.gate;
-    P.mats[m] += e.boss ? 5 : 1;
-    msg += "　" + zones[m].mat;
-    icons += Artwork.mat(m);
-  }
+  const treasure144=Expanse144.drop(e);
+  if(treasure144){msg+="　"+treasure144.name+" ×1";icons+=treasure144.art}
   if(e.boss && Z.secret){
-    P.clears[12]++;hazards=[];shots=[];sound("clear");
+    P.bossT13[Z.id]=now();P.clears[12]++;hazards=[];shots=[];sound("clear");
   }else if (e.boss) {
     P.bossT13[Z.id] = now();
     P.clears[Z.id]++;
@@ -634,22 +704,13 @@ function reward(e, r) {
     hazards = [];
     shots = [];
     msg = "踏破！ 北の宝箱へ　" + msg;
-    let z = Z.id < 9 ? Z.id : Z.gate;
-    if (Math.random() < 0.3 * luck())
-      msg +=
-        "　" +
-        obtain(
-          randomGear(
-            Z.abyss ? setFrom("abyss", Z.id) : setFrom("boss", z),
-            Math.random() < 0.15 ? 4 : 3,
-          ),
-        );
+    // 聖堂のシリーズ抽選は宝箱を開いた時の1回だけ。
     let rare = bossTreasure(e);
     if (rare.length) msg += "　" + rare.join("　");
     if (!Z.abyss && Math.random() < 0.012 * luck()) findBook("boss");
     sound("clear");
   } else if (!e.minion) {
-    let drops = loot(e);
+    let drops = e.rim!==undefined||e.crystal144?[]:loot(e);
     if (drops.length) msg += "　" + drops.join("　");
     let p = { chief: 0.003, giant: 0.004, alpha: 0.001 }[e.role] || 0.0002;
     if (Math.random() < p * luck()) findBook("field");
@@ -789,9 +850,10 @@ const gapTaken = (foeLv, myLv) => {
   return g >= 0 ? Math.min(5, 1 + 0.1 * g + 0.02 * g * g) : Math.max(0.5, 1 + 0.04 * g);
 };
 // 格下を狩り続けても育ちにくい。3下から経験値が減り、9下以下では5％だけ。
+// v14.3: 格上を倒したときは1レベルごとに +8％（最大 +80％）。
 const gapXp = (foeLv, myLv) => {
   let g = gapOf(foeLv, myLv);
-  return g >= -2 ? 1 : Math.max(0.05, 1 - 0.15 * (-g - 2));
+  return g > 0 ? 1 + 0.08 * Math.min(10, g) : g >= -2 ? 1 : Math.max(0.05, 1 - 0.15 * (-g - 2));
 };
 // 名札の色。白＝互角、橙＝3上、赤＝6上、紫＝10上（1ダメージ固定）、灰＝6下。
 const gapColor = (lv) => {
@@ -800,6 +862,12 @@ const gapColor = (lv) => {
 };
 function hitEnemy(e, power, { el = 0, magic = false, skill = null } = {}) {
   if(e.pvp14)return Community14.strike(e,power,magic);
+  if (e.boss && Z.secret && Expanse144.summoned()) {
+    fly(e, "結界", "#edacff", 16);
+    burst(e, "#d48eff", 6, 1.2);
+    hero.fight=4;
+    return 0;
+  }
   e.mine13 = clock;
   if (Math.random() < gapMiss(e.lv)) {
     fly(e, "MISS", "#9aa6b4", 15);
@@ -1114,12 +1182,13 @@ function act(k) {
   if (hero.chant && !/^(s[1-4]|ult)$/.test(k)) return;
   if (k === "use") {
     if (nearby?.act === "tame") Tamer.tame(nearby.foe);
-    else if (nearby?.act === "gather") Stride.gather();
+
     else if(nearby?.act==="pickup14")Exchange14.pickup(nearby.id);
     else if (nearby?.act === "spot") Saga.inspect(nearby.spot);
     else if (nearby) {
       view2.npc = nearby.npc;
       view2.line = Math.floor(Math.random() * 99);
+      view2.heard143 = null;
       show(nearby.act);
     }
     return;
@@ -1334,6 +1403,7 @@ function update(dt) {
     }
     Raid.tick(dt);
     updateFoes(now(), dt, play && ready());
+    nestTick();
     Tamer.tick(dt, play && ready());
     if(P.hp<=0) return Temper.rescue();
     Combat.tick(dt);
@@ -1494,18 +1564,12 @@ function enterJob(id) {
 }
 function applyBook(line) {
   let old = myLine();
-  // v14.2: 今の系譜を途中でやめると、その系譜の役職で覚えた技を忘れる（その分のSPは戻る）。
-  // 頂点まで進んでいれば技は残る。魔導書で覚えた技は残り、レジェンダリーになるときだけ前の職専用の書の技も失う。
-  // レジェンダリーはLv.1からのやり直しなので、これまでどおり役職の技をすべて手放す。
+  // v14.3: 書で別の役職に移ると、前の役職で覚えた技を忘れる（使ったSPは戻る）。レベルはそのまま。
+  // レジェンダリーはLv.1から。Lv.100で使えば今までの役職の技を残し、途中なら残した技以外をすべて忘れる。
+  // 魔導書で覚えた技は残り、レジェンダリーで別の系譜に移るときだけ前の職専用の書の技も失う。
   let lost = { ids: [], sp: 0 };
-  if (line.rank === 3) {
-    lost.ids = Object.keys(P.learned).map(Number).filter(treeSkill);
-    for (let id of lost.ids) delete P.learned[id];
-    P.kept142 = [];
-    P.slots = P.slots.map((id) => (id !== null && !P.learned[id] ? null : id));
-    P.ult = null;
-  } else if (midway()) lost = forgetLine();
-  else if (job()) keepSkills();
+  if (line.rank === 3 && P.lv >= 100) keepSkills();
+  else if (job() || lineSkills().length) lost = forgetLine();
   if (line.rank === 3 && old?.id !== line.id) forgetLineTomes();
   P.sp += lost.sp;
   P.jobs = [];

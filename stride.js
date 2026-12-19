@@ -56,7 +56,7 @@ const Stride = (() => {
       if (Temper.active(P.equip[0]).wt !== 3) return toast("弓を装備すると矢をつがえます");
       if (hero.stride.clip === "idle") reload();
     }
-    if (k === "gather") gather();
+    if (k === "gather") return;
     hud();
   }
   function hud() {
@@ -261,36 +261,7 @@ const Stride = (() => {
       }
     }
   }
-  // 採取地点は全端末で同じ配置。再採取待ちは個人別。
-  function resource(p) {
-    const ix = Math.round(p.x / 9),
-      iz = Math.round(p.z / 9);
-    let key = ix + "." + iz;
-    if (P.d >= 0 || cooldown.get(key) > now() || inTown(ix * 9, iz * 9, 1)) return;
-    let x = ix * 9 + 2.1,
-      z = iz * 9 + 1.4,
-      y = height(x, z);
-    if (y < 0.14 || Math.hypot(x - p.x, z - p.z) > 2.15) return;
-    return { key, x, z };
-  }
-  function gather() {
-    let node = resource(point(P)),
-      s = hero.stride;
-    if (!node || s.air || s.clip !== "idle" || hero.dodge) return;
-    let id = Z.id,
-      q = point(P);
-    s.yaw = hero.angle = Math.atan2(node.z - q.z, node.x - q.x);
-    clip("gather", 0.86, 0.59, () => {
-      if (resource(point(P))?.key !== node.key)
-        return toast("採取地点から離れました");
-      cooldown.set(node.key, now() + 75000);
-      P.mats[id]++;
-      dirty = true;
-      toast(zones[id].mat + " ＋1",Artwork.mat(id));
-      foley("stone", 1);
-      sound("coin");
-    });
-  }
+  // 地域素材は討伐報酬で自動入手。
   function scenery(p, inside, id, t) {
     if (!rainMesh) {
       const n = low ? 210 : 590,
@@ -315,22 +286,6 @@ const Stride = (() => {
       );
       scene.add(rainMesh);
       rainMesh.frustumCulled = false;
-      for (let i = 0; i < 9; i++) {
-        let m = group(field);
-        for (let j = 0; j < 5; j++)
-          Sculpt.drop(
-            m,
-            j % 2 ? gold : lightGlass,
-            0.16 * cos(j * 1.25),
-            0.105,
-            0.16 * sin(j * 1.25),
-            0.077,
-            0.195 + 0.041 * j,
-            0.084,
-          ).rotation.z = 0.37 * sin(j * 1.25);
-        batch(m);
-        rocks.push(m);
-      }
     }
     rainMesh.visible = !inside && rain(id);
     if (rainMesh.visible) {
@@ -342,22 +297,6 @@ const Stride = (() => {
         a.setY(i + 1, y + 0.305);
       }
       a.needsUpdate = true;
-    }
-    if (inside) return;
-    for (let i = 0; i < 9; i++) {
-      let ix = Math.round(p.x / 9) + (i % 3) - 1,
-        iz = Math.round(p.z / 9) + Math.floor(i / 3) - 1,
-        m = rocks[i];
-      let x = ix * 9 + 2.1,
-        z = iz * 9 + 1.4,
-        y = height(x, z);
-      m.visible =
-        y >= 0.14 &&
-        !inTown(ix * 9, iz * 9, 1) &&
-        !(cooldown.get(ix + "." + iz) > now());
-      m.position.set(x, y, z);
-      if (m.visible && p.distanceTo(m.position) < 4.4)
-        tag(m.position, "採取　" + Z.mat, "#b8ffdc", 0.68, 12);
     }
   }
   function foley(type, gain) {
@@ -790,8 +729,8 @@ const Stride = (() => {
     drive,
     local,
     pose,
-    resource,
-    gather,
+
+
     scenery,
     foley,
     jump,

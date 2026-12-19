@@ -100,7 +100,7 @@ const Tamer = (() => {
     if (!P || P.hp <= 0 || !canTame()) return null;
     let best = null;
     for (let e of enemies) {
-      if (e.boss || e.minion || e.raid || !open(e) || !near(e, P, 120)) continue;
+      if (e.crystal144 || e.boss || e.minion || e.raid || !open(e) || !near(e, P, 120)) continue;
       let ratio = Math.max(0, infoHP(e) - (e.pending || 0)) / e.max;
       if (ratio > 0.4 || e.lv > P.lv + 3) continue;
       if (!best || distance(e, P) < distance(best, P)) best = e;

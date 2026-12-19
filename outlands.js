@@ -24,7 +24,7 @@ const Outlands12 = (() => {
       list = [];
     for (let i = 0; i < 1500 && list.length < 86; i++) {
       let [x, z] = i < 8 ? r.pos(38 * cos((i * PI) / 4), 38 * sin((i * PI) / 4)) : r.pos(rand() * 520 - 310, (rand() - 0.5) * 1050);
-      if (biome(x, z) !== r.zone || regionGap < 8 || outerWeight(x, z) < 0.54 || coast(x, z) < 18 || ground(x, z) < 0.05) continue;
+      if (inTown(x,z,18)||biome(x, z) !== r.zone || regionGap < 8 || outerWeight(x, z) < 0.54 || coast(x, z) < 18 || ground(x, z) < 0.05) continue;
       if (
         [[r.bx, r.bz], r.altar, r.cache].some(([a, b]) => Math.hypot(a - x, b - z) < 25) ||
         list.some((q) => Math.hypot(q.a - x, q.b - z) < 24)

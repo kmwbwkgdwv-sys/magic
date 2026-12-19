@@ -16,6 +16,7 @@ const Pack141 = (() => {
     ["food", "食料"],
     ["buff", "強化"],
     ["foe", "妨害"],
+    ["special","特殊"],
     ["sell", "素材売却"],
   ];
   const types = Object.fromEntries(supplyTabs);
@@ -72,6 +73,7 @@ const Pack141 = (() => {
     const out = [];
     if (cat === "gear") return Armory.list().map(([g, i]) => makeGear(g, i));
     if (cat === "goods") {
+      if(shop?["all","special"].includes(view2.shop):Expanse144.charges()>0)out.push({kind:"bell",key:0,name:"再臨の鐘",art:Bazaar144.icon(20),tone:"#ffd594",n:Expanse144.charges()});
       for (let g of Object.values(goods)) {
         let n = P.goods[g.id] || 0;
         if (shop ? view2.shop !== "all" && view2.shop !== g.type : !n) continue;
@@ -146,6 +148,7 @@ const Pack141 = (() => {
       if (v.r) tag = "Lv." + v.r.lv;
       note = shop && v.kind === "goods" ? num(goodPrice(g.id)) + " G" : "×" + num(v.n);
     }
+    if(v.kind==="bell")note=shop?"500 G":v.n+"回";
     const name = safeText(v.name);
     return (
       '<button type="button" class="cell141' +
@@ -259,14 +262,14 @@ const Pack141 = (() => {
     if (!v) {
       const reason = {
         goods: "道具屋で購入するか、魔物を倒すと手に入ります。",
-        mats: "討伐や採取で素材を集めましょう。",
+        mats: "地域の魔物や鉱晶サソリを倒すと素材を入手できます。",
         stones: "魔物を倒すとレベルに合った魔石が手に入ります。",
         tomes: "書店や依頼で手に入ります。読むと技や心得を覚えます。",
         recipes: "村長の依頼や魔物討伐で手に入ります。",
       }[cat];
       return wrap(
         '<div class="caption141">入手方法</div>' +
-          desc(shop ? "地域素材を入手すると、ここで売却できます。" : reason || "一覧から装備を選択してください。"),
+          desc(shop ? "地域素材を手に入れると、ここで売却できます。" : reason || "一覧から装備を選択してください。"),
         shop
           ? button("supplies14", "素材の売買")
           : {
@@ -278,6 +281,7 @@ const Pack141 = (() => {
             }[cat] || button("log", "依頼帳へ"),
       );
     }
+    if(v.kind==="bell")return Expanse144.bell(shop);
     if (v.kind === "gear") return gearInfo(v);
     const { key, n, g, kind } = v;
     const town = !!Temper.town();
@@ -370,7 +374,7 @@ const Pack141 = (() => {
           ? button("order14:" + key, town ? "鍛造依頼" : "鍛造は町で", "gold", !Atelier14.can(key))
           : button("pattern14:" + key, "魔石工房", "gold")) +
           put +
-          button("craft14", "製法書一覧") +
+          (page==="craft14"?button("supplies14","素材の売買"):button("craft14","製法書一覧")) +
           (online ? button("sales14", "競売所") : ""),
       );
     }
@@ -384,9 +388,9 @@ const Pack141 = (() => {
     return wrap(
       title(ore ? grades[key >> 2] + "　／　鍛造素材" : "地域素材") +
         desc(
-          ore
+          ore&&key%4===1?"鉱晶サソリを倒すと30%の確率で入手。鍛造に使います。":ore
             ? "製法書に記された素材の一つです。Lv." + [1, 10, 25, 50, 80][key >> 2] + "以上の魔物が主な入手先です。"
-            : zones[key].name + "の特産品。魔石工房の鍛造や交易に使います。",
+            : zones[key].name + "の特産品。現地の魔物から30%で入手。魔石工房の鍛造や交易に使います。",
         ) +
         line("売値", cost + " G") +
         line("買値", cost * 2 + " G"),
@@ -580,5 +584,5 @@ const Pack141 = (() => {
       return true;
     },
   });
-  return { render, quick, focusGear, focusWorn, clearPreview };
+  return { render, quick, focusGear, focusWorn, clearPreview,oreArt:k=>tinyIcon(emblems[k%4],colors[k>>2]),recipes:()=>list("recipes",false),recipeInfo:v=>info(v,false,"recipes") };
 })();

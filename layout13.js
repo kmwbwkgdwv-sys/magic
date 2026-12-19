@@ -28,8 +28,8 @@ const Layout13 = (() => {
     if (!pos) return;
     let w = e.offsetWidth,
       h = e.offsetHeight,
-      x = clamp(pos[0] * innerWidth, w / 2, innerWidth - w / 2),
-      y = clamp(pos[1] * innerHeight, h / 2, innerHeight - h / 2);
+      x = clamp(pos[0] * Screen144.size.w, w / 2, Screen144.size.w - w / 2),
+      y = clamp(pos[1] * Screen144.size.h, h / 2, Screen144.size.h - h / 2);
     e.style.position = "fixed";
     e.style.left = Math.round(x - w / 2) + "px";
     e.style.top = Math.round(y - h / 2) + "px";
@@ -53,7 +53,7 @@ const Layout13 = (() => {
   }
   function center(e) {
     let r = e.getBoundingClientRect();
-    return [(r.left + r.width / 2) / innerWidth, (r.top + r.height / 2) / innerHeight];
+    return [(r.left + r.width / 2) / Screen144.size.w, (r.top + r.height / 2) / Screen144.size.h];
   }
   function bar() {
     let b = $("layout13bar");
@@ -137,7 +137,7 @@ const Layout13 = (() => {
     (e) => {
       if (!editing || !grab || e.pointerId !== grab.id) return;
       e.preventDefault();
-      draft.map[grab.k] = [clamp((e.clientX - grab.dx) / innerWidth, 0.02, 0.98), clamp((e.clientY - grab.dy) / innerHeight, 0.04, 0.97)];
+      draft.map[grab.k] = [clamp((e.clientX - grab.dx) / Screen144.size.w, 0.02, 0.98), clamp((e.clientY - grab.dy) / Screen144.size.h, 0.04, 0.97)];
       place(grab.k, grab.node, draft.map[grab.k], draft.size);
     },
     { capture: true, passive: false },

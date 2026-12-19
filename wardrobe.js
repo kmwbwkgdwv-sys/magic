@@ -178,6 +178,7 @@ const Wardrobe = (() => {
     if(g.eclipse)return 136;
     if(g.forged!==undefined)return (g.axe?130:120)+g.forged;
     if (g.sig !== undefined) return 80 + g.sig;
+    if (g.artisan144) return g.brand144 || 9;
     if (relicCode[g.name]) return relicCode[g.name];
     if (g.set !== undefined) return setCode12(g.set);
     return g.gift ? 70 + (g.el || 0) : 1;
@@ -1590,7 +1591,9 @@ const Wardrobe = (() => {
       t.rotation.y = 0.5;
       for (let i = 0; i < 4; i++) drop(g, stoneG, r * 1.1 * cos(i * HALF + 0.4), r * 1.1 * sin(i * HALF + 0.4), z, 0.013, 0.013, 0.034);
     };
-    if(code>=130&&code<=135){
+    if(signature&&[0,1,2,3,4,6].includes(type)){
+      // 専用の刃・柄・弓幹は Relics144 の型で作る。
+    }else if(code>=130&&code<=135){
       rod(g,pole,[0,0,-.3],[0,0,.86],.03,.042,10);
       for(let i=0;i<9;i++)rod(g,grip,[0,0,-.2+i*.04],[0,0,-.171+i*.04],.038,.038,9);
       for(let k=0;k<4;k++)rod(g,trim,[0,0,.287+k*.077],[0,0,.303+k*.077],.043,.042,10);
@@ -1692,13 +1695,8 @@ const Wardrobe = (() => {
       oval(g, grip, 0, 0, -0.11, 0.045, 0.12, 0.045);
       if (rank > 2 || signature) for (let d of sides) for (let i = 0; i < 4; i++) tuft(g, body, [0, d * 0.17, 0.02 + i * 0.06], [0, d * (0.25 + i * 0.01), 0.08 + i * 0.07], 0.02, 0.01, 0.3);
     }
-    if (signature) {
-      // 専用武器の翼飾りと、浮かぶ欠片
-      let z = { 0: 0.16, 1: 0.7, 2: 0.1, 3: 0.04, 4: 0.7, 5: -0.04, 6: 0.9, 7: 0.1, 8: 0.5, 9: 0.1 }[type];
-      for (let d of sides) for (let i = 0; i < 3; i++) tuft(g, i % 2 ? trim : body, [0, d * 0.03, z], [0.0, d * (0.17 + i * 0.02), z - 0.06 + i * 0.07], 0.024, 0.01, 0.28);
-      for (let i = 0; i < 5; i++) drop(shine, stoneG, 0.08 * cos(i * 2.4), 0.08 * sin(i * 2.4), z + 0.16 + i * 0.1, 0.01, 0.01, 0.022);
-    }
-    Regalia.weapon(g,type,code,rank,signature ? [...s.slice(0,6),...signature.c] : s,wooden);
+    if(signature)Relics144.forge(g,shine,signature,body,trim,grip,pole,stoneG);
+    else Regalia.weapon(g,type,code,rank,s,wooden);
     let width11=wooden&&code===0?1:[.84,.96,1,1.14,1.22][rank];
     if(type===3)width11=1;
     g.scale.set(k,k*width11,k);
@@ -1953,6 +1951,7 @@ const Wardrobe = (() => {
       if (m.glow) u.prop.add(new T.Mesh(m.glow, u.gleam));
       u.heldEl = -1;
     }
+    if(code>=80&&code<120)el=0;
     if (u.heldEl !== (el || 0)) {
       u.heldEl = el || 0;
       u.gleam.color.set(el ? elementColors[el] : "#ffffff");
@@ -2216,6 +2215,7 @@ const Wardrobe = (() => {
     o.scale.y = 1 + 0.012 * sin(t * 3);
   }
   return {
+    weaponMold,
     fitOf,
     parseFit,
     codeOf,

@@ -1,0 +1,265 @@
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+#view,
+#ink,
+#hud,
+#shade,
+#scrim,
+#loader {
+  inset: 0 auto auto 0;
+  width: var(--gameW, 100vw);
+  height: var(--gameH, 100dvh);
+}
+#title {
+  max-height: var(--gameH, 100dvh);
+}
+#shade:has(#panel[data-page="menu"]) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
+}
+#panel[data-page="menu"] {
+  width: min(925px, 100%);
+  max-height: 100%;
+  background: linear-gradient(130deg, #0e2236fb, #081524f7);
+  border-radius: 21px;
+}
+#panel[data-page="menu"] header {
+  padding: 4px 12px;
+}
+#panel[data-page="menu"] main {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px 19px;
+}
+.menu144 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.stats144,
+.menu144 button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.stats144 {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.stats144 span {
+  color: #bbd7e6;
+}
+.xp144 {
+  height: 3px;
+  background: #203648;
+  margin: 9px 0 14px;
+}
+.xp144 i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #3aa9a3, #aaf7e2);
+}
+#panel .pack141 .art144,
+#panel .menu144 .art144 {
+  background-color: #0d1c2d;
+  background-image: url(icons/menu144.png);
+  background-size: 522.5% 522.5%;
+  box-shadow: none;
+}
+#panel .menu144 .art144 {
+  width: 50px;
+  height: 50px;
+  flex: none;
+  margin: 0;
+  border-radius: 14px;
+}
+#shade #panel main .menu144 button {
+  background: linear-gradient(112deg, #0b1b2b 12%, #203a50 100%);
+  border: 1px solid #6e9ab45e;
+  border-radius: 17px;
+  padding: 5px 10px 5px 6px;
+  color: #f5efdd;
+  font-size: 15px;
+  font-weight: 650;
+  min-width: 0;
+  text-align: left;
+  line-height: 1.25;
+}
+#shade #panel main .menu144 button:focus-visible,
+#shade #panel main .menu144 button:hover {
+  border-color: #f7d087;
+  background: linear-gradient(90deg, #0e1d2c, #385868);
+}
+.menu144 button em {
+  font-size: 11px;
+  font-style: normal;
+  color: #9afce0;
+  white-space: nowrap;
+}
+.menu144 button u {
+  margin-left: auto;
+  text-decoration: none;
+  color: #c9b78a;
+  font: 18px serif;
+}
+#panel .safety144 {
+  margin: 10px 0;
+  font-size: 12px;
+  color: #aacee2;
+}
+@media (max-height: 550px), (max-width: 845px) {
+  #panel[data-page="menu"] header {
+    padding: 0 4px;
+  }
+  #panel[data-page="menu"] header button {
+    min-height: 31px;
+  }
+  #panel[data-page="menu"] main {
+    padding: 6px 10px 10px;
+  }
+  #panel .menu144 .art144 {
+    width: 37px;
+    height: 37px;
+    border-radius: 11px;
+  }
+  #shade #panel main .menu144 button {
+    font-size: 12px;
+    padding: 4px 7px 4px 5px;
+    border-radius: 13px;
+    gap: 6px;
+  }
+  .menu144 {
+    gap: 5px;
+  }
+  .stats144 {
+    font-size: 12px;
+  }
+  .xp144 {
+    margin: 4px 0 7px;
+  }
+}
+@media (max-width: 680px) {
+  #panel .menu144 .art144 {
+    width: 30px;
+    height: 30px;
+  }
+  .menu144 button u {
+    display: none;
+  }
+  #shade #panel main .menu144 button {
+    font-size: 11px;
+  }
+  .stats144,
+  .menu144 button em {
+    font-size: 10px;
+  }
+}
+#panel .pack141 .art144 {
+  display: block;
+}
+#panel .pack141 .tabs141 button {
+  min-width: 0;
+}
+#panel .pack141.store142in .act141 button {
+  white-space: normal;
+}
+
+.itile.relic144 {
+  background-image: url(icons/relics144.webp);
+  background-size: 600% 600%;
+}
+@media (max-width: 720px) {
+  #shade #panel[data-page="shop"] .tabs141 button {
+    padding: 2px 1px;
+    font-size: 10px;
+  }
+}
+
+/* 右側の説明をスクロールしても、地図のズーム操作は常に画面内に収める。 */
+#shade:has(#panel[data-page="map"]) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding: max(5px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+}
+#shade #panel[data-page="map"] {
+  width: min(947px, 100%, calc(var(--gameH) + 280px));
+  height: min(740px, 100%);
+  max-height: 100%;
+  min-height: 0;
+}
+#panel[data-page="map"] header {
+  padding: 4px 10px;
+  flex: none;
+}
+#panel[data-page="map"] main {
+  padding: 12px;
+  overflow: hidden;
+  flex: 1;
+  min-height: 0;
+}
+#panel .wide-map.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(214px, 32%);
+  gap: 14px;
+  align-items: stretch;
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+  container-type: size;
+}
+#panel .wide-map .atlas {
+  align-self: center;
+  justify-self: center;
+  width: min(100%, 100cqh);
+  min-width: 0;
+  margin: 0;
+}
+#panel .wide-map > div:last-child {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 0 4px 8px;
+}
+#panel .wide-map .zoom13 button {
+  width: auto;
+}
+@media (max-height: 530px), (max-width: 700px) {
+  #panel[data-page="map"] main {
+    padding: 5px 8px 8px;
+  }
+  #panel[data-page="map"] header {
+    padding: 0 7px;
+  }
+  #panel[data-page="map"] header button {
+    min-height: 30px;
+  }
+  #panel .wide-map.split {
+    gap: 7px;
+    grid-template-columns: minmax(0, 1fr) minmax(190px, 39%);
+  }
+  #panel .wide-map .zoom13 {
+    gap: 2px;
+  }
+  #panel .wide-map .atlas .zoom13 button {
+    font-size: 11px;
+    min-width: 29px;
+    min-height: 26px;
+    padding: 3px 6px;
+  }
+}
+@container (max-width:380px) {
+  #panel .atlas button.atlas12:not(.deep) {
+    font-size: clamp(7px, 2.7cqw, 10px);
+    padding: 1px 0;
+  }
+  #panel .atlas button.atlas12.rim12:not(.deep) {
+    width: 20cqw;
+  }
+}

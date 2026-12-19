@@ -84,7 +84,7 @@ function failed(e) {
       "network/timeout":
         "通信に時間がかかっています。電波の良い場所で再試行してください。",
       PERMISSION_DENIED:
-        "接続を拒否されました。Firebase のルールを v14.0のもの（同梱の database.rules.json）に更新してください。",
+        "接続を拒否されました。Firebase のルールを v14.4のもの（同梱の database.rules.json）に更新してください。",
       "auth/operation-not-allowed":
         "Firebase のメール認証を有効にしてください。",
     }[e?.code?.startsWith?.("PERMISSION") ? "PERMISSION_DENIED" : e?.code] ||
@@ -267,10 +267,13 @@ function syncArea() {
   );
 }
 function damageRecord(a, e, dmg, t) {
-  if (a && a.dead > 0 && t < a.dead + e.delay) return;
+  if(e.minion&&bossNow)t=Math.max(t,(records[bossNow.id]?.wake144||0)+1);
+  if (a && a.dead > 0 && stillDead(e, a, t)) return;
   let hp = !a || a.dead || t - a.at > 60000 ? e.max : a.hp;
-  hp = Math.max(0, hp - dmg);
-  return { hp, dead: hp ? 0 : t, at: t };
+  const was=hp;
+  hp=Expanse144.phaseHP(e,Math.max(0,hp-dmg));
+  if(hp>=was)return;
+  return {hp, dead:hp?0:t,at:t,...(a?.wake144&&e.boss&&!a.dead&&hp?{wake144:a.wake144}:{})};
 }
 function hurtEnemy(e, dmg) {
   if (!areaReady) return;
@@ -376,6 +379,7 @@ setInterval(() => {
     saveNow();
 }, 500);
 async function leave() {
+  if(Expanse144.busy)return toast("ボスの復活を確認しています");
   if(online&&Exchange14.busy())return toast("取引の保存中です");
   if (online && !connected) {
     toast("再接続後に終了してください");

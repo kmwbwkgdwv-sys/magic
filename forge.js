@@ -161,12 +161,12 @@ const Forge = (() => {
     pickup(e, t, n);
     if (P.d < 0 && !e.raid && !q.areas.includes(Z.id)) {
       q.areas.push(Z.id);
-      P.mats[Z.id] += 3;
+
       P.gold += 100;
       if (q.areas.length === 9) refresh();
       announce(
         "地方の刻印　" + Z.name,
-        "＋100 G ・ " + Z.mat + " ×3　｜　星の残響 " + q.areas.length + "/9",
+        "＋100 G　｜　星の残響 " + q.areas.length + "/9",
         "#9af1ed",
       );
     }

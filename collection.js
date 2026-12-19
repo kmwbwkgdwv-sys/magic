@@ -273,7 +273,7 @@ const Collection = (() => {
       let e = { ...entry, awake: true, phase: 0 };
       actor = relink(buildSpecies(species(e), e));
       poseFoe(actor, e, 1.4);
-      angle = actor.userData.kind === "wolf" ? 0.62 : actor.userData.kind === "dragon" ? 0.5 : 0.32;
+      angle = entry.crystal144 ? 0.83 : actor.userData.kind === "wolf" ? 0.62 : actor.userData.kind === "dragon" ? 0.5 : 0.32;
     } else if (entry.act) actor = relink(Town.statue(entry.act).clone(true));
     else {
       actor = personal;
@@ -323,7 +323,7 @@ const Collection = (() => {
     if (!stage) create();
     panel.hidden = false;
     $("title").hidden = $("edition").hidden = $("scrim").hidden = true;
-    $("ink").getContext("2d").clearRect(0, 0, innerWidth, innerHeight);
+    $("ink").getContext("2d").clearRect(0, 0, Screen144.size.w, Screen144.size.h);
     if (!actor) choose();
   }
   function close() {
@@ -343,8 +343,8 @@ const Collection = (() => {
     else animateHuman(actor, t, 0, 0, 0);
     if (entry.fit) bearing(actor, t);
     actor.rotation.y = angle;
-    lens.aspect = innerWidth / innerHeight;
-    const vertical = innerHeight < 490 ? 0.7 : innerWidth < innerHeight ? 0.62 : 0.765;
+    lens.aspect = Screen144.size.w / Screen144.size.h;
+    const vertical = Screen144.size.h < 490 ? 0.7 : Screen144.size.w < Screen144.size.h ? 0.62 : 0.765;
     const extent = Math.max(poseHeight / vertical, poseWidth / (lens.aspect * 0.87));
     scale = +bar.value / 100;
     let length = ((extent * 0.5) / Math.tan((lens.fov * PI) / 360) + radius * 0.72) / scale;
@@ -356,6 +356,7 @@ const Collection = (() => {
     renderer.render(stage, lens);
     return true;
   }
+  sets.push(["鉱晶サソリ",[{name:"鉱晶サソリ",crystal144:true,zone:4,kind:1,role:"wolf",size:1.13},{name:"蝕晶サソリ",crystal144:true,minion:.7,zone:4,kind:1,role:"wolf",size:1.13}]]);
   for(let [i,list] of Wildlife14.names.entries())sets.push(["新種 ・ "+(i<9?zones[i]:rims12[i-9]).name,list.map((n,k)=>Wildlife14.model(i,k))]);
   type.replaceChildren(...sets.map(([s], i) => new Option(s, i)));
   type.selectedIndex = sets.findIndex(([name]) => name === "レア度比較");
@@ -373,7 +374,7 @@ const Collection = (() => {
   pad.onpointermove = (e) => {
     if (!tracking) return;
     angle += (e.clientX - tracking[0]) * 0.012;
-    offset = clamp(offset + (e.clientY - tracking[1]) / innerHeight / scale, -0.75, 0.67);
+    offset = clamp(offset + (e.clientY - tracking[1]) / Screen144.size.h / scale, -0.75, 0.67);
     tracking = [e.clientX, e.clientY];
   };
   pad.onlostpointercapture = () => (tracking = null);

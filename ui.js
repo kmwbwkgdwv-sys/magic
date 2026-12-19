@@ -232,12 +232,12 @@ function quest() {
       boss = enemies.find((e) => e.boss);
     return P.chests[Z.id]
       ? "北の宝箱を開ける"
-      : left
+      : left&&!Expanse144.locked()
         ? "護衛を倒す　残り " + left
         : !infoHP(boss)
-          ? "踏破済み ・ 南の出口へ"
+          ? (Expanse144.charges()?"バッグの再臨の鐘で再挑戦":"踏破済み ・ 南の出口へ")
           : boss.awake
-            ? boss.name + " を討伐"
+            ? (Expanse144.summoned()?"結界を守る眷属　残り "+Expanse144.summoned():boss.name + " を討伐")
             : "奥で眠るボスに近づく";
   }
   if (P.quest < 2)
@@ -275,7 +275,7 @@ function updateHUD() {
   // 道具欄のすぐ上に出す。画面の大きさで高さが違うので、出すときに測る。
   if (c && $("chant").hidden)
     $("chant").style.bottom =
-      Math.round(innerHeight - $("quick").getBoundingClientRect().top + 8) + "px";
+      Math.round(Screen144.size.h - $("quick").getBoundingClientRect().top + 8) + "px";
   $("chant").hidden = !c;
   if (c) {
     dataText($("chant").children[0], "詠唱　" + skills[c.id].name);
@@ -309,13 +309,15 @@ function updateHUD() {
   $("place").hidden = !!b;
   document.body.classList.toggle("fight", !!b);
   if (b) {
-    let hp = Math.max(0, infoHP(b) - b.pending) / b.max;
-    let exposed = b.staggerUntil > clock;
+    let hp = Expanse144.phaseHP(b, Math.max(0, infoHP(b) - b.pending)) / b.max;
+    let bound = Expanse144.summoned();
+    let exposed = !bound && b.staggerUntil > clock;
+    $("boss").classList.toggle("bound144", !!bound);
     $("boss").classList.toggle("exposed", exposed);
     $("boss").classList.toggle("rage", !!b.rage);
     dataText(
       $("window4"),
-      exposed
+      bound ? "結界発動　眷属を倒せ　残り " + bound + " 体" : exposed
         ? "核が露出　与ダメージ +35%　" +
             ((b.staggerUntil - clock) / 1000).toFixed(1) +
             "秒"
@@ -530,7 +532,6 @@ const headings = {
   guild: "冒険者ギルド",
   raid: "襲撃と警鐘",
   tailor: "仕立屋",
-  career: "転職の恩恵",
   log: "依頼帳",
   towns: "町と転移陣",
   talk: "会話",
@@ -896,14 +897,6 @@ const pages = {
           ),
         )
         .join("") +
-      button(
-        "career",
-        "転職の恩恵　刻印 " +
-          careerPoints() +
-          " ・ 全能力 +" +
-          percent(careerBoost()),
-        "wide",
-      ) +
       (myLine() ? "<h3>固有特性</h3>" + myLine().trait : "") +
       Journey12.setStatus()
     );
@@ -1063,21 +1056,28 @@ const pages = {
       (l.rank === 3
         ? '<div class="warn"><b>レベルが Lv.' +
           P.lv +
-          " から Lv.1 に戻ります</b><br>振ったステータスポイント、残りのポイント、今の職までに覚えた役職スキル、SPはすべて失われます。元には戻せません。<br><br><b>残るもの</b>　魔導書で覚えた技と心得（今の職専用の書の技だけは失われます）、転職の刻印、すべての装備。専用武器と、必要レベルに届かない装備は外れて鞄に入ります。<br><br>代わりに、レベルが上がるごとの成長が3倍以上になり、Lvが5上がるたびに +3 ポイント、持ち主と一緒に育つ武器を授かります。</div>"
+          " から Lv.1 に戻ります</b><br>振ったステータスポイント、残りのポイント、SPはすべて失われます。元には戻せません。<br><br>" +
+          (P.lv >= 100
+            ? "<b>Lv.100 なので、今までの役職で覚えた技は忘れずに始められます。</b>技の画面の「これまでの職で覚えた技」から枠にセットできます。"
+            : "<b>Lv.100 に届いていないので、役職で覚えた技 " +
+              lineSkills().length +
+              " 個を忘れます。</b>" +
+              ((P.kept142 || []).length ? "以前 Lv.100 まで育てて残した技 " + P.kept142.length + " 個は残ります。" : "") +
+              "技を残したいときは、Lv.100 まで育ててから使ってください。") +
+          "<br><br><b>残るもの</b>　魔導書で覚えた技と心得（今の職専用の書の技だけは失われます）、すべての装備。専用武器と、必要レベルに届かない装備は外れて鞄に入ります。<br><br>代わりに、レベルが上がるごとの成長が3倍以上になり、Lvが5上がるたびに +3 ポイント、持ち主と一緒に育つ武器を授かります。</div>"
         : '<div class="warn">' +
           (!job()
             ? "無職から転職します。"
             : "今の役職「" + jobName() + "」から切り替わり、元には戻せません。") +
-          "レベルと振ったポイントはそのまま。魔導書で覚えた技は残ります。" +
-          (midway()
-            ? "<br><br><b>今の系譜はまだ途中です。</b>やめると、この系譜の役職で覚えた技 " +
+          "レベルと振ったポイントはそのまま、続きから育てます。魔導書で覚えた技は残ります。" +
+          (lineSkills().length
+            ? "<br><br><b>前の役職で覚えた技 " +
               lineSkills().length +
-              " 個を忘れます（使ったSP " +
+              " 個を忘れます</b>（使ったSP " +
               lineSkills().reduce((n, id) => n + skills[id].cost * P.learned[id], 0) +
-              " は戻ります）。技を残したいときは、書を使う前に「転職の恩恵」から初心に還ってください。"
-            : job()
-              ? "<br><br>今の系譜は頂点まで進んでいるので、役職で覚えた技はそのまま残ります。"
-              : "") +
+              " は戻ります）。"
+            : "") +
+          ((P.kept142 || []).length ? "以前 Lv.100 まで育てて残した技 " + P.kept142.length + " 個は残ります。" : "") +
           "</div>") +
       (old?.rank >= 2
         ? "<p>今の役職の書は世界に還り、また誰かが見つけられるようになります。</p>"
@@ -1252,7 +1252,7 @@ const pages = {
     gapWarn13(Math.min(100, Z.lv + 5)) +
     row("弱点", elChip(Z.weak[4])) +
     bossWait13(Z.id) +
-    "<p>ボスの限定セット装備 30%　／　踏破の宝箱 100%</p>" +
+    "<p>宝箱から限定シリーズの1部位が16%で出ます。ほかは魔石2個。</p>" +
     button("inside", "聖堂に入る", "wide gold"),
   abyss: () => {
     let a = abysses.find((a) => a.gate === Z.id);
@@ -1268,7 +1268,7 @@ const pages = {
       row("推奨", "Lv." + (Math.min(100, a.lv + 10) - 2) + " 以上と回復薬") +
       row("ボスの弱点", elChip(a.weak[4])) +
       bossWait13(a.id) +
-      "<p><b>踏破の宝箱から、必ず転職の書が手に入ります。</b><br>レア 75%　ユニーク 20%　レジェンダリー 5%</p>" +
+      "<p><b>踏破の宝箱から、必ず転職の書が手に入ります。限定シリーズ1部位の抽選は22%。ほかは魔石4個。</b><br>レア 75%　ユニーク 20%　レジェンダリー 5%</p>" +
       gapWarn13(Math.min(100, a.lv + 10)) +
       button("dive:" + a.id, "挑戦する", "wide gold")
     );
@@ -1280,7 +1280,7 @@ const pages = {
       : "聖堂の紋章が輝いている。") +
     button(
       "loot",
-      Z.abyss ? "転職の書を手に入れる" : "装備を受け取る",
+      "宝箱を開ける",
       "wide gold",
     ),
   shop: () => Pack141.render(true),
@@ -1397,6 +1397,7 @@ function show(p, preserve = false) {
   }
   if(!preserve && p==="forge")Forge.reset();
   if (!preserve) {
+    $("announce").hidden = true;
     $("toast").hidden = true;
     if (p !== "usebook") view2.sure = false;
   }
@@ -1404,7 +1405,7 @@ function show(p, preserve = false) {
   if ($("shade").hidden) depth = 1;
   else if (p !== page) depth++;
   let scroll = preserve ? main.scrollTop : 0;
-  const packScroll = preserve && p === page && ["bag", "shop", "smith", "tomes"].includes(p)
+  const packScroll = preserve && p === page && ["bag", "shop", "smith", "tomes","trade","supplies14","craft14"].includes(p)
     ? main.querySelector(".pack-grid")?.scrollTop || 0 : 0;
   previous =
     {
@@ -1440,6 +1441,7 @@ function show(p, preserve = false) {
   // 画面の中身で不具合が起きても、閉じられない画面を残さない。
   try {
     main.innerHTML = pages[p]();
+    if (p === "menu") Bazaar144.open();
     // v14.2: 鍛冶屋と魔導書店の売り買いはバッグと同じ大きさの枠で開く。
     $("panel").classList.toggle("store142", !!main.querySelector(".store142in"));
     main.scrollTop = scroll;
@@ -1569,20 +1571,15 @@ const deeds = {
     delete P.chests[Z.id];
     sound("coin");
     hide();
-    if (Z.abyss) {
-      obtain(
-        randomGear(setFrom("abyss", Z.id), Math.random() < 0.3 ? 4 : 3),
-        true,
-      );
-      findBook("abyss").catch(console.warn);
-      return;
+    let rate=Z.abyss?.22:.16;
+    if(Math.random()<rate){
+      let g=randomGear(setFrom(Z.abyss?"abyss":"boss",Z.id),Z.abyss&&Math.random()<.3?4:3);
+      toast("宝箱　"+obtain(g,true), Artwork.gear(g));
+    }else{
+      const k=FieldCore.tier(Z.lv),n=Z.abyss?4:2;
+      P.stones[k]+=n;toast("宝箱　"+FieldCore.tiers[k].name+" ×"+n,Forge.icon(k))
     }
-    let r = Math.random(),
-      g =
-        r < 0.35
-          ? randomGear(setFrom("boss", Z.id), 3)
-          : randomGear(setList[bandOf(Z.lv + 6)], r < 0.6 ? 2 : 1);
-    toast("宝箱　" + obtain(g), Artwork.gear(g));
+    if(Z.abyss)findBook("abyss").catch(console.warn);
   },
   promote: () => {
     let j = jobs[selected];
@@ -1683,7 +1680,7 @@ const deeds = {
     if (sum) sound("coin");
   },
   mat: (i) => {
-    P.gold += P.mats[+i] * (6 + zones[+i].lv);
+    P.gold += P.mats[+i] * Atelier14.offer("mats",+i);
     P.mats[+i] = 0;
     sound("coin");
   },
@@ -1723,7 +1720,7 @@ const deeds = {
     sound("level");
   },
   copyErrors: () => {
-    let text = "ASTRAVEIL v14.2 不具合の記録\n" + navigator.userAgent + "\n\n" + Guard.report();
+    let text = "ASTRAVEIL v14.4 不具合の記録\n" + navigator.userAgent + "\n\n" + Guard.report();
     const done = () => toast("記録をコピーしました");
     const fallback = () => {
       let t = document.createElement("textarea");
@@ -1832,7 +1829,7 @@ function frame(ms) {
   requestAnimationFrame(frame);
   try {
     Landscape.refresh();
-    if (renderer && sized !== innerWidth + "x" + innerHeight && !Landscape.portrait()) resize();
+    if (renderer && sized !== Screen144.size.w + "x" + Screen144.size.h && !Landscape.portrait()) resize();
   } catch (err) {
     trouble(err, "resize");
   }

@@ -39,7 +39,7 @@ const Journey12 = (() => {
             "zone:" + i,
             z.name + (P.clears[i] ? " ✓" : "") + "<small>Lv." + z.lv + "</small>",
             [33, 50, 67][i % 3],
-            [36, 55.7, 68][Math.floor(i / 3)],
+            [35, 57.5, 67.2][Math.floor(i / 3)],
             !region && i === (Z.id < 9 ? Z.id : Z.gate) ? "here" : "",
           ),
         )
@@ -49,8 +49,8 @@ const Journey12 = (() => {
           pin(
             "remote12:" + r.id,
             r.name + "<small>" + (known(r) ? "✦ " : "◇ ") + "Lv." + r.lv + "</small>",
-            clamp((100 * r.x) / SPAN, 11, 89),
-            (100 * r.y) / SPAN + (r.bz < 0 ? -5 : 5),
+            [23, 50, 77, 15, 85, 23, 50, 77][r.id],
+            [23, 17, 23, 44, 44, 77, 81, 77][r.id],
             "rim12 " + (r === region ? "here" : ""),
             "#" + r.gem.toString(16).padStart(6, "0"),
           ),

@@ -330,7 +330,7 @@ function createTerrain() {
   Dawn.range(range);
   const scaleRidge = (SPAN / (2 * U) + 40) / 472;
   range.scale.set(scaleRidge, 1.8, scaleRidge);
-  let plane = new T.PlaneGeometry(3800, 3800);
+  let plane = new T.PlaneGeometry(4600, 4600);
   plane.rotateX(-PI / 2);
   sea = mesh(
     field,
@@ -354,7 +354,7 @@ function createTerrain() {
  vec3 reflection=texture2D(skyTex,vec2(atan(r.z,r.x)/6.283+.46,.50+asin(abs(r.y))*.318)).rgb;
  float fr=pow(1.-clamp(dot(v,n),0.,1.),3.);
  vec3 c=mix(vec3(.016,.29,.32),reflection,.16+.65*fr)+vec3(1.,.93,.72)*pow(max(0.,dot(r,normalize(vec3(.63,.66,-.48)))),94.)*3.;
- float bed=texture2D(depthTex,(pos.xz+.5)/2880.+.5).r;
+ float bed=texture2D(depthTex,(pos.xz+.5)/3720.+.5).r;
  float fringe=smoothstep(.38,.78,bed+.075*ripple.x);
  float surf=1.-smoothstep(.02,.065,abs(bed-.679-.045*sin(clock*2.3+pos.x*.86+pos.z*.46)-ripple.y*.24));
  c=mix(c,vec3(.055,.49,.41),.62*fringe*(1.-fr));
@@ -753,9 +753,9 @@ function createWoods() {
   ];
   const blocked = (x, z) =>
     clear.some(([a, b, d]) => (a - x) ** 2 + (b - z) ** 2 < d * d);
-  for (let i = 0; i < 128000; i++) {
-    let x = (r() - 0.5) * 2820,
-      z = (r() - 0.5) * 2820,
+  for (let i = 0; i < 170000; i++) {
+    let x = (r() - 0.5) * 3680,
+      z = (r() - 0.5) * 3680,
       a = r(),
       b = r(),
       c = coast(x, z);
@@ -1599,8 +1599,9 @@ function shadow(p, size) {
 let sized = "";
 function resize() {
   if (!renderer) return;
-  let w = innerWidth,
-    h = innerHeight,
+  Screen144.measure();
+  let w = Screen144.size.w,
+    h = Screen144.size.h,
     dpi = Math.min(devicePixelRatio, 1.75);
   ink.width = w * dpi;
   ink.height = h * dpi;
@@ -1701,7 +1702,7 @@ function project(p, dy = 0) {
   a.y += dy;
   a.project(camera);
   if (Math.abs(a.z) > 1 || Math.abs(a.x) > 1.15 || Math.abs(a.y) > 1.25) return;
-  return [(a.x + 1) * innerWidth * 0.5, (1 - a.y) * innerHeight * 0.5];
+  return [(a.x + 1) * Screen144.size.w * 0.5, (1 - a.y) * Screen144.size.h * 0.5];
 }
 function tag(
   pos,
@@ -1718,11 +1719,11 @@ function tag(
   pen.save();
   pen.font = "600 " + size + "px system-ui";
   let w = pen.measureText(s).width * 0.5 + 3;
-  if (x < 0 || x > innerWidth || y < 19 || y > innerHeight - 5) {
+  if (x < 0 || x > Screen144.size.w || y < 19 || y > Screen144.size.h - 5) {
     pen.restore();
     return;
   }
-  x = clamp(x, w, innerWidth - w);
+  x = clamp(x, w, Screen144.size.w - w);
   pen.textAlign = "center";
   pen.lineJoin = "round";
   pen.lineWidth = 3.4;
@@ -1868,7 +1869,7 @@ function render(t, dt, title = false) {
     id = title ? 4 : Z.id;
   let p = title ? V(0, ground(0, 0), 0) : point(P),
     h = title ? { angle: 0, z: 0, moving: false, dodge: 0, swing: 0 } : hero;
-  pen.clearRect(0, 0, innerWidth, innerHeight);
+  pen.clearRect(0, 0, Screen144.size.w, Screen144.size.h);
   discCount = shadowCount = 0;
   field.visible = !inside;
   vault.visible = inside;
@@ -1888,10 +1889,10 @@ function render(t, dt, title = false) {
           : 0;
   let pitch = title
     ? -0.024
-    : tilt + danger * (foe ? (innerWidth < innerHeight ? -0.14 : -0.12) : 0.19);
+    : tilt + danger * (foe ? (Screen144.size.w < Screen144.size.h ? -0.14 : -0.12) : 0.19);
   let side = title
-    ? -(innerWidth < innerHeight ? 0.4 : 1.38)
-    : innerWidth < innerHeight
+    ? -(Screen144.size.w < Screen144.size.h ? 0.4 : 1.38)
+    : Screen144.size.w < Screen144.size.h
       ? 0.23 + danger * 0.09
       : 0.61 + danger * (foe ? 0.64 : 0.21);
   let len = title

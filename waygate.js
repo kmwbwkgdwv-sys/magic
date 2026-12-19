@@ -148,7 +148,7 @@ const Waygate = (() => {
       .map((t) => {
         let to = gates.find((q) => q.town === t),
           known = P.towns.includes(t.id);
-        if (!known) return row("<b>まだ訪れていない町</b>" + sub(zones[t.zone].name + "　歩いて訪れると行き先に加わります"), "");
+        if (!known) return row("<b>まだ訪れていない町</b>" + sub((t.port!=null?rims12[t.port]:zones[t.zone]).name + " Lv." + (t.difficulty||zones[t.zone].lv) + "　歩いて訪れると行き先に加わります"), "");
         let cost = fee(g, to);
         return row(
           "<b>" + t.name + "</b>" + sub(Math.round(cost.m) + " m　必要 " + stoneChip(cost.tier, cost.n)),

@@ -243,6 +243,10 @@ function drawAtlas() {
     c.stroke();
   };
   Waygate.mark(c, f);
+  // 表示中の地方に依存しない固定の生息地点。地域を越えて探索目標を選べる。
+  if(opt.dens)for(const z of zones)for(const e of Expanse144.sites(z)){
+    if(e.crystal144)gem(e.x*f,e.y*f,4.8,"#4eedff");
+  }
   for (let p of Crew.members()) man(p, p.pa && p.pa === Crew.id() ? "#ffd36e" : "#5dffd8", 8);
   Atlas13.me(c, f);
 }
@@ -255,7 +259,7 @@ reliefImage.onload = () => {
   paintTowns();
   if ($("atlas")) drawAtlas();
 };
-reliefImage.src = "relief.webp?v=12.0";
+reliefImage.src = "relief.webp?v=14.4";
 
 function chartMarks(c, f, s) {
   c.save();
@@ -329,7 +333,7 @@ function waypointPanel() {
     Frontier.list() +
     button("dens", opt.dens ? "魔物の分布を隠す" : "魔物の分布を表示", "wide") +
     (opt.dens
-      ? '<small><span style="color:#ff8766">赤は危険地帯</span>　<span style="color:#67ffdf">緑は低め</span><br>● 外縁の巨獣　▲ 内陸の野営地・巨獣（先頭の魔物の魔石の色）</small>'
+      ? '<small><span style="color:#ff8766">赤は危険地帯</span>　<span style="color:#67ffdf">緑は低め</span><br><span style="color:#4eedff">◆ 鉱晶サソリ</span><br>● 外縁の巨獣　▲ 内陸の野営地・巨獣（先頭の魔物の魔石の色）</small>'
       : "") +
     "</div>"
   );

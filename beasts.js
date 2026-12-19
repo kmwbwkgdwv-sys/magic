@@ -210,6 +210,7 @@ function relink(o) {
     "leg1",
     "leg2",
     "leg3",
+    "leg4","leg5","leg6","leg7",
     "wing-1",
     "wing1",
     "swirl",
@@ -710,6 +711,7 @@ const protos = {},
 let drawn = {},
   built = false;
 function species(e) {
+  if(e.crystal144)return e.minion?"eclipseScorpion":"crystalScorpion";
   if(e.family14!==undefined)return "extra"+e.family14+"_"+e.kind;
   if(e.rim!==undefined)return "rim"+e.rim+"_"+e.kind;
   if (e.boss) return "boss" + e.zone;
@@ -722,6 +724,7 @@ function species(e) {
   ][e.kind];
 }
 function buildSpecies(key, e) {
+  if(e.crystal144)return Expanse144.scorpion(e);
   let z = e.zone > 8 ? realms[e.zone].gate : e.zone,
     o = e.boss
       ? bossLook[e.zone]()
@@ -796,6 +799,9 @@ function poseFoe(o, e, t) {
     raise = k < 0.78 ? smooth(0, 0.4, k) : 0;
     hit = k >= 0.78 ? 1 - k : 0;
   }
+  // v14.3: 予兆のない近接攻撃の、短い振り。
+  if (clock - (e.jab ?? -9999) < 240) hit = Math.max(hit, 1 - (clock - e.jab) / 240);
+  if(e.crystal144)return Expanse144.pose(o,f,ph,hit,raise);
   let sleep = e.boss && !e.awake ? 1 : 0;
   if (u.human) {
     animateHuman(o, t + e.phase, f * 0.9, 0, hit, 0, raise);

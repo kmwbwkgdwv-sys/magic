@@ -1,7 +1,7 @@
 "use strict";
 // 島の形。1 m = 25 目盛り。原点は草原の村で、8つの地域がいびつな輪になって囲む。
 const U = 25,
-  SPAN = 72000,
+  SPAN = 93000,
   ox = SPAN / 2,
   oz = SPAN / 2,
   lerp = (a, b, t) => a + (b - a) * t;
@@ -59,6 +59,25 @@ abysses.forEach((a) => {
   a.x = zones[a.gate].x;
   a.y = zones[a.gate].y;
 });
+// 旧海岸の外へ道を延ばす。内陸の町と遺跡は移動させない。
+const harbors144=[];
+for(const [i,name] of ["氷帆港 イーサ","星鉄市 ヴェガ","雲上都 アルカ","翠梢郷 セルヴァ","琥珀商都 アズル","蓮灯郷 スイレン","熔炉城 イグナ","月白京 ヨイナ"].entries()){
+ const zone=[0,1,2,3,5,6,7,8][i],h=hubs[zone],d=Math.hypot(h.x,h.z),u=h.x/d,v=h.z/d;
+ const length=outerEdge(u,v)-168;
+ const id="haven"+i,style=towns.find(t=>t.zone===zone).style;
+ const t={id,zone,port:i,name,style,x:Math.round(u*length),z:Math.round(v*length),r:27,note:"外縁の交易都市。地元の銘品と魔導書が並ぶ。",build:rowTown("smith","armor","shop","trade","inn","tome","jewel","home")};
+ towns.push(t);harbors144.push(t);
+ const people=[
+ ["smith","鍛冶師","smith","この国の武器には土地の力が宿る。"],
+ ["armor","甲冑師","captain","旅の疲れをものともしない、地元の銘品だよ。"],
+ ["shop","道具商","shop","再臨の鐘なら一つで三度、倒した主を呼び戻せます。"],
+ ["trade","交易商","miner","鉱脈に光る鋏を見たかい？　鉱晶サソリが魔鉱石を抱え込んでいるよ。"],
+ ["inn","宿の主人","woman2","長い旅路だったね。休んでいくかい？"],
+ ["tome","書庫番","mage","この地の属性に合わせて魔導書を選んだよ。"],
+ ["jewel","宝飾師","kimono","護符もひとつずつ手作りです。"],
+ ["","旅の狩人","hunter","魔物を倒せば、この地方の特産物が直接バッグに入るぞ。"]];
+ people.forEach(([svc,title,look,msg],j)=>roster.push([id,id+"_"+j,title+" "+["ラウ","エル","ネネ","ジン","マリ","ロウ","スイ","カイ"][(i+j)%8],look,t.build[j][1],j<4?-7.7:7.7,j<4?0:Math.PI,svc,[msg]]));
+}
 // 町の中心と向き。大通りは、村から続く街道の方向にそろえる。
 for (let t of towns) {
   let h = hubs[t.zone];
@@ -294,7 +313,7 @@ const rims12 = [
     l = Math.hypot(h.x, h.z),
     u = h.x / l,
     v = h.z / l;
-  const length = Math.round(outerEdge(u, v) - 165);
+  const length = Math.round(outerEdge(u, v) - 545);
   const pos = (along, side = 0) => [Math.round(u * (length + along) - side * v), Math.round(v * (length + along) + side * u)];
   const [bx, bz] = pos(0);
   return {
@@ -324,9 +343,10 @@ const rims12 = [
     altar: pos(-79, -42),
   };
 });
+for(const t of harbors144)t.difficulty=Math.min(100,rims12[t.port].lv+6);
 const rimByZone = Object.fromEntries(rims12.map((r) => [r.zone, r]));
 function outerEdge(u, v) {
-  return 1130 + (reachOf(u, v) - 508) * 1.38;
+  return 1510 + (reachOf(u, v) - 508) * 1.38;
 }
 function outerWeight(x, z) {
   let l = Math.hypot(x, z);
@@ -500,7 +520,14 @@ function ground(x, z) {
     // 町の敷地は平らにして、家の土台と石畳を水平にそろえる。
     h = lerp(h, 2.1 + noise(x * 0.1, z * 0.1) * 0.31 * smooth(26, 40, d), smooth(50, 26, d));
   if (arc < 18) h = lerp(h, hub === 4 ? 0.95 : 2.1 + noise(x * 0.1, z * 0.1) * 0.31, smooth(18, 5, arc));
-  return lerp(-2.2, highland12(x, z, hub, h), smooth(-4, 27, c));
+  let high=highland12(x,z,hub,h);
+  if(x*x+z*z>1000000){
+    for(const t of harbors144){
+     const d=(t.cx-x)**2+(t.cz-z)**2;
+     if(d<76*76){high=lerp(t.zone===2?16:t.zone===6?2:7,high,smooth(30,76,Math.sqrt(d)));break}
+    }
+  }
+  return lerp(-2.2,high,smooth(-4,27,c));
 }
 // 村から各地域へ続く道までの距離（m）。
 function road(x, z) {
@@ -513,7 +540,7 @@ function road(x, z) {
         u = h.x / len,
         v = h.z / len,
         along = x * u + z * v;
-      if (along > -2 && along < (rimByZone[i]?.length || reachOf(u, v) * 1.245) + 5) {
+      if (along > -2 && along < (rimByZone[i]?.length + 377 || reachOf(u, v) * 1.245) + 5) {
         let bend = 9 * Math.sin(along * 0.026 + i * 1.9) * smooth(6, 60, along) * smooth(len, len - 60, along);
         best = Math.min(best, Math.abs(z * u - x * v + bend));
       }

@@ -250,7 +250,6 @@ const Armory = (() => {
       seg(button("apok13", "決定", "gold", !planned()) + button("apreset13", "やり直す", "", !planned())) +
       // v14.2: 右の欄と下の説明が重ならないよう、2列の枠をここで閉じる。
       "</div></div>" +
-      button("career", "転職の恩恵　刻印 " + careerPoints() + " ・ 全能力 +" + percent(careerBoost()), "wide") +
       (myLine() ? "<h3>固有特性</h3>" + myLine().trait : "") +
       Journey12.setStatus()
     );

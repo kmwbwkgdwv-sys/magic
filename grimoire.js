@@ -169,24 +169,15 @@ function readTome(key) {
   burst(P, tomeRanks[t.rank].color, 40, 2.6);
   return true;
 }
-// ---- 転職の恩恵 ----
-// 初めて就いた職ごとに刻印が増え、失われない。
+// ---- 経験した職の記録 ----
+// v14.3: 能力の底上げ（転職の恩恵）はなくした。数は隠しクエスト「千の顔」の条件だけに使う。
 const careerOf = (id) => {
   let j = jobs[id];
   return [1, 2, 3, 5][Math.min(3, j.line === undefined ? j.tier : j.tier + 1)] + [0, 1, 3, 6][j.rank];
 };
 const careerPoints = () => P.career.reduce((n, id) => n + careerOf(id), 0);
-const blessings = [
-  [5, "秘伝枠 +1", {}],
-  [12, "獲得経験値 +10%", {}],
-  [20, "会心率 +4%", { crit: 0.04 }],
-  [30, "詠唱時間 −8%、再使用時間 −5%", { cast: 0.08, cdr: 0.05 }],
-  [42, "秘伝枠 +1", {}],
-  [56, "技の威力 +12%、被ダメージ −5%", { skill: 0.12, dr: 0.05 }],
-];
-const careerBoost = () => Math.min(70, careerPoints()) * 0.006;
-const loreSlots = () =>
-  2 + (P.lv >= 30 ? 1 : 0) + (careerPoints() >= 5 ? 1 : 0) + (careerPoints() >= 42 ? 1 : 0);
+// v14.3: 恩恵をなくしたので、秘伝枠はレベルで増える（Lv.30・60・90で1つずつ、最大5）。
+const loreSlots = () => 2 + (P.lv >= 30 ? 1 : 0) + (P.lv >= 60 ? 1 : 0) + (P.lv >= 90 ? 1 : 0);
 function rememberJob(id) {
   if (P.career.includes(id)) return 0;
   P.career.push(id);
@@ -223,20 +214,22 @@ function shedSkills(forget) {
   P.slots = [0, ...P.slots.slice(1).map((id) => (id !== null && kept[id] ? id : null))];
   P.ult = null;
 }
-// ---- v14.2: 役職で覚えた技の行方 ----
-// 初心に還る … これまでの役職で覚えた技はすべて残る（SPは戻らない）。
-// 転職の書で今の系譜を途中でやめる … 今の系譜の役職で覚えた技を忘れ、その分のSPが戻る。
-// 系譜の頂点まで進んでから書を使ったときと、初心に還って残した技は忘れない。
+// ---- v14.3: 役職で覚えた技の行方 ----
+// 転職の書で別の役職に移る … レベルはそのまま、前の役職で覚えた技を忘れる（使ったSPは戻る）。
+// レジェンダリーの書 … Lv.1に戻る。Lv.100で使えば、それまでの役職の技を残したまま始める。
+//   途中で使うと、Lv.100まで育てて残した技以外をすべて忘れる。
+// 残した技（kept142）は、その後どの書を使っても忘れない。
+// 同じ系譜の中での昇格（神殿の転職）では、技はそのまま。
 const treeSkill = (id) => skills[id]?.tome === undefined && skills[id]?.job >= 0;
 const keptSkill = (id) => (P.kept142 || []).includes(+id);
 function keepSkills() {
   P.kept142 = [...new Set([...(P.kept142 || []), ...Object.keys(P.learned).map(Number).filter(treeSkill)])];
 }
-// 今の系譜をやめると忘れる技。
+// 書で別の役職に移ると忘れる技（残した技以外の、役職で覚えた技）。
 const lineSkills = () =>
   Object.keys(P.learned)
     .map(Number)
-    .filter((id) => treeSkill(id) && P.jobs.includes(skills[id].job) && !keptSkill(id));
+    .filter((id) => treeSkill(id) && !keptSkill(id));
 const midway = () => !!job() && !!nextLevel();
 function forgetLine() {
   let ids = lineSkills(),
@@ -261,22 +254,6 @@ const pastSkills = () =>
     .map(Number)
     .filter((id) => treeSkill(id) && !P.jobs.includes(skills[id].job))
     .map((id) => skills[id]);
-const rerootCost = () => 2500 + P.lv * 60 + (P.turns || 0) * 1500;
-// 初心に還る。レベルと装備はそのままに、基本職から選び直す。v14.2: 役職で覚えた技は残る。
-function reroot() {
-  let old = myLine(),
-    cost = rerootCost();
-  if (!job() || P.lv < 30 || P.gold < cost) return false;
-  P.gold -= cost;
-  keepSkills();
-  P.jobs = [];
-  let off = settleLoadout();
-  hero.cool = {};
-  refresh(true);
-  if (old) release(old).catch(console.warn);
-  saveNow();
-  return off;
-}
 
 // ---- 詠唱と大魔法 ----
 const Arcana = (() => {

@@ -61,12 +61,14 @@ const Atelier14 = (() => {
       amount = e.boss ? 4 : 1,
       line = [];
     const put = (r, type, n) => {
+      if(type===1)return; // 魔鉱石は鉱晶サソリ専用
+
       let id = r * 4 + type;
       P.ore14[id] = (P.ore14[id] || 0) + n;
       line.push(materials[id] + "×" + n);
     };
-    put(g, Math.random() < 0.68 ? k : Math.floor(Math.random() * 4), amount);
-    if (e.boss || Math.random() < 0.27) put(e.boss ? Math.min(4, g + 1) : Math.max(0, g - 1), (k + 1) % 4, amount);
+    if(!e.crystal144)put(g, Math.random() < 0.68 ? (k===1?0:k) : Math.floor(Math.random() * 4), amount);
+    if (!e.crystal144 && (e.boss || Math.random() < 0.27)) put(e.boss ? Math.min(4, g + 1) : Math.max(0, g - 1), (k + 1) % 4, amount);
     if (Math.random() < (e.boss ? 0.75 : 0.018)) line.push(award(e.lv, e.boss ? 1 : 0));
     return "　" + line.join(" / ");
   }
@@ -101,52 +103,8 @@ const Atelier14 = (() => {
         r.needs.map(([k, n]) => materials[k] + " " + (P.ore14[k] || 0) + "/" + n).join("　"),
     );
   };
-  let filter = -1;
-  headings.craft14 = "鍛冶師の工房　/　製法書";
-  pages.craft14 = () => {
-    const owned = all.filter((z) => P.rec14[z.id] > 0);
-    return (
-      '<div class="banner14"><b>鍛造依頼　　' +
-      P.gold +
-      " G</b>" +
-      sub("所持 " + owned.length + " 種　·　製法書は繰り返し使えます。" + (Temper.town() ? "" : "町に入ると鍛造できます。")) +
-      "</div>" +
-      '<details><summary>素材の在庫・入手方法</summary><p>魔物の討伐で素材を入手。製法書は通常の魔物から低確率、ボスや依頼で高確率。Lv.10 / 25 / 50 / 80 で上位素材が出現。</p><div class="ores14">' +
-      Object.entries(materials)
-        .map(([i, n]) => '<span style="color:' + colors[i >> 2] + '">' + n + " ×" + (P.ore14[i] || 0) + "</span>")
-        .join("") +
-      "</div></details>" +
-      ' <div class="bag14">' +
-      button("supplies14", "素材の売買") +
-      (online ? button("sales14", "製法書の競売所", "gold") : "") +
-      "</div>" +
-      '<div class="tabs14">' +
-      ["すべて", ...grades].map((v, i) => button("filter14:" + (i - 1), v, filter === i - 1 ? "chosen" : "")).join("") +
-      "</div>" +
-      (owned
-        .filter((r) => filter < 0 || r.rank === filter)
-        .sort((a, b) => b.rank - a.rank || a.lv - b.lv)
-        .map((r) =>
-          row(
-            Artwork.gear({ slot: Math.max(0, r.i - 10), wt: r.i < 10 ? r.i : 0, set: r.set?.id, axe: r.i === 10, rank: r.rank }) +
-              '<b style="color:' +
-              colors[r.rank] +
-              '">✧ ' +
-              r.name +
-              " ×" +
-              P.rec14[r.id] +
-              "</b>" +
-              sub(grades[r.rank] + "　Lv." + r.lv + (r.set ? "　" + r.set.name + "シリーズ" : "〜　魔石鍛造")) +
-              text(r.id),
-            r.set ? button("order14:" + r.id, "鍛造依頼", "gold", !can(r.id)) : button("pattern14:" + r.id, "魔石工房へ"),
-          ),
-        )
-        .join("") || "<p>この等級の製法書はありません。最初の依頼で「旅人」の製法書が手に入ります。</p>")
-    );
-  };
-  deeds.filter14 = (i) => {
-    filter = +i;
-  };
+  headings.craft14="鍛冶師の工房　/　製法書";
+  pages.craft14=()=>Bazaar144.draw("craft14");
   deeds.pattern14 = (id) => {
     let r = recipes[id];
     if (r && !r.set) {
@@ -169,39 +127,10 @@ const Atelier14 = (() => {
     sound("coin");
   };
   // 魔石と同じく素材商の店頭価格は下取りの2倍。
-  const offer = (type, k) => (type === "mats" ? 6 + zones[k].lv : [4, 12, 30, 73, 160][k >> 2]);
+  const offer = (type, k) => (type === "mats" ? Math.max(3,Math.floor((6 + zones[k].lv)*.75)) : [4, 12, 30, 73, 160][k >> 2]);
   headings.supplies14 = "鍛冶師の素材商";
   townPages13.add("supplies14");
-  pages.supplies14 = () =>
-    '<div class="banner14">所持金　' +
-    P.gold +
-    " G" +
-    sub("店頭価格は売値の2倍。地域素材は初めて刻印を手に入れた地方から入荷します。") +
-    "</div>" +
-    button("forge", "魔石の売買・合成へ", "wide") +
-    ["ore14", "mats"]
-      .map(
-        (t) =>
-          "<h3>" +
-          (t === "mats" ? "地域素材" : "鍛造素材") +
-          "</h3>" +
-          (t === "mats" ? P.echo9.areas : Array.from({ length: 20 }, (_, k) => k))
-            .map((k) => {
-              let price = offer(t, k),
-                n = P[t][k] || 0;
-              return row(
-                (t === "mats"
-                  ? Artwork.mat(k) + zones[k].mat
-                  : '<b style="color:' + colors[k >> 2] + '">◆ ' + materials[k] + "</b>") +
-                  " ×" +
-                  n,
-                button("oreDeal14:" + t + ":" + k + ":b", "買う " + 2 * price + " G", "gold", P.gold < 2 * price) +
-                  button("oreDeal14:" + t + ":" + k + ":s", "売る " + price + " G", "", !n),
-              );
-            })
-            .join(""),
-      )
-      .join("");
+  pages.supplies14 = () => Bazaar144.draw('supplies14');
   deeds.oreDeal14 = (t, i, op) => {
     let k = +i;
     if (!Temper.town() || !Number.isInteger(k) || !(t === "ore14" ? !!materials[k] : t === "mats" && P.echo9.areas.includes(k)))
@@ -217,5 +146,5 @@ const Atelier14 = (() => {
       P[t][k] = n - 1;
     }
   };
-  return { give, award, quest, drop, recipes, materials, can, pay, text, offer };
+  return { give, award, quest, grade, drop, recipes, materials, can, pay, text, offer };
 })();

@@ -178,7 +178,7 @@ const Raid = (() => {
       out = [];
     P.gold += gold2;
     if (Math.random() < 0.34 * luck()) out.push(giveTome(pickTome(q.lv >= 42 && Math.random() < 0.4 ? 2 : q.lv >= 14 ? 1 : 0)));
-    if (Math.random() < 0.7) out.push(obtain(randomGear(setFrom("field", q.town.zone), Math.random() < 0.3 ? 3 : 2), true));
+    if (Math.random() < 0.15) out.push(obtain(randomGear(setFrom("field", q.town.zone), Math.random() < 0.3 ? 3 : 2), true));
     if (q.lv >= 50 && Math.random() < 0.03 * luck()) out.push(findSignature(q.lv));
     let up = gain(xp);
     sound("clear");
