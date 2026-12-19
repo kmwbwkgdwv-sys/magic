@@ -269,6 +269,7 @@ function updateHUD() {
   Tamer.cards();
   Crew.hud();
   Crew.tick();
+  Community14.hud();
   Layout13.ensure();
   let c = hero.chant;
   // 道具欄のすぐ上に出す。画面の大きさで高さが違うので、出すときに測る。
@@ -510,7 +511,7 @@ const bossWait13 = (id) => {
 };
 const headings = {
   menu: "冒険メニュー",
-  bag: "装備と所持品",
+  bag: "バッグ",
   status: "ステータス",
   skill: "スキルツリー",
   map: "全体マップ",
@@ -548,7 +549,7 @@ const headings = {
 const view2 = {
   bag: "gear",
   slot: -1,
-  shop: "heal",
+  shop: "all",
   smith: "weapon",
   tree: "base",
   job: -1,
@@ -686,6 +687,7 @@ const skillNote = (s) =>
     ? ""
     : "消費魔力 " +
       skillMp(s) +
+      (rareMp(s) > 1 ? "（レア度 ×" + rareMp(s) + "）" : "") +
       "　再使用 " +
       skillCd(s).toFixed(1).replace(".0", "") +
       "秒";
@@ -1062,11 +1064,21 @@ const pages = {
         ? '<div class="warn"><b>レベルが Lv.' +
           P.lv +
           " から Lv.1 に戻ります</b><br>振ったステータスポイント、残りのポイント、今の職までに覚えた役職スキル、SPはすべて失われます。元には戻せません。<br><br><b>残るもの</b>　魔導書で覚えた技と心得（今の職専用の書の技だけは失われます）、転職の刻印、すべての装備。専用武器と、必要レベルに届かない装備は外れて鞄に入ります。<br><br>代わりに、レベルが上がるごとの成長が3倍以上になり、Lvが5上がるたびに +3 ポイント、持ち主と一緒に育つ武器を授かります。</div>"
-        : '<div class="warn">今の役職「' +
-          jobName() +
-          "」から切り替わり、元には戻せません。レベルと振ったポイントはそのまま。役職のスキルは初期化され、SP " +
-          spTotal(P.lv) +
-          " がすべて戻ります。魔導書で覚えた技は残ります。</div>") +
+        : '<div class="warn">' +
+          (!job()
+            ? "無職から転職します。"
+            : "今の役職「" + jobName() + "」から切り替わり、元には戻せません。") +
+          "レベルと振ったポイントはそのまま。魔導書で覚えた技は残ります。" +
+          (midway()
+            ? "<br><br><b>今の系譜はまだ途中です。</b>やめると、この系譜の役職で覚えた技 " +
+              lineSkills().length +
+              " 個を忘れます（使ったSP " +
+              lineSkills().reduce((n, id) => n + skills[id].cost * P.learned[id], 0) +
+              " は戻ります）。技を残したいときは、書を使う前に「転職の恩恵」から初心に還ってください。"
+            : job()
+              ? "<br><br>今の系譜は頂点まで進んでいるので、役職で覚えた技はそのまま残ります。"
+              : "") +
+          "</div>") +
       (old?.rank >= 2
         ? "<p>今の役職の書は世界に還り、また誰かが見つけられるようになります。</p>"
         : "") +
@@ -1271,65 +1283,7 @@ const pages = {
       Z.abyss ? "転職の書を手に入れる" : "装備を受け取る",
       "wide gold",
     ),
-  shop: () => {
-    let list = Object.values(goods).filter((g) => g.type === view2.shop);
-    return (
-      '<b class="wallet7">' +
-      Artwork.coin +
-      "所持金　" +
-      P.gold +
-      " G</b>" +
-      tabs("shop", view2.shop, [
-        ["heal", "回復"],
-        ["mana", "魔力"],
-        ["food", "食べ物"],
-        ["buff", "強化"],
-        ["foe", "妨害"],
-        ["sell", "素材を売る"],
-      ]) +
-      (view2.shop === "sell"
-        ? P.mats
-            .map((n, i) =>
-              n
-                ? row(
-                    Artwork.mat(i) + zones[i].mat + " × " + n,
-                    button(
-                      "mat:" + i,
-                      "全売却 " + (6 + zones[i].lv) * n + " G",
-                    ),
-                  )
-                : "",
-            )
-            .join("") || "<p>素材はありません。装備は武器屋で売れます。</p>"
-        : list
-            .map((g) =>
-              row(
-                '<b style="color:' +
-                  g.color +
-                  '">' +
-                  Artwork.item(g) +
-                  g.name +
-                  "</b>　所持 " +
-                  (P.goods[g.id] || 0) +
-                  sub(g.text),
-                button(
-                  "good:" + g.id + ":1",
-                  goodPrice(g.id) + " G",
-                  "",
-                  P.gold < goodPrice(g.id),
-                ) +
-                  button(
-                    "good:" + g.id + ":5",
-                    "×5",
-                    "",
-                    P.gold < goodPrice(g.id) * 5,
-                  ) +
-                  Belt.button(g.id),
-              ),
-            )
-            .join(""))
-    );
-  },
+  shop: () => Pack141.render(true),
   settings: () => {
     const slide = (k, name, min, max, unit = "%") =>
       row(
@@ -1437,7 +1391,10 @@ function show(p, preserve = false) {
   }
   if (hero.chant) Arcana.stop("");
   if (p !== "smith" && page==="smith") Smith.reset();
-  if (p !== page) view2.trial = null;
+  if (p !== page) {
+    view2.trial = null;
+    if(p==="bag") Pack141.clearPreview();
+  }
   if(!preserve && p==="forge")Forge.reset();
   if (!preserve) {
     $("toast").hidden = true;
@@ -1447,6 +1404,8 @@ function show(p, preserve = false) {
   if ($("shade").hidden) depth = 1;
   else if (p !== page) depth++;
   let scroll = preserve ? main.scrollTop : 0;
+  const packScroll = preserve && p === page && ["bag", "shop", "smith", "tomes"].includes(p)
+    ? main.querySelector(".pack-grid")?.scrollTop || 0 : 0;
   previous =
     {
       confirm: "job",
@@ -1481,7 +1440,10 @@ function show(p, preserve = false) {
   // 画面の中身で不具合が起きても、閉じられない画面を残さない。
   try {
     main.innerHTML = pages[p]();
+    // v14.2: 鍛冶屋と魔導書店の売り買いはバッグと同じ大きさの枠で開く。
+    $("panel").classList.toggle("store142", !!main.querySelector(".store142in"));
     main.scrollTop = scroll;
+    if (packScroll) {const rack=main.querySelector(".pack-grid");if(rack)rack.scrollTop=packScroll;}
     if (p === "map") {
       drawAtlas();
       Atlas13.apply(preserve);
@@ -1587,10 +1549,11 @@ const deeds = {
   report: () => {
     if (P.quest !== 1 || P.kills < 3) return;
     P.quest = 2;
+    Atelier14.give("s0_0");
     P.gold += 120;
     let up = gain(100);
     hide();
-    toast("依頼達成！ +120 G　+100 EXP" + up);
+    toast("依頼達成！ 旅人の剣の製法書　＋120 G　＋100 EXP" + up);
     sound("level");
   },
   rest: () => {
@@ -1760,7 +1723,7 @@ const deeds = {
     sound("level");
   },
   copyErrors: () => {
-    let text = "ASTRAVEIL v12.0 不具合の記録\n" + navigator.userAgent + "\n\n" + Guard.report();
+    let text = "ASTRAVEIL v14.2 不具合の記録\n" + navigator.userAgent + "\n\n" + Guard.report();
     const done = () => toast("記録をコピーしました");
     const fallback = () => {
       let t = document.createElement("textarea");

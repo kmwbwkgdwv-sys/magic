@@ -146,7 +146,7 @@ const Crew = (() => {
         : "<p>まだパーティーを組んでいません。</p>") +
       "<h3>近くの冒険者</h3>" +
       (close.length
-        ? close.map((a) => row("<b>" + safeText(a.name) + "</b>" + sub("Lv." + a.lv + "　" + Math.round(distance(a, P) / U) + " m"), button("crewinvite13:" + a.sid, iv.startsWith(a.sid) ? "招待中" : "招待", "gold"))).join("")
+        ? close.map((a) => row("<b>" + safeText(a.name) + "</b>" + sub("Lv." + a.lv), button("crewinvite13:" + a.sid, iv.startsWith(a.sid) ? "招待中" : "招待", "gold"))).join("")
         : "<p>15 m 以内に、招待できる冒険者はいません。</p>")
     );
   }

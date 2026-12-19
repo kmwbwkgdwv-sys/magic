@@ -125,14 +125,23 @@ const FieldCore = (() => {
     b.stones[t] -= 6;
     return { kind, tier: t, lv: tiers[t].min, plus: 0, bonusPct: 0 };
   }
-  function upgrade(b, t, item) {
+  // v14.2: 強化に使う魔石は装備のレベルで決まる。段階が上がるたびに1等級上がり、数も増える。
+  // 天星の魔石より上はないので、そこからは等級の代わりに数が2個ずつ余分に増える。
+  function need(item, lv = item.lv) {
     let step = item.plus || 0;
-    if (step >= 5 || !enough(b, t, step + 2)) return false;
-    b.stones[t] -= step + 2;
-    item.plus = step + 1;
-    item.bonusPct = (item.bonusPct || 0) + tiers[t].bonus;
+    if (step >= 5) return null;
+    let want = Math.max(0, tier(Math.min(100, Math.max(1, Math.round(lv) || 1)))) + step,
+      t = Math.min(tiers.length - 1, want);
+    return { t, n: 2 + step + 2 * (want - t), bonus: tiers[t].bonus, step };
+  }
+  function upgrade(b, t, item, lv) {
+    let q = need(item, lv);
+    if (!q || t !== q.t || !enough(b, t, q.n)) return false;
+    b.stones[t] -= q.n;
+    item.plus = q.step + 1;
+    item.bonusPct = (item.bonusPct || 0) + q.bonus;
     return true;
   }
-  return { field, tiers, tier, init, drop, sell, fuse, craft, upgrade };
+  return { field, tiers, tier, init, drop, sell, fuse, craft, need, upgrade };
 })();
 if (typeof module !== "undefined") module.exports = FieldCore;

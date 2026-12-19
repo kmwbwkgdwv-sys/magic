@@ -172,15 +172,23 @@ const FieldCore = (() => {
     b.stones[t] -= 6;
     return { kind, tier: t, lv: tiers[t].min, plus: 0, bonusPct: 0 };
   }
-  function upgrade(b, t, item) {
+  // v14.2: 強化に使う魔石は装備のレベルで決まる。段階が上がるたびに1等級上がり、数も増える。
+  function need(item, lv = item.lv) {
     let step = item.plus || 0;
-    if (step >= 5 || !enough(b, t, step + 2)) return false;
-    b.stones[t] -= step + 2;
-    item.plus = step + 1;
-    item.bonusPct = (item.bonusPct || 0) + tiers[t].bonus;
+    if (step >= 5) return null;
+    let want = Math.max(0, tier(Math.min(100, Math.max(1, Math.round(lv) || 1)))) + step,
+      t = Math.min(tiers.length - 1, want);
+    return { t, n: 2 + step + 2 * (want - t), bonus: tiers[t].bonus, step };
+  }
+  function upgrade(b, t, item, lv) {
+    let q = need(item, lv);
+    if (!q || t !== q.t || !enough(b, t, q.n)) return false;
+    b.stones[t] -= q.n;
+    item.plus = q.step + 1;
+    item.bonusPct = (item.bonusPct || 0) + q.bonus;
     return true;
   }
-  return { field, tiers, tier, init, drop, sell, fuse, craft, upgrade };
+  return { field, tiers, tier, init, drop, sell, fuse, craft, need, upgrade };
 })();
 if (typeof module !== "undefined") module.exports = FieldCore;
 
@@ -207,8 +215,9 @@ function ui(){
  by("gold").textContent=bag.gold+" G";by("where").textContent="("+x+", "+y+")　Lv."+lv()+"　"+FieldCore.tiers[FieldCore.tier(lv())].name;
  by("buttons").innerHTML=FieldCore.tiers.map((s,i)=>'<button data-n="'+i+'" class="'+(i===t?'on':'')+'"><i style="background-position:'+(([212,627,1044][i%3]-195)/8.64)+'% '+(([193,578][Math.floor(i/3)]-195)/8.64)+'%"></i>'+s.name+'<strong>×'+bag.stones[i]+'</strong><small>Lv.'+s.min+'〜'+s.max+'</small></button>').join("");
  by("sell").textContent="1個 "+a.price+" G";by("sell").disabled=!bag.stones[t];by("fuse").disabled=t===5||bag.stones[t]<4;by("make").disabled=bag.stones[t]<6;
- by("up").disabled=!blade||blade.plus>=5||bag.stones[t]<blade.plus+2;
- by("item").textContent=(blade?"試作剣 ＋"+blade.plus+"　基礎性能 ＋"+blade.bonusPct+"%":"剣は未作成")+"　｜　"+a.name+" の補正 ＋"+a.bonus+"%"
+ const q=blade&&FieldCore.need(blade);
+ by("up").disabled=!q||bag.stones[q.t]<q.n;
+ by("item").textContent=(blade?"試作剣 ＋"+blade.plus+"　基礎性能 ＋"+blade.bonusPct+"%"+(q?"　次の強化 "+FieldCore.tiers[q.t].name+" ×"+q.n:"　強化は最大"):"剣は未作成")+"　｜　"+a.name+" の補正 ＋"+a.bonus+"%"
 }
 function hunt(n){let loot={};for(let i=0;i<n;i++){let {t:k}=FieldCore.drop(bag,lv(i));t=i===0?k:t;loot[k]=(loot[k]||0)+1}by("event").textContent=Object.keys(loot).map(k=>FieldCore.tiers[k].name+" ×"+loot[k]).join("　");ui()}
 function reset(){F=FieldCore.field(zones,start,10,seed);t=FieldCore.tier(lv());map()}
@@ -219,6 +228,6 @@ by("kill").onclick=()=>hunt(1);by("pack").onclick=()=>hunt(10);
 by("sell").onclick=()=>{if(FieldCore.sell(bag,t))by("event").textContent="売却しました";ui()};
 by("fuse").onclick=()=>{if(FieldCore.fuse(bag,t))by("event").textContent=FieldCore.tiers[t+1].name+"を合成しました";ui()};
 by("make").onclick=()=>{blade=FieldCore.craft(bag,t,"剣");by("event").textContent="試作剣を鍛造しました";ui()};
-by("up").onclick=()=>{if(FieldCore.upgrade(bag,t,blade))by("event").textContent="強化成功";ui()};
+by("up").onclick=()=>{const q=blade&&FieldCore.need(blade);if(q&&FieldCore.upgrade(bag,q.t,blade))by("event").textContent="強化成功（"+FieldCore.tiers[q.t].name+" ×"+q.n+"）";ui()};
 reset()
 </script></html>

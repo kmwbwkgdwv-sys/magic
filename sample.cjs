@@ -1,5 +1,5 @@
 // Node.js で node sample.cjs を実行。ブラウザ版は astraveil-lab.html。
-const { field, init, drop, sell, fuse, craft, upgrade, tiers } = require("./field-core.js");
+const { field, init, drop, sell, fuse, craft, need, upgrade, tiers } = require("./field-core.js");
 const assert = require("node:assert/strict");
 
 // 100×100 の地図に9つの中心を置く。小数座標でも同じ式を使える。
@@ -45,9 +45,23 @@ tiers.forEach((s, i) => {
   assert.equal(bag.stones[i], 6);
   bag.stones[i] = 30;
   let g = craft(bag, i, "剣");
-  for (let j = 0; j < 5; j++) assert(upgrade(bag, i, g));
-  assert.equal(upgrade(bag, i, g), false);
-  assert.equal(g.bonusPct, s.bonus * 5);
-  assert.equal(bag.stones[i], 4);
+  assert.equal(bag.stones[i], 24);
+  // 強化は1段階ごとに1等級上の魔石を使う。天星の魔石からは数が増える。
+  bag.stones = bag.stones.map((n) => n + 60);
+  let used = 0,
+    bonus = 0;
+  for (let j = 0; j < 5; j++) {
+    let q = need(g);
+    assert.equal(q.t, Math.min(5, i + j));
+    assert.equal(q.n, 2 + j + 2 * Math.max(0, i + j - 5));
+    if (q.t > 0) assert.equal(upgrade(bag, q.t - 1, g), false);
+    assert(upgrade(bag, q.t, g));
+    used += q.n;
+    bonus += tiers[q.t].bonus;
+  }
+  assert.equal(need(g), null);
+  assert.equal(upgrade(bag, 5, g), false);
+  assert.equal(g.bonusPct, bonus);
+  assert.equal(bag.stones.reduce((a, b) => a + b, 0), 24 + 60 * 6 - used);
 });
 console.log("分布・ランク境界・売却・合成・強化を確認しました。");

@@ -225,7 +225,7 @@ const Forge = (() => {
       !P.echo9.areas.includes(z) ||
       P.mats[z] < 2 ||
       P.stones[t] < 6 ||
-      !pieces[item]
+      !Atelier14.can("f"+t+"_"+item)||!pieces[item]
     )
       return false;
     let { wt, slot: s, axe } = forms(item),
@@ -240,6 +240,7 @@ const Forge = (() => {
     g.origin = z;
     g.a = [traits[z].slice()];
     if (!FieldCore.craft(P, t, pieces[item])) return false;
+    Atelier14.pay("f"+t+"_"+item);
     P.mats[z] -= 2;
     P.items.push(g);
     P.echo9.made++;
@@ -260,8 +261,8 @@ const Forge = (() => {
             " ×" +
             n +
             "</b>" +
-            sub("Lv." + s.min + "〜" + s.max + "　1個 " + s.price + " G　強化 ＋" + s.bonus + "%"),
-          button("f9:sell:1", "1個売却", "", !n) +
+            sub("Lv." + s.min + "〜" + s.max + "　売値 " + s.price + " G　強化 ＋" + s.bonus + "%"),
+          button("f9:buy:1","買う "+s.price*2+" G","gold",P.gold<s.price*2)+button("f9:sell:1", "1個売却", "", !n) +
             button("f9:bulk", confirmSale ? "確定 " + s.price * n + " G" : "全売却", "", n < 2),
         ) +
         (t === 5
@@ -275,7 +276,7 @@ const Forge = (() => {
     if (tab === "make") {
       let lv = clamp(P.lv, s.min, s.max),
         gRank = [1, 1, 2, 2, 3, 4][t],
-        can = P.echo9.areas.includes(z) && n >= 6 && P.mats[z] >= 2 && P.items.length < 60;
+        can = Atelier14.can("f"+t+"_"+item)&&P.echo9.areas.includes(z) && n >= 6 && P.mats[z] >= 2 && P.items.length < 60;
       let preview = gearPreview(lv, gRank);
       return (
         '<div class="form9"><label>装備' +
@@ -311,20 +312,22 @@ const Forge = (() => {
                 P.mats[z] +
                 "/2",
             ),
-          button("f9:make", "鍛造", "gold", !can),
+          Atelier14.text("f"+t+"_"+item)+          button("f9:make", "鍛造", "gold", !can),
         ) +
         "<p>" +
         (P.items.length >= 60
           ? "鞄に空きがありません。"
           : !P.echo9.areas.includes(z)
-            ? "その地方の地上で魔物を倒すと鍛造を学べます。"
+            ? "その地方で魔物を倒して刻印を手に入れ、製法書と素材をそろえましょう。"
             : barred(preview)
               ? "装着は" + barred(preview) + "。"
               : "完成品は鞄の装備欄へ。") +
         " 戦斧は剣士系の適性を使います。</p>"
       );
     }
-    let step = g.plus || 0;
+    let step = g.plus || 0,
+      q = upNeed(g),
+      lack = q && P.stones[q.t] < q.n;
     return (
       '<div class="form9"><label>装着部位' +
       select("slot", slotNames, slot) +
@@ -336,14 +339,53 @@ const Forge = (() => {
               "<br>強化補正 ＋" +
               (g.bonusPct || 0) +
               "%" +
-              (step < 5
-                ? " → ＋" + ((g.bonusPct || 0) + s.bonus) + "%　" + stone + " " + n + "/" + (step + 2)
-                : ""),
+              (q ? " → ＋" + ((g.bonusPct || 0) + q.bonus) + "%" : "　（最大まで強化済み）"),
           ),
-        button("f9:up", Temper.broken(g)?"先に修理":step === 5 ? "最大" : "強化 ＋" + (step + 1), "gold", Temper.broken(g)||step >= 5 || n < step + 2),
+        button("f9:up", Temper.broken(g)?"先に修理":!q ? "最大" : "強化 ＋" + (step + 1), "gold", Temper.broken(g)||!q || lack),
       ) +
-      "<p>装着中の品を最大5回強化できます。石の補正は基礎性能に加算。鍛えた品を外しても補正は残ります。</p>"
+      (q
+        ? '<div class="need142">' +
+          icon(q.t) +
+          "<div><b>次の強化に必要な魔石</b><span>" +
+          FieldCore.tiers[q.t].name +
+          " ×" +
+          q.n +
+          '　<em class="' +
+          (lack ? "down" : "up") +
+          '">所持 ' +
+          P.stones[q.t] +
+          "</em></span></div></div>"
+        : "") +
+      '<div class="ladder142">' +
+      ladder(g)
+        .map(
+          (r, i) =>
+            '<div class="' +
+            (i < step ? "done142" : i === step ? "now142" : "") +
+            '"><b>＋' +
+            (i + 1) +
+            "</b>" +
+            icon(r.t) +
+            "<span>" +
+            FieldCore.tiers[r.t].name +
+            " ×" +
+            r.n +
+            "</span><small>補正 ＋" +
+            r.bonus +
+            "%</small></div>",
+        )
+        .join("") +
+      "</div>" +
+      "<p>装着中の品を最大5回強化できます。使う魔石は装備のレベルで決まり、強化するたびに1等級上の魔石が必要になり、数も増えます（天星の魔石からは数がさらに増えます）。下位の魔石は「売買・合成」で4個を1個にまとめられます。鍛えた品を外しても補正は残ります。</p>"
     );
+  }
+  // v14.2: 強化の必要数は装備のレベルから決める。育つ武器は今のレベルで数える。
+  const upLevel = (g) => (g.grow ? P.lv : g.lv);
+  const upNeed = (g) => FieldCore.need(g, upLevel(g));
+  function ladder(g) {
+    let out = [];
+    for (let i = 0; i < 5; i++) out.push(FieldCore.need({ plus: i }, upLevel(g)));
+    return out;
   }
   function gearPreview(lv, rank) {
     return { ...forms(item), lv, rank, value: gearPower(lv, rank) };
@@ -381,7 +423,7 @@ const Forge = (() => {
       "</div>" +
       seg(
         [
-          ["trade", "売却・合成"],
+          ["trade", "売買・合成"],
           ["make", "装備を作る"],
           ["enhance", "装備を強化"],
         ]
@@ -390,7 +432,7 @@ const Forge = (() => {
       ) +
       (note ? '<div class="msg9">' + note + "</div>" : "") +
       design() +
-      button("bag", "鞄を見る", "wide") +
+      button("craft14","製法書・鍛造素材を確認","wide")+button("bag", "鞄を見る", "wide") +
       "</div>"
     );
   }
@@ -413,6 +455,7 @@ const Forge = (() => {
       if (tiers[v]) t = +v;
       return;
     }
+    if(k==="buy" && P.gold>=tiers[t].price*2){P.gold-=tiers[t].price*2;P.stones[t]++;note=tiers[t].name+"を購入しました";}
     if (k === "bulk" && !confirm) {
       confirmSale = true;
       note = "全ての" + tiers[t].name + "を売ります。もう一度押すと確定します。";
@@ -428,7 +471,8 @@ const Forge = (() => {
       let g = smith();
       if (g) note = g.name + " を鍛造しました";
     }
-    if (k === "up" && !Temper.broken(P.equip[slot]) && FieldCore.upgrade(P, t, P.equip[slot])) {
+    let q = k === "up" ? upNeed(P.equip[slot]) : null;
+    if (k === "up" && q && !Temper.broken(P.equip[slot]) && FieldCore.upgrade(P, q.t, P.equip[slot], upLevel(P.equip[slot]))) {
       // 通常は着替え時に捨てる初期装備も強化したら保管する。
       let g = P.equip[slot];
       if (g.plain) {
@@ -436,7 +480,7 @@ const Forge = (() => {
         g.initial9 = 1;
       }
       refresh();
-      note = P.equip[slot].name + " を強化しました";
+      note = P.equip[slot].name + " を強化しました（" + FieldCore.tiers[q.t].name + " −" + q.n + "）";
     }
     if (note) sound("coin");
   }
@@ -530,6 +574,9 @@ const Forge = (() => {
     claim,
     change,
     act9,
+    recipe(tier,index) {
+      t=tier;item=index;tab="make";z=P.echo9.areas[0]??4;
+    },
     reset() {
       confirmSale = false;
       note = "";

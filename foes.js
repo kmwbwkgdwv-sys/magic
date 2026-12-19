@@ -185,6 +185,7 @@ function populate() {
       });
   }
   Outlands12.spawn(Z);
+  Wildlife14.populate14(Z);
 }
 function rouse(e) {
   if (e.boss || e.minion) return;
@@ -333,11 +334,13 @@ function nearest(e, list) {
   return [best, d];
 }
 function updateFoes(t, dt, play) {
+  Wildlife14.tick();
   let best = 1e9,
     list = prey(),
     winding = enemies.filter((e) => e.mode === "wind" && !e.boss).length;
   target = null;
   for (let e of enemies) {
+    if(e.asleep14)continue;
     let live = alive(e);
     e.flash -= dt;
     if (!live) {
@@ -384,6 +387,7 @@ function updateFoes(t, dt, play) {
     }
     if (e.boss) updateBoss(e, t, dt, list);
     else if (!e.freeze) winding += updateMob(e, t, dt, list, winding, before);
+    if(e.family14!==undefined&&P.d<0)avoidObjects(e);
     if (e.raid && !e.dash) {
       let out = pushOut(wx(e.x), wz(e.y), 0.1);
       if (out) {
@@ -518,6 +522,35 @@ function mobAttack(e, p, d) {
       hazard(e,{shape:"donut",x,y,r1:78,r:156,delay:1820,k:1.18,ail});
       wait(2220,3.7);return;
     }
+  }
+  if(e.family14!==undefined&&e.n%3===1){
+    // 地域固有の予告。重なった予告には安全な隙間を残す。
+    const theme=e.zone;
+    if(theme===0||theme===5){
+      for(let i of [-1,0,1]){
+        const angle=a+i*.39;
+        hazard(e,{shape:"line",x:e.x+cos(angle)*33,y:e.y+sin(angle)*33,ang:angle,len:Math.max(92,d+24),w:18,k:.73,delay:990,ail});
+      }
+      wait(1270,3.1);return
+    }
+    if(theme===1||theme===8){
+      hazard(e,{shape:"donut",x:p.x,y:p.y,r:145,r1:54,k:1,delay:860,ail});
+      hazard(e,{shape:"circle",x:p.x,y:p.y,r:52,k:1.06,delay:1560,ail});
+      wait(1830,3.2);return
+    }
+    if(theme===2||theme===7){
+      for(let j=0;j<3;j++)hazard(e,{shape:"circle",x:p.x+(j-1)*cos(a)*60,y:p.y+(j-1)*sin(a)*60,r:39,delay:800+j*320,k:.94,ail});
+      wait(1760,3.3);return
+    }
+    if(theme===3||theme===6){
+      hazard(e,{shape:"cone",x:e.x,y:e.y,ang:a,r:d+50,half:.6,delay:940,k:1,ail});
+      wait(1280,2.9);return
+    }
+
+    const reach=e.kind===3?164:e.kind===2?118:82;
+    if(e.kind===0||e.kind===1)hazard(e,{shape:"line",x:e.x,y:e.y,ang:a,len:Math.max(100,d+32),w:23,delay:740,k:1.11,ail});
+    else hazard(e,{shape:e.kind===3?"donut":"circle",x:e.kind===3?e.x:p.x,y:e.kind===3?e.y:p.y,r:reach,r1:44,delay:1020,k:1.16,ail});
+    wait(1290,2.8);return;
   }
   const lunge = (len, w, ms, k) => {
     hazard(e, {

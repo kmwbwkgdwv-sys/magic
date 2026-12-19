@@ -433,6 +433,7 @@ body.drag13 * {
 .stat13wrap .side13 {
   position: sticky;
   top: 0;
+  min-width: 0;
 }
 @media (max-width: 640px) {
   .stat13wrap {

@@ -356,6 +356,7 @@ const Collection = (() => {
     renderer.render(stage, lens);
     return true;
   }
+  for(let [i,list] of Wildlife14.names.entries())sets.push(["新種 ・ "+(i<9?zones[i]:rims12[i-9]).name,list.map((n,k)=>Wildlife14.model(i,k))]);
   type.replaceChildren(...sets.map(([s], i) => new Option(s, i)));
   type.selectedIndex = sets.findIndex(([name]) => name === "レア度比較");
   type.onchange = choose;

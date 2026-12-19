@@ -35,9 +35,19 @@ const job = () => jobs[P.jobs.at(-1)],
   jobRank = () => job()?.rank || 0,
   myLine = () => lines[job()?.line],
   areaKey = () => (P.d >= 0 ? "d" + P.d : "z" + Z.id);
-// 同レベルの魔物からの報酬は維持し、後半ほど必要量を増やす。
-const xpNeed = (lv = P.lv) =>
-  Math.ceil(Math.floor(60 + lv * 28 + lv * lv * 0.35) * (1.45 + lv * 0.009));
+// 一般の同レベル・単独討伐を基準に設定。ボス・協力報酬は別枠。
+const unitXp14 = lv => Math.floor(20 + lv * 3.7);
+// 目標レベルの境界。例えばLv.9→10は10体、Lv.10→11は30体。
+const huntSteps141 = [[10,10],[30,30],[50,50],[80,70],[100,100]];
+const huntCount141 = lv => (huntSteps141.find(([limit])=>lv < limit) || huntSteps141.at(-1))[1];
+const xpNeed = (lv=P.lv) => unitXp14(lv) * huntCount141(lv);
+function updateXp141(p) {
+  if (p.xpCurve141) return;
+  const need = xpNeed(p.lv);
+  const old = unitXp14(p.lv) * (p.lv < 10 ? 30 : 80);
+  p.xp = p.lv >= 100 ? 0 : clamp(Math.round((p.xp || 0) * need / old),0,need-1);
+  p.xpCurve141 = true;
+}
 const spTotal = (lv) => lv - 1 + Math.floor(lv / 5);
 const nextLevel = () => {
   let j = job();
@@ -49,6 +59,7 @@ function fresh(name) {
     name,
     beacons: [],
     worldVersion: 6,
+    xpCurve141: true,
     outer12:[],tokens12:Array(8).fill(0),
     stones:FieldCore.init().stones,echo9:{areas:[],claims:[],made:0,slain:0},
     x: zones[4].x + home.x,
@@ -132,6 +143,7 @@ function migrate(p) {
     p = {
       ...base,
       ...p,
+      xpCurve141: !!p.xpCurve141,
       worldVersion: 6,
       equip: worn,
       items: p.items.map(convert),
@@ -181,6 +193,7 @@ function migrate(p) {
     if(p.pin){p.pin.x+=12000;p.pin.y+=12000}
   }
   p.worldVersion=6;
+  updateXp141(p);
   // v13: 道具のボタンは自分でセットする形に。今まで持っていた品はそのまま割り当てる。
   if (!p.belt13) {
     const first = (type) => Object.values(goods).find((g) => g.type === type && p.goods?.[g.id])?.id || null;
@@ -192,6 +205,11 @@ function migrate(p) {
   p.stones??=FieldCore.init().stones;
   p.echo9??={areas:[],claims:[],made:0,slain:0};
   p.clears[12]??=0;
+  p.ore14 ??= {};
+  // 旧版で序章をクリアした人にも最初の一冊を渡す。売却後の空の台帳は維持。
+  p.rec14 ??= p.quest>=2 ? {s0_0:1} : {};
+  p.hold14 ??= {};
+  p.ground14 ??= {};
   Temper.init(p);
 
   return p;
@@ -425,6 +443,7 @@ function findNear() {
     objects.push(...Saga.spots());
   }
   if (P.d < 0) objects.push(...Waygate.spots());
+  objects.push(...Exchange14.spots());
   nearby = objects
     .filter((o) => distance(o, P) < (o.reach || 82))
     .sort((a, b) => distance(a, P) - distance(b, P))[0];
@@ -457,11 +476,11 @@ function alive(e) {
   }
   return true;
 }
-const open = (e) => alive(e) && (!e.boss || e.awake);
+const open = (e) => e.pvp14||!e.asleep14&&alive(e) && (!e.boss || e.awake);
+const personalXp141 = n => careerPoints() >= 12 ? Math.ceil(n * 1.1) : n;
 function gain(n) {
   let old = P.lv;
-  if (careerPoints() >= 12) n = Math.ceil(n * 1.1);
-  P.xp += n;
+  P.xp += personalXp141(n);
   while (P.lv < 100 && P.xp >= xpNeed()) {
     P.xp -= xpNeed();
     P.lv++;
@@ -505,17 +524,17 @@ function loot(e) {
   let out = [],
     m = luck() * ({ chief: 5, alpha: 3, giant: 6, solo: 1.6 }[e.role] || 1),
     z = Z.id < 9 ? Z.id : Z.gate;
-  if (Math.random() < 0.0028 * m)
+  if (e.lv>=40 && Math.random() < 0.0028 * m)
     out.push(obtain(relic(z, Math.floor(Math.random() * relics[z].length))));
-  else if (Math.random() < 0.011 * m)
+  else if (e.lv>=11 && Math.random() < 0.011 * m)
     out.push(
-      obtain(randomGear(setFrom("field", z), Math.random() < 0.2 ? 3 : 2)),
+      obtain(randomGear(setFrom("field", z), e.lv>=30 && Math.random() < 0.2 ? 3 : 2)),
     );
-  else if (Math.random() < 0.085 * m) {
+  else if (Math.random() < (e.lv<=10?.15:.085) * m) {
     let r = Math.random();
     out.push(
       obtain(
-        randomGear(setList[bandOf(e.lv)], r < 0.08 ? 2 : r < 0.42 ? 1 : 0),
+        randomGear(setList[bandOf(e.lv)], e.lv<=10 ? (r<.15?1:0) : r < 0.08 ? 2 : r < 0.42 ? 1 : 0),
       ),
     );
   }
@@ -573,7 +592,7 @@ function reward(e, r) {
   if (online && !e.raid && !Crew.shares(e)) return;
   P.seen[key] = r.dead;
   if (Tamer.tamed(e)) return;
-  if (P.quest === 1 && e.zone === 4 && e.kind === 0)
+  if (P.quest === 1 && e.zone === 4 && e.kind === 0 && e.family14===undefined)
     P.kills = Math.min(3, P.kills + 1);
   P.tally.kill = (P.tally.kill || 0) + 1;
   if (e.boss) P.tally.boss = (P.tally.boss || 0) + 1;
@@ -587,22 +606,18 @@ function reward(e, r) {
   let money = Math.ceil(
       big * (6 + e.lv * 1.35 + Math.random() * 7) * (1 + (A.gold || 0)),
     ),
-    xp = Math.max(
-      1,
-      Math.floor(
-        (20 + e.lv * 3.7) * big * clamp((e.lv + 8) / (P.lv + 4), 0.12, 1.5) * gapXp(e.lv),
-      ),
-    );
+    xp = Math.max(1,Math.round(unitXp14(e.lv)*(e.boss?(Z.abyss?20:8):e.minion?0.2:1)*gapXp(e.lv)));
   P.gold += money;
   const oldBag = P.items.length,
     beforeGoods = { ...P.goods };
   let icons = "";
   let mates = Crew.bonus(e);
   xp = Math.round(xp * (1 + mates));
-  let msg = "+" + xp + " EXP　+" + money + " G" + (mates ? "　パーティー +" + Math.round(mates * 100) + "%" : ""),
+  let msg = "+" + personalXp141(xp) + " EXP　+" + money + " G" + (mates ? "　パーティー +" + Math.round(mates * 100) + "%" : ""),
     up = gain(xp);
   msg += Tamer.gain(xp);
   if(e.rim!==undefined)msg+=Outlands12.drop(e);
+  msg+=Atelier14.drop(e);
   if (A.killMp) P.mp = Math.min(A.mp, P.mp + A.mp * A.killMp);
   if (Math.random() < 0.6) {
     let m = Z.id < 9 ? Z.id : Z.gate;
@@ -784,6 +799,7 @@ const gapColor = (lv) => {
   return g >= 10 ? "#e59bff" : g >= 6 ? "#ff7f73" : g >= 3 ? "#ffc56b" : g <= -6 ? "#a7b0bb" : "#fff4e1";
 };
 function hitEnemy(e, power, { el = 0, magic = false, skill = null } = {}) {
+  if(e.pvp14)return Community14.strike(e,power,magic);
   e.mine13 = clock;
   if (Math.random() < gapMiss(e.lv)) {
     fly(e, "MISS", "#9aa6b4", 15);
@@ -905,6 +921,7 @@ function basic() {
   // 直前の攻撃からの間。見切りは、手を止めてからの一撃でだけ決まる。
   hero.calm = clock - (hero.lastHit ?? -9999);
   hero.lastHit = clock;
+  hero.fight=4;
   hero.swing = 0.22;
   hero.hit = spec.pace*A.rate * (hero.haste > 0 ? 0.65 : 1);
   hero.combo = hero.comboTime > 0 ? (hero.combo + 1) % 3 : 0;
@@ -941,8 +958,12 @@ function tired13() {
     toast("スタミナが足りません。少し間をあけましょう");
   }
 }
+// v14.2: レア度の高い技ほど消費魔力が多い。役職の技は職のレア度（ノーマル〜レジェンダリー）、
+// 魔導書の技は書の段階（初級〜秘奥）で決まる。冒険者の基本の技は等倍。
+const RARE_MP142 = [1, 1.3, 1.6, 2];
+const rareMp = (s) => (s.job === -1 || !(s.rank > 0) ? 1 : RARE_MP142[Math.min(3, s.rank)]);
 const skillCd = (s) => s.cd * (1 - A.cdr),
-  skillMp = (s) => Math.max(1, Math.round(s.mp * (1 - (A.mpCost || 0)))),
+  skillMp = (s) => Math.max(1, Math.round(s.mp * rareMp(s) * (1 - (A.mpCost || 0)))),
   skillPower = (s) => s.power * (1 + 0.15 * ((P.learned[s.id] || 1) - 1));
 function cast(id) {
   let s = skills[id];
@@ -1002,6 +1023,7 @@ function releaseSkill11(id, echo) {
     Arcana.tell(s, P);
     return;
   }
+  hero.fight=4;
   if (!Stride.aim) aimAt(range);
   else hero.angle = cameraYaw;
   if (s.kind > 11) {
@@ -1015,7 +1037,7 @@ function releaseSkill11(id, echo) {
     return list;
   };
   const around = (c, r) =>
-    enemies.filter((e) => open(e) && distance(c, e) <= r + reach(e)&&Combat.clearPath(c,e));
+    Community14.targets().filter((e) => open(e) && distance(c, e) <= r + reach(e)&&Combat.clearPath(c,e));
   if (s.type === "ult") {
     let r = s.radius * (1 + (A.area || 0)),
       c =
@@ -1093,6 +1115,7 @@ function act(k) {
   if (k === "use") {
     if (nearby?.act === "tame") Tamer.tame(nearby.foe);
     else if (nearby?.act === "gather") Stride.gather();
+    else if(nearby?.act==="pickup14")Exchange14.pickup(nearby.id);
     else if (nearby?.act === "spot") Saga.inspect(nearby.spot);
     else if (nearby) {
       view2.npc = nearby.npc;
@@ -1154,9 +1177,7 @@ function quick(k) {
   // v13: ボタンには自分でセットした品だけ。未設定なら鞄の道具を開く。
   let id = P.belt13?.[k];
   if (!id) {
-    view2.bag = "goods";
-    show("bag");
-    toast("道具を選んで「ボタンにセット」してください");
+    Pack141.quick(k);
     return;
   }
   if (!P.goods[id]) return toast(goods[id].name + "がありません。道具屋で買えます");
@@ -1235,8 +1256,8 @@ function useGood(id, commit = false) {
     hero.sip = 5;
     fly(P, "+" + n, "#91ffba", 22);
   } else if (g.type === "mana") {
-    P.mp = Math.min(A.mp, P.mp + A.mp * g.v);
-    fly(P, "魔力 +" + Math.round(A.mp * g.v), "#8fc4ff", 20);
+    P.mp = Math.min(A.mp, P.mp + A.mp * g.v * (1+(A.mpr||0)));
+    fly(P, "魔力 +" + Math.round(A.mp * g.v * (1+(A.mpr||0))), "#8fc4ff", 20);
   } else if (g.type === "food") {
     P.food = Math.min(100, P.food + g.v * (myLine()?.perk.food ? 1.5 : 1));
     if (id === "stew") P.buffs.feast = now() + 120000;
@@ -1292,7 +1313,14 @@ function hunger(dt) {
       refresh();
     }
 }
+function regenMP14(dt){
+ if(P.mp>=A.mp){hero.regen14=0;return}
+ hero.regen14=(hero.regen14||0)+dt*(hero.fight>0?1/3:1);
+ const n=Math.floor(hero.regen14+1e-8);
+ if(n){P.mp=Math.min(A.mp,P.mp+n);hero.regen14-=n}
+}
 function update(dt) {
+  Transit14.tick();Exchange14.tick();
   if (P.hp <= 0) return Temper.rescue();
   const paused = !!page;
   // 同期中や再接続中も歩けるようにし、戦いだけを止める。
@@ -1359,15 +1387,7 @@ function update(dt) {
             (A.hpr ? 0.0025 * A.hpr : 0)) *
           (P.buffs.feast > now() ? 3 : 1),
     );
-  // 魔力は戦闘中も少しずつ戻り、戦いを離れると速く戻る。
-  P.mp = Math.min(
-    A.mp,
-    P.mp +
-      dt *
-        (0.8 + A.mp * (hero.fight > 0 ? 0.014 : 0.045)) *
-        (1 + (A.mpr || 0)) *
-        (full ? 1 : 0.6),
-  );
+  regenMP14(dt);
   hunger(dt);
   if (myLine()?.perk.shield && !(hero.aegis > clock)) {
     hero.aegis = clock + 15000;
@@ -1474,9 +1494,20 @@ function enterJob(id) {
 }
 function applyBook(line) {
   let old = myLine();
-  P.sp = spTotal(P.lv);
-  // 魔導書で覚えた技は残る。レジェンダリーになるときだけ、前の職専用の書の技も失う。
-  shedSkills(line.rank === 3 && old?.id !== line.id);
+  // v14.2: 今の系譜を途中でやめると、その系譜の役職で覚えた技を忘れる（その分のSPは戻る）。
+  // 頂点まで進んでいれば技は残る。魔導書で覚えた技は残り、レジェンダリーになるときだけ前の職専用の書の技も失う。
+  // レジェンダリーはLv.1からのやり直しなので、これまでどおり役職の技をすべて手放す。
+  let lost = { ids: [], sp: 0 };
+  if (line.rank === 3) {
+    lost.ids = Object.keys(P.learned).map(Number).filter(treeSkill);
+    for (let id of lost.ids) delete P.learned[id];
+    P.kept142 = [];
+    P.slots = P.slots.map((id) => (id !== null && !P.learned[id] ? null : id));
+    P.ult = null;
+  } else if (midway()) lost = forgetLine();
+  else if (job()) keepSkills();
+  if (line.rank === 3 && old?.id !== line.id) forgetLineTomes();
+  P.sp += lost.sp;
   P.jobs = [];
   if (line.rank === 3) {
     P.lv = 1;
@@ -1494,7 +1525,7 @@ function applyBook(line) {
   let g = enterJob(line.steps[0]);
   hero.cool = {};
   hero.shield = 0;
-  return [g, old];
+  return [g, old, lost];
 }
 let ac,
   musicGain,

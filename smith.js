@@ -130,7 +130,7 @@ const Smith = (() => {
         : "") +
       (all.map((q) => '<div class="row11">' + article(q) + rate(q) + button("estimate:" + q.key, "見積もり") + "</div>").join("") ||
         "<p>すべての装備が万全です。</p>") +
-      "<details><summary>修理料金と耐久のしくみ</summary><p>耐久0では装備の効果が止まり、武器は素手に切り替わります。修理後は装備中の効果が戻ります。消耗が少なければ費用も抑えられます。</p>" +
+      "<details><summary>修理料金と耐久のしくみ</summary><p>耐久0では装備の効果が止まり、武器は素手に切り替わります。修理後は装備中の効果が戻ります。全損で新品価格の約7.5％と魔石が必要です。消耗度に比例して安くなります。上位の魔石で払うと魔石の数もゴールドも大きく減り、下位の魔石では両方が増えます。下表はLv.10・標準の魔石の例です。</p>" +
       grades
         .map(
           (name, i) =>
@@ -141,7 +141,7 @@ const Smith = (() => {
             "</span>耐久 " +
             max({ rank: i }) +
             "　" +
-            rate({ rank: i, ...quote({ rank: i, dur: 0 }) }) +
+            rate({ rank: i, ...quote({ value: gearPower(10,i), rank: i, dur: 0 }) }) +
             "</div>",
         )
         .join("") +
@@ -149,7 +149,7 @@ const Smith = (() => {
     );
   }
   function confirm() {
-    const q = { ...pending, n: Temper.costAt(pending, tier) },
+    const q = { ...pending, n: Temper.costAt(pending, tier), gold: Temper.goldAt(pending, tier) },
       rec = Math.max(...q.list.map((x) => Temper.standard(x.g))),
       s = FieldCore.tiers[tier],
       lack = P.stones[tier] < q.n || P.gold < q.gold;
@@ -168,12 +168,16 @@ const Smith = (() => {
               '<small class="' +
               (P.stones[i] < Temper.costAt(q, i) ? "down" : "up") +
               '">' +
-              (rec === i ? "推奨 " : "") +
+              (rec === i ? "標準 " : "") +
               "必要 " +
               Temper.costAt(q, i) +
               " / 所持 " +
               P.stones[i] +
-              "</small></span>",
+              '</small><em class="' +
+              (P.gold < Temper.goldAt(q, i) ? "down" : "") +
+              '">' +
+              Temper.goldAt(q, i).toLocaleString("ja-JP") +
+              " G</em></span>",
             tier === i ? "chosen" : "",
           ),
         )
@@ -199,14 +203,14 @@ const Smith = (() => {
       "</small></div>" +
       button("no11", "戻る") +
       button("pay11", "修理する", "gold", lack) +
-      "</div><small>推奨より1段階低いと必要数は2倍、2段階で4倍。上位石での値引きはありません。一括時は各品の必要数を合計します。</small>" +
+      "</div><small>標準の魔石より1段階上の魔石なら必要数は半分（最低1個）、ゴールドは45％に。2段階上なら20％、3段階上なら10％です。1段階下の魔石では必要数が2倍、ゴールドが1.5倍になり、下がるほど増えます。一括時は各品ごとに計算して合計します。</small>" +
       q.list
         .map(
           (x) =>
             '<div class="row11">' +
             article(x) +
             '<span class="rate11">' +
-            x.gold +
+            Temper.goldAt({ list: [x] }, tier) +
             " G ＋ " +
             s.name +
             " ×" +
@@ -238,7 +242,7 @@ const Smith = (() => {
     const result =
       (q.list.length === 1 ? q.list[0].g.name : q.list.length + "点") +
       " を修理しました。−" +
-      q.gold +
+      Temper.goldAt(q, tier) +
       " G ・ " +
       FieldCore.tiers[tier].name +
       " −" +

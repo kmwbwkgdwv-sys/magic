@@ -14,14 +14,17 @@
   <link rel="icon" sizes="192x192" href="icons/star-192.png" />
   <link rel="manifest" href="manifest.webmanifest" />
   <title>ASTRAVEIL ｜ 星渡りの冒険者</title>
-  <link rel="stylesheet" href="style.css?v=13.1" />
-  <link rel="stylesheet" href="dawn.css?v=13.1" />
-  <link rel="stylesheet" href="frontier.css?v=13.1" />
-  <link rel="stylesheet" href="realm.css?v=13.1" />
-  <link rel="stylesheet" href="forge.css?v=13.1">
-  <link rel="stylesheet" href="smith.css?v=13.1">
-  <link rel="stylesheet" href="expedition.css?v=13.1">
-  <link rel="stylesheet" href="v13.css?v=13.1">
+  <link rel="stylesheet" href="style.css?v=14.2" />
+  <link rel="stylesheet" href="dawn.css?v=14.2" />
+  <link rel="stylesheet" href="frontier.css?v=14.2" />
+  <link rel="stylesheet" href="realm.css?v=14.2" />
+  <link rel="stylesheet" href="forge.css?v=14.2">
+  <link rel="stylesheet" href="smith.css?v=14.2">
+  <link rel="stylesheet" href="expedition.css?v=14.2">
+  <link rel="stylesheet" href="v13.css?v=14.2">
+  <link rel="stylesheet" href="voyage14.css?v=14.2">
+  <link rel="stylesheet" href="pack141.css?v=14.2">
+  <link rel="stylesheet" href="v142.css?v=14.2">
   <body>
     <aside id="rotate7" role="status">
       <img src="icons/star-180.png" alt="" /><strong>ASTRAVEIL</strong>
@@ -49,6 +52,14 @@
             <b id="mode">アカウント作成</b
             ><button type="button" id="toggle">ログインへ</button>
           </div>
+          <div id="new14">
+            <textarea id="issued14" aria-label="発行された引き継ぎコード" rows="2" readonly></textarea>
+            <div class="keys14"><button id="copy14" type="button">コピー</button><button type="button" id="file14">ファイル保存</button></div>
+            <small>このコードだけでログインできます。他人に見せず、ワールドIDと一緒に保管してください。再発行はできません。</small>
+            <label><input type="checkbox" id="saved14">コードを保存しました</label>
+          </div>
+          <input type="password" id="restore14" maxlength="80" placeholder="保存した引き継ぎコード" aria-label="引き継ぎコード" autocomplete="off" hidden>
+          <button type="button" id="legacy14">旧版のログイン</button>
           <input
             id="mail"
             type="email"
@@ -87,7 +98,7 @@
         <button id="collectionOpen" type="button">✦　装備・人物・魔物の3D図鑑</button>
       </form>
     </section>
-    <div id="edition">✧　ASTRAVEIL　/　3D ・ v13.1</div>
+    <div id="edition">✧　ASTRAVEIL　/　3D ・ v14.2</div>
     <section id="collection" hidden>
       <div id="spinModel"></div>
       <div class="collection-bar">
@@ -132,7 +143,7 @@
         <canvas id="mini" width="212" height="212"></canvas>
       </button>
       <div id="nav">
-        <button data-go="bag" title="装備と所持品"></button
+        <button data-go="bag" title="バッグ・装備と所持品"></button
         ><button data-go="menu" title="メニュー"></button>
       </div>
       <button id="task" data-go="log"></button>
@@ -173,54 +184,63 @@
     </div>
     <div id="toast" hidden></div>
     <div id="announce" hidden><b></b><span></span></div>
-    <script src="guard.js?v=13.1"></script>
+    <script src="guard.js?v=14.2"></script>
     <script src="firebase-config.js"></script>
-    <script src="data.js?v=13.1"></script>
-    <script src="realm.js?v=13.1"></script>
-    <script src="terrain.js?v=13.1"></script>
-    <script src="temper.js?v=13.1"></script>
-    <script src="items.js?v=13.1"></script>
-    <script src="engine.js?v=13.1"></script>
-    <script src="materials.js?v=13.1"></script>
-    <script src="depth.js?v=13.1"></script>
-    <script src="art.js?v=13.1"></script>
-    <script src="beasts.js?v=13.1"></script>
-    <script src="network.js?v=13.1"></script>
-    <script src="field-core.js?v=13.1"></script>
-    <script src="game.js?v=13.1"></script>
-    <script src="grimoire.js?v=13.1"></script>
-    <script src="foes.js?v=13.1"></script>
-    <script src="market.js?v=13.1"></script>
-    <script src="minimap.js?v=13.1"></script>
-    <script src="dawn.js?v=13.1"></script>
-    <script src="magic.js?v=13.1"></script>
-    <script src="sculpt.js?v=13.1"></script>
-    <script src="fauna.js?v=13.1"></script>
-    <script src="regalia.js?v=13.1"></script>
-    <script src="wardrobe.js?v=13.1"></script>
-    <script src="town.js?v=13.1"></script>
-    <script src="routes.js?v=13.1"></script>
-    <script src="saga.js?v=13.1"></script>
-    <script src="raid.js?v=13.1"></script>
-    <script src="outlands.js?v=13.1"></script>
-    <script src="collection.js?v=13.1"></script>
-    <script src="party.js?v=13.1"></script>
-    <script src="stride.js?v=13.1"></script>
-    <script src="tailor.js?v=13.1"></script>
-    <script src="inventory.js?v=13.1"></script>
-    <script src="frontier.js?v=13.1"></script>
-    <script src="waygate.js?v=13.1"></script>
-    <script src="ui.js?v=13.1"></script>
-    <script src="panels.js?v=13.1"></script>
-    <script src="forge.js?v=13.1"></script>
-    <script src="combat.js?v=13.1"></script>
-    <script src="smith.js?v=13.1"></script>
-    <script src="expedition.js?v=13.1"></script>
-    <script src="belt.js?v=13.1"></script>
-    <script src="tamer.js?v=13.1"></script>
-    <script src="crew.js?v=13.1"></script>
-    <script src="armory.js?v=13.1"></script>
-    <script src="atlas13.js?v=13.1"></script>
-    <script src="layout13.js?v=13.1"></script>
+    <script src="data.js?v=14.2"></script>
+    <script src="realm.js?v=14.2"></script>
+    <script src="terrain.js?v=14.2"></script>
+    <script src="temper.js?v=14.2"></script>
+    <script src="items.js?v=14.2"></script>
+    <script src="engine.js?v=14.2"></script>
+    <script src="materials.js?v=14.2"></script>
+    <script src="depth.js?v=14.2"></script>
+    <script src="art.js?v=14.2"></script>
+    <script src="beasts.js?v=14.2"></script>
+    <script src="passport.js?v=14.2"></script>
+    <script src="network.js?v=14.2"></script>
+    <script src="field-core.js?v=14.2"></script>
+    <script src="game.js?v=14.2"></script>
+    <script src="grimoire.js?v=14.2"></script>
+    <script src="foes.js?v=14.2"></script>
+    <script src="market.js?v=14.2"></script>
+    <script src="minimap.js?v=14.2"></script>
+    <script src="dawn.js?v=14.2"></script>
+    <script src="magic.js?v=14.2"></script>
+    <script src="sculpt.js?v=14.2"></script>
+    <script src="fauna.js?v=14.2"></script>
+    <script src="regalia.js?v=14.2"></script>
+    <script src="wardrobe.js?v=14.2"></script>
+    <script src="town.js?v=14.2"></script>
+    <script src="routes.js?v=14.2"></script>
+    <script src="saga.js?v=14.2"></script>
+    <script src="raid.js?v=14.2"></script>
+    <script src="outlands.js?v=14.2"></script>
+    <script src="wildlife.js?v=14.2"></script>
+    <script src="collection.js?v=14.2"></script>
+    <script src="party.js?v=14.2"></script>
+    <script src="stride.js?v=14.2"></script>
+    <script src="tailor.js?v=14.2"></script>
+    <script src="inventory.js?v=14.2"></script>
+    <script src="frontier.js?v=14.2"></script>
+    <script src="waygate.js?v=14.2"></script>
+    <script src="ui.js?v=14.2"></script>
+    <script src="panels.js?v=14.2"></script>
+    <script src="forge.js?v=14.2"></script>
+    <script src="combat.js?v=14.2"></script>
+    <script src="smith.js?v=14.2"></script>
+    <script src="expedition.js?v=14.2"></script>
+    <script src="belt.js?v=14.2"></script>
+    <script src="tamer.js?v=14.2"></script>
+    <script src="crew.js?v=14.2"></script>
+    <script src="armory.js?v=14.2"></script>
+    <script src="atlas13.js?v=14.2"></script>
+    <script src="layout13.js?v=14.2"></script>
+
+    <script src="atelier.js?v=14.2"></script>
+    <script src="exchange.js?v=14.2"></script>
+    <script src="community.js?v=14.2"></script>
+    <script src="transit.js?v=14.2"></script>
+    <script src="pack141.js?v=14.2"></script>
+    <script src="store142.js?v=14.2"></script>
   </body>
 </html>

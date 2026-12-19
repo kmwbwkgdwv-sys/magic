@@ -1,0 +1,611 @@
+/* バッグと道具屋。左右を独立してスクロールし、操作ボタンは下部に残す。 */
+#shade:has(#panel:is([data-page="bag"], [data-page="shop"], .store142)) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding: max(5px, env(safe-area-inset-top)) max(7px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
+    max(7px, env(safe-area-inset-left));
+}
+#shade #panel:is([data-page="bag"], [data-page="shop"], .store142) {
+  width: min(1140px, 100%);
+  height: min(740px, 96vh);
+  height: min(740px, 96dvh);
+  max-height: 100%;
+  min-height: 0;
+  --gap141: 10px;
+  --small141: 12px;
+  --fs141: 14px;
+  --cellgap141: 6px;
+  --btn141: 36px;
+  --pad141: 14px;
+  background: radial-gradient(ellipse at 8% 0%, #21374788, transparent 54%), linear-gradient(155deg, #0b1a2bf9, #081321fc);
+}
+#panel:is([data-page="bag"], [data-page="shop"], .store142) header {
+  padding: 4px 10px;
+  flex: none;
+}
+#panel:is([data-page="bag"], [data-page="shop"], .store142) main {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: var(--gap141) var(--pad141) var(--pad141);
+}
+.pack141,
+.list141,
+.side141 {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  gap: var(--gap141);
+}
+.pack141 {
+  height: 100%;
+  font-size: var(--fs141);
+  line-height: 1.45;
+  color: #dee9fb;
+  font-variant-numeric: tabular-nums;
+}
+.top141,
+.tabs141,
+.bar141,
+.switch141,
+.wear141,
+.foot141,
+.gold141 {
+  display: flex;
+  align-items: center;
+  gap: var(--gap141);
+  flex: none;
+  min-width: 0;
+}
+.tabs141 {
+  gap: var(--cellgap141);
+  flex: 1;
+}
+.gold141 {
+  white-space: nowrap;
+  color: #ffdfa0;
+  gap: 7px;
+  font-weight: 700;
+  justify-content: flex-end;
+  min-width: 18%;
+}
+#panel .gold141 .itile {
+  margin: 0;
+  width: 1.64em;
+  height: 1.64em;
+}
+#shade #panel .pack141 button,
+.bar141 select {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--btn141);
+  min-width: 0;
+  padding: 4px 10px;
+  font-size: var(--fs141);
+  font-weight: 600;
+  line-height: 1.35;
+  margin: 0;
+  border-radius: 7px;
+  letter-spacing: normal;
+}
+#shade #panel .tabs141 button {
+  flex: 1;
+  white-space: nowrap;
+}
+#shade #panel .pack141 .chosen {
+  background: linear-gradient(#4a4539, #272c31);
+  border-color: #d4ae69;
+  color: #ffdfa4;
+  box-shadow: inset 0 -2px #f0c376;
+}
+.body141 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 31%);
+  min-height: 0;
+  flex: 1;
+  gap: calc(1.4 * var(--gap141));
+}
+.list141 {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.bar141 select {
+  color: #d8e8f5;
+  border: 1px solid #7795ab66;
+  background-color: #142539;
+  max-width: 28%;
+}
+.bar141 b,
+.wear141 span {
+  color: #d0e0f1;
+  white-space: nowrap;
+  font-size: var(--fs141);
+}
+.tip141 {
+  font-size: var(--small141);
+  color: #a2b5c8;
+}
+.switch141 {
+  margin-left: auto;
+  gap: 3px;
+}
+#shade #panel .switch141 button {
+  min-width: 4.3em;
+  white-space: nowrap;
+  font-size: var(--small141);
+}
+.pack-grid,
+.text141 {
+  overflow: auto;
+  overflow-x: hidden;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #66819488 transparent;
+  min-height: 0;
+  flex: 1;
+}
+.pack-grid .cell141 > * {
+  flex: none;
+}
+.pack-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: var(--cellgap141);
+  padding: 2px;
+}
+#shade #panel .pack141 button.cell141,
+.empty141 {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px;
+  color: #e7efff;
+  position: relative;
+  touch-action: pan-y;
+  background: linear-gradient(#1a3046, #0e1d2d);
+  border: 1px solid #57728877;
+  border-color: color-mix(in srgb, var(--accent, #93b9ce) 49%, #1a2c4399);
+  border-radius: 8px;
+  box-shadow: none;
+  overflow: hidden;
+}
+#shade #panel .pack141 button.cell141.picked141,
+#shade #panel .equipped141 .on {
+  border-color: #ffda91;
+  box-shadow:
+    0 0 0 1px #ffda91,
+    inset 0 0 12px #ffdb7852;
+  background: #3d3830;
+  color: #ffebc6;
+}
+#shade #panel .pack141 .cell141:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  #shade #panel .pack141 .cell141:hover {
+    border-color: #ffffffbd;
+    filter: brightness(1.2);
+  }
+}
+.pic141 {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+#panel .cell141 .pic141 .itile {
+  width: 100%;
+  height: 100%;
+  display: block;
+  margin: 0;
+  box-shadow: none;
+  border-radius: 5px;
+  position: absolute;
+  inset: 0;
+}
+#panel .pack141 .emblem141 {
+  background: radial-gradient(ellipse, #28384c, #0b1524);
+  display: block;
+}
+.emblem141 svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#panel .pic141 .itile b {
+  display: none;
+}
+#panel .cell141 .flag141,
+.amount141 {
+  position: absolute;
+  border-radius: 4px;
+  background: #031120e8;
+  color: #f1f6ff;
+  font: 700 var(--small141)/1.32 system-ui;
+  text-shadow: 0 1px 2px black;
+  padding: 0 3px;
+  white-space: nowrap;
+}
+#panel .cell141 .flag141 {
+  left: 0;
+  right: auto;
+  top: 0;
+  color: #81f6c2;
+}
+#panel .cell141 .flag141.bad141 {
+  color: #ffa599;
+}
+.amount141 {
+  bottom: 0;
+  right: 0;
+}
+#shade #panel .pack141 .c6 button.cell141 {
+  padding: 6px 2px 4px;
+  gap: 2px;
+}
+.c6 .pic141 {
+  width: 66%;
+  max-width: 74px;
+}
+.label141,
+.sub141 {
+  font-size: var(--fs141);
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.sub141 {
+  font-size: var(--small141);
+  color: #efd79c;
+}
+.empty141 {
+  background: #0b17264a;
+  border: 1px dashed #7fa5cf36;
+  pointer-events: none;
+}
+.blank141 {
+  grid-column: 1/-1;
+  border: 1px dashed #87a8c855;
+  border-radius: 8px;
+  text-align: center;
+  padding: 2em 4px;
+  color: #b0c7d9;
+  background: #07142088;
+}
+.equipped141 {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--cellgap141);
+}
+.wear141,
+.foot141 {
+  border-top: 1px solid #8ca6bf38;
+  padding-top: var(--gap141);
+}
+.wear141 > span {
+  margin-right: auto;
+}
+#shade #panel .wear141 button,
+#shade #panel .foot141 button {
+  min-height: calc(var(--btn141) - 2px);
+  font-size: var(--small141);
+}
+#shade #panel .equipped141 .sl13 {
+  display: flex;
+  gap: 5px;
+  justify-content: flex-start;
+  min-width: 0;
+  font-size: var(--small141);
+  padding: 5px;
+  color: #dceafb;
+  line-height: 1.2;
+}
+#panel .equipped141 .sl13 .itile {
+  width: 43%;
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0;
+}
+#panel .equipped141 .sl13 .itile b {
+  display: none;
+}
+.equipped141 .sl13 span {
+  flex: 1;
+}
+.equipped141 .sl13 span i {
+  display: block;
+  height: 3px;
+  background: #010a13;
+  margin-top: 5px;
+}
+.equipped141 .sl13 span u {
+  display: block;
+  height: 100%;
+  background: #83d9bd;
+}
+.side141 {
+  background: linear-gradient(150deg, #1e344be5, #10203393 64%);
+  border: 1px solid #718ba865;
+  border-radius: 10px;
+  gap: 0;
+  overflow: hidden;
+}
+.text141 {
+  padding: var(--pad141);
+  font-size: var(--fs141);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.headline141 {
+  display: flex;
+  align-items: center;
+  gap: var(--pad141);
+  color: #f8e6c5;
+  padding-bottom: var(--pad141);
+  border-bottom: 1px solid #9ebbd13d;
+}
+#panel .headline141 .itile {
+  width: 26%;
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0;
+}
+.headline141 small,
+.headline141 span {
+  display: block;
+  color: #b8ccdd;
+  font-size: var(--small141);
+}
+.headline141 small {
+  color: #8be0d0;
+  letter-spacing: 0.04em;
+}
+.headline141 strong {
+  display: block;
+  font-size: 1.28em;
+  margin: 2px 0;
+  line-height: 1.35;
+}
+#panel .text141 .story141 {
+  margin: var(--pad141) 0;
+  color: #d6e3f4;
+}
+.fact141 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+  border-bottom: 1px solid #abc7df24;
+  padding: 6px 0;
+  font-size: var(--small141);
+  color: #acc3dc;
+}
+.fact141 strong {
+  color: #ffdea0;
+  text-align: right;
+  font-size: 1.07em;
+}
+.act141 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cellgap141);
+  padding: var(--gap141);
+  border-top: 1px solid #7996be4d;
+  background: #0d1a29ed;
+}
+#shade #panel .act141 button {
+  padding: 5px 2px;
+  font-size: clamp(11px, 1.24vw, 14px);
+}
+.act141 button:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+.gearinfo141 {
+  font-size: 1.07em;
+  line-height: 1.65;
+}
+.gearinfo141 small {
+  font-size: var(--fs141);
+}
+.caption141 {
+  margin: var(--pad141) 0 0.4em;
+  color: #eac889;
+  border-bottom: 1px solid #cfb47955;
+  padding-bottom: 0.4em;
+}
+.text141 .cmp13 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  font-size: var(--small141);
+  gap: 5px;
+}
+#panel .side141 .mirror8 canvas {
+  height: min(32vh, 280px);
+  max-width: 100%;
+  width: auto;
+}
+
+@media (max-height: 530px), (max-width: 875px) {
+  #shade #panel:is([data-page="bag"], [data-page="shop"], .store142) {
+    --gap141: 5px;
+    --small141: 11px;
+    --fs141: 12px;
+    --cellgap141: 4px;
+    --btn141: 30px;
+    --pad141: 8px;
+    height: 100%;
+    border-radius: 9px;
+  }
+  #panel:is([data-page="bag"], [data-page="shop"], .store142) header {
+    height: 34px;
+    padding: 0 4px;
+  }
+  #panel:is([data-page="bag"], [data-page="shop"], .store142) header button {
+    min-height: 32px;
+    padding: 2px 6px;
+  }
+  #panel:is([data-page="bag"], [data-page="shop"], .store142) header h2 {
+    font-size: 16px;
+  }
+  #shade #panel .pack141 button,
+  .bar141 select {
+    padding: 2px 5px;
+  }
+  #shade #panel .pack141 button.cell141 {
+    padding: 1px;
+    border-radius: 6px;
+  }
+  #shade #panel .pack141 .c6 button.cell141 {
+    padding: 3px 1px;
+    gap: 1px;
+  }
+  .c6 .pic141 {
+    width: 61%;
+    max-width: 43px;
+  }
+  .label141,
+  .sub141 {
+    font-size: var(--small141);
+  }
+  .amount141,
+  #panel .cell141 .flag141 {
+    font-size: 10px;
+    padding: 0 2px;
+  }
+  .tip141 {
+    display: none;
+  }
+  #shade #panel .equipped141 .sl13 {
+    padding: 3px;
+    font-size: 10px;
+    gap: 4px;
+  }
+  .fact141 {
+    padding: 3px 0;
+  }
+  .text141,
+  .gearinfo141 {
+    line-height: 1.5;
+  }
+  .headline141 strong {
+    font-size: 1.2em;
+  }
+  #shade #panel .act141 button {
+    font-size: 11px;
+    padding: 2px 1px;
+  }
+}
+@media (max-width: 715px), (max-height: 350px) {
+  #shade #panel:is([data-page="bag"], [data-page="shop"], .store142) {
+    --gap141: 4px;
+    --small141: 10px;
+    --fs141: 11px;
+    --cellgap141: 3px;
+    --btn141: 27px;
+    --pad141: 6px;
+  }
+  .body141 {
+    grid-template-columns: minmax(0, 1fr) minmax(174px, 32%);
+  }
+  .bar141 select {
+    max-width: 26%;
+  }
+  #panel .cell141 .flag141,
+  .amount141 {
+    font-size: 9px;
+    padding: 0 1px;
+  }
+  #shade #panel .equipped141 .sl13 {
+    padding: 2px;
+    gap: 2px;
+    justify-content: center;
+  }
+  #panel .equipped141 .sl13 .itile {
+    width: 51%;
+    max-width: 31px;
+  }
+  #shade #panel .act141 button {
+    font-size: 10px;
+  }
+  #shade #panel .pack141 .tabs141 button {
+    padding: 2px 1px;
+  }
+  #panel .gold141 .itile {
+    display: none;
+  }
+  .gold141 {
+    min-width: 15%;
+    font-size: 10px;
+  }
+  .wear141,
+  .foot141 {
+    padding-top: 2px;
+  }
+  #panel:is([data-page="bag"], [data-page="shop"], .store142) header {
+    height: 30px;
+  }
+  #panel:is([data-page="bag"], [data-page="shop"], .store142) header h2 {
+    font-size: 14px;
+  }
+}
+@media (max-width: 610px) {
+  .equipped141 .sl13 span {
+    display: none;
+  }
+  #panel .equipped141 .sl13 span {
+    display: none;
+  }
+  .body141 {
+    grid-template-columns: minmax(0, 1fr) minmax(158px, 32%);
+  }
+  .switch141 {
+    gap: 1px;
+  }
+  #shade #panel .switch141 button {
+    min-width: 3.3em;
+  }
+  .amount141 {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 8px;
+  }
+}
+
+.pack-grid .vacant141 {
+  aspect-ratio: 1;
+}
+.ghost13.cell141 .pic141 {
+  display: grid;
+  place-items: center;
+}
+.ghost13.cell141 .pic141 i.itile {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+@media (max-width: 610px) {
+  #panel .cell141 .flag141 {
+    font-size: 8px;
+  }
+}
+
+/* 道具名が8文字になるときだけ、一覧の文字サイズをわずかに下げる */
+.label141.long141 {
+  font-size: max(10px, calc(var(--fs141) - 2px));
+  letter-spacing: -0.03em;
+}

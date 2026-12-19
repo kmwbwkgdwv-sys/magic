@@ -164,7 +164,7 @@ const Waygate = (() => {
     return (
       "<p><b>" +
       g.town.name +
-      "の転移陣</b>　魔石を使い、訪れたことのある町の転移陣へ移ります。遠い町ほど上位の魔石が必要です（450 m ごとに1段階）。下位の魔石は1段階につき4倍で代わりにできます。</p>" +
+      "の転移陣</b>　10秒後、半径6 m内のパーティー全員が転移。発動者だけが魔石を支払います。発動者が範囲を出ると中止します。遠い町ほど上位の魔石が必要です（450 m ごとに1段階）。下位の魔石は1段階につき4倍で代わりにできます。</p>" +
       '<p class="stones13">所持　' +
       own +
       "</p>" +
@@ -180,26 +180,12 @@ const Waygate = (() => {
     let cost = fee(g, to),
       o = options(cost).find((o) => o.t === +tier) || { t: +tier, n: +tier >= cost.tier ? cost.n : cost.n * 4 ** (cost.tier - +tier) };
     if (!(+tier >= 0) || (P.stones[o.t] || 0) < o.n) return toast("魔石が足りません");
-    P.stones[o.t] -= o.n;
-    burst(P, "#8fe9ff", 40, 3);
-    sound("clear");
-    moveTo(t.zone, to.x - zones[t.zone].x, to.y - zones[t.zone].y);
-    // 町の中心を向いて陣の上に立つ。柱の間からカメラが見るよう、向きは東西南北にそろえる。
-    let c = unitsOf({ x: t.cx, z: t.cz }),
-      a = Math.round(Math.atan2(c.y - to.y, c.x - to.x) / (Math.PI / 2)) * (Math.PI / 2);
-    hero.angle = cameraYaw = a;
-    Stride.init();
-    visitTown();
-    burst(P, "#8fe9ff", 40, 3);
-    toast(t.name + "へ転移した　" + FieldCore.tiers[o.t].name + " −" + o.n);
-    save();
+    Transit14.begin(g,id,o);
   }
   function altar() {
     if (!here()) return toast("転移陣の上で使えます");
     if ((P.stones[2] || 0) < 3) return toast("蒼の魔石が3個必要です");
-    P.stones[2] -= 3;
-    sound("clear");
-    moveTo(12, crypt.entry.x, crypt.entry.y, true);
+    if(P.echo9.claims.includes(1))Transit14.begin(here(),"altar",{t:2,n:3});
   }
   // 画面の登録は、すべてのファイルを読み込んだあとに行う（この部品は描画の準備より先に読み込む）。
   addEventListener("DOMContentLoaded", () => {

@@ -15,7 +15,7 @@ const perks = {
   mag: ["魔力", 0.025],
   def: ["防御力", 0.035],
   crit: ["会心率", 0.014],
-  mpr: ["魔力の自然回復", 0.08],
+  mpr: ["魔力薬の回復量", 0.08],
   mp: ["最大魔力", 0.04],
   spd: ["移動速度", 0.014],
   aspd: ["攻撃速度", 0.02],
@@ -793,8 +793,8 @@ const goods = {
 };
 for (let [id, [name, type, text, base, per, color, v]] of Object.entries(goods))
   goods[id] = { id, name, type, text, base, per, color, v };
-// v13: 稼ぎに見合うよう、道具の値段を上げた。
-const goodPrice = (id) => Math.ceil((goods[id].base + goods[id].per * P.lv) * 2.2);
+// v13: 稼ぎに見合うよう、道具の値段を上げた。v14.2: さらに1.25倍。
+const goodPrice = (id) => Math.ceil((goods[id].base + goods[id].per * P.lv) * 3.125);
 const buffTime = { power: 120, guard: 120, swift: 120, luck: 300, ward: 180 };
 const buffNames = {
   power: "剛力",

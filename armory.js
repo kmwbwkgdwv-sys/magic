@@ -1,5 +1,5 @@
 "use strict";
-// v13 装備の画面。左に姿と装備欄、右に持ち物を並べ、下へ送らなくても全部が見えるようにする。
+// 装備の並べ替え、試着時の比較と長押し操作。
 // 持ち物を長押しして装備欄へ動かすと装備、装備欄を長押しして一覧へ動かすと外せる。
 // ステータスの割り振りは、決定する前に「上げたらどうなるか」を確かめられる。
 const Armory = (() => {
@@ -43,13 +43,6 @@ const Armory = (() => {
       .join("");
   }
   // ---- 装備の画面 ----
-  const pick = () => view2.pick13;
-  function selected() {
-    let p = pick();
-    if (typeof p === "string" && p[0] === "e") return { g: P.equip[+p.slice(1)], worn: +p.slice(1) };
-    if (P.items[p]) return { g: P.items[p], i: p };
-    return null;
-  }
   function list() {
     let all = P.items.map((g, i) => [g, i]).filter(([g]) => view2.slot < 0 || g.slot === view2.slot),
       by = view2.sort13 || "power";
@@ -58,139 +51,7 @@ const Armory = (() => {
     if (by === "new") all.reverse();
     return all;
   }
-  const short = (g) => String(g.name || "").replace(/^.*?の/, "").slice(0, 7);
-  function tile(g, i) {
-    let d = fitScore(g) - fitScore(P.equip[g.slot]),
-      mark = !wearable(g) ? '<em class="no">×</em>' : Math.abs(d) < 0.5 ? "" : d > 0 ? '<em class="up">▲</em>' : '<em class="down">▼</em>';
-    return (
-      '<button class="it13 r' +
-      g.rank +
-      (pick() === i ? " on" : "") +
-      (Temper.broken(g) ? " broke" : "") +
-      '" data-do="pick13:' +
-      i +
-      '" data-i="' +
-      i +
-      '" data-slot="' +
-      g.slot +
-      '">' +
-      Artwork.gear(g) +
-      "<b>" +
-      short(g) +
-      "</b><small>Lv." +
-      g.lv +
-      (g.plus ? " ＋" + g.plus : "") +
-      "</small>" +
-      mark +
-      "</button>"
-    );
-  }
-  function slotTile(g, s) {
-    let hot = selected()?.g?.slot === s && selected().i !== undefined;
-    return (
-      '<button class="sl13 r' +
-      g.rank +
-      (pick() === "e" + s ? " on" : "") +
-      (hot ? " want" : "") +
-      (Temper.broken(g) ? " broke" : "") +
-      '" data-do="pick13:e' +
-      s +
-      '" data-worn="' +
-      s +
-      '">' +
-      Artwork.gear(g) +
-      "<span><small>" +
-      slotNames[s] +
-      "</small><b>" +
-      short(g) +
-      "</b>" +
-      Smith.meter(g) +
-      "</span></button>"
-    );
-  }
-  function detail() {
-    let s = selected();
-    if (!s)
-      return '<div class="det13"><p>持ち物を押すと、くわしい性能と、装備したときの変化が出ます。</p>' + seg(button("best", "単品の強さで装備") + button("outer", "外縁の装備を交換", "gold")) + "</div>";
-    let g = s.g,
-      town = !!Temper.town(),
-      after = s.i !== undefined && wearable(g) ? preview(() => (P.equip[g.slot] = g)) : null;
-    return (
-      '<div class="det13">' +
-      gearCard(g, s.i !== undefined) +
-      (after ? '<div class="cmp13">' + diff(A, after) + "</div>" : "") +
-      seg(
-        s.i !== undefined
-          ? (wearable(g) ? button("equip:" + s.i, "装備する", "gold") : button("", barred(g), "", true)) +
-              tryButton("items." + s.i) +
-              button("sell:" + s.i, town ? "売る " + sellPrice(g) + " G" : "売却は町で", "", !town)
-          : g.plain
-            ? "<b>初期装備</b>"
-            : button("strip:" + s.worn, "外す"),
-      ) +
-      "</div>"
-    );
-  }
-  function gear() {
-    let all = list();
-    return (
-      '<div class="arm13">' +
-      '<div class="arm13-left">' +
-      mirror +
-      '<div class="arm13-slots">' +
-      P.equip.map((g, s) => slotTile(g, s)).join("") +
-      "</div>" +
-      Smith.summary() +
-      Journey12.setStatus() +
-      "</div>" +
-      '<div class="arm13-right">' +
-      '<div class="arm13-bar">' +
-      [[-1, "全部"], ...slotNames.map((n, i) => [i, n === "アクセサリー" ? "装飾" : n])].map(([i, n]) => button("tab:slot:" + i, n, view2.slot === i ? "chosen" : "")).join("") +
-      '<select data-sort13 aria-label="並べ方">' +
-      [["power", "強い順"], ["rank", "レア度順"], ["new", "新しい順"]].map(([k, n]) => '<option value="' + k + '"' + ((view2.sort13 || "power") === k ? " selected" : "") + ">" + n + "</option>").join("") +
-      "</select><small>" +
-      P.items.length +
-      " / 60</small></div>" +
-      '<div class="arm13-grid">' +
-      (all.map(([g, i]) => tile(g, i)).join("") || "<p>持ち物はありません。</p>") +
-      "</div>" +
-      '<small class="arm13-hint">長押ししたまま左の装備欄へ動かすと装備。装備欄を長押しして一覧へ動かすと外せます。</small>' +
-      "</div>" +
-      detail() +
-      "</div>"
-    );
-  }
-  const bagOld = pages.bag;
-  pages.bag = () => {
-    if (view2.bag !== "gear") return bagOld();
-    return (
-      '<div class="armtop13"><b class="wallet7">' +
-      Artwork.coin +
-      P.gold +
-      " G</b>" +
-      tabs("bag", view2.bag, [
-        ["gear", "装備"],
-        ["goods", "道具"],
-        ["tomes", "魔導書"],
-        ["mats", "素材"],
-        ["stones", "魔石"],
-      ]) +
-      "</div>" +
-      gear()
-    );
-  };
-  Object.assign(deeds, {
-    pick13: (i) => {
-      view2.pick13 = i[0] === "e" ? i : +i;
-      view2.trial = null;
-    },
-  });
-  main.addEventListener("change", (e) => {
-    if (e.target.matches?.("[data-sort13]")) {
-      view2.sort13 = e.target.value;
-      show(page, true);
-    }
-  });
+  // 一覧の描画は Pack141 でほかの所持品と共有する。
   // ---- 長押しで動かして装備する ----
   let hold = null,
     drag = null,
@@ -256,11 +117,12 @@ const Armory = (() => {
       if (!g) return;
       if (!wearable(g)) return toast(barred(g));
       deeds.equip(d.i);
-      view2.pick13 = "e" + d.slot;
+      Pack141.focusWorn(d.slot);
     } else {
       if (P.equip[d.slot].plain) return toast("初期装備は外せません");
+      if (P.items.length>=60) return toast("バッグに空きがありません");
       deeds.strip(d.slot);
-      view2.pick13 = null;
+      Pack141.focusGear(P.items.at(-1));
     }
     save();
     show(page, true);
@@ -386,7 +248,8 @@ const Armory = (() => {
       (after && Math.abs(after.rate - A.rate) > 0.004 ? '<b class="up"> → ' + after.rate.toFixed(2) + "秒</b>" : "") +
       "</span></div>" +
       seg(button("apok13", "決定", "gold", !planned()) + button("apreset13", "やり直す", "", !planned())) +
-      "</div>" +
+      // v14.2: 右の欄と下の説明が重ならないよう、2列の枠をここで閉じる。
+      "</div></div>" +
       button("career", "転職の恩恵　刻印 " + careerPoints() + " ・ 全能力 +" + percent(careerBoost()), "wide") +
       (myLine() ? "<h3>固有特性</h3>" + myLine().trait : "") +
       Journey12.setStatus()
@@ -428,5 +291,5 @@ const Armory = (() => {
       view2.ap13 = [0, 0, 0, 0, 0];
     },
   });
-  return { preview, diff };
+  return { preview, diff, list };
 })();

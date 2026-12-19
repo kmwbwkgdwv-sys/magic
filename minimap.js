@@ -135,7 +135,7 @@ function drawMini() {
   };
   if(P.d<0)for(let r of rims12)if(distance(P,r)<reach*1.05)dot(r,6,P.outer12.includes(r.id)?'#ffdf93':'#fff','gem');
   for (let e of enemies)
-    if (distance(e, P) < reach * 1.1 && alive(e))
+    if (!e.asleep14 && distance(e, P) < reach * 1.1 && alive(e))
       dot(
         e,
         e.boss ? 8 : e.role === "giant" || e.role === "chief" ? 5.5 : 3.6,
@@ -163,7 +163,7 @@ function drawMini() {
     dot(crypt.exit, 5, "#7de7ff", "gem");
     if (P.chests[Z.id]) dot(crypt.chest, 6, "#ffd75e", "box");
   }
-  for (let a of activePeers()) if (a.d === P.d) dot(a, a.pa && a.pa === Crew.id() ? 6.5 : 5, a.pa && a.pa === Crew.id() ? "#ffd36e" : "#5dffd8");
+  for (let a of Crew.members()) if (a.d === P.d) dot(a, a.pa && a.pa === Crew.id() ? 6.5 : 5, a.pa && a.pa === Crew.id() ? "#ffd36e" : "#5dffd8");
   let goal = objective();
   if (goal) {
     let [x, y] = at(goal),
@@ -243,7 +243,7 @@ function drawAtlas() {
     c.stroke();
   };
   Waygate.mark(c, f);
-  for (let p of activePeers()) man(p, p.pa && p.pa === Crew.id() ? "#ffd36e" : "#5dffd8", 8);
+  for (let p of Crew.members()) man(p, p.pa && p.pa === Crew.id() ? "#ffd36e" : "#5dffd8", 8);
   Atlas13.me(c, f);
 }
 

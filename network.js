@@ -40,12 +40,8 @@ function choose(net) {
   $("namelabel").hidden = net && !creating;
   $("multi").classList.toggle("sel", net);
   $("solo").classList.toggle("sel", !net);
-  for (let k of ["mail", "pass", "world"]) $(k).disabled = !net;
-  $("mail").required = $("pass").required = $("world").required = net;
-  $("nick").disabled = net && !creating;
-  $("pass").autocomplete = creating ? "new-password" : "current-password";
-  $("mode").textContent = creating ? "アカウント作成" : "ログイン";
-  $("toggle").textContent = creating ? "ログインへ" : "新規登録へ";
+  $("world").disabled=!net;$("world").required=net;
+  $("nick").disabled=net&&!creating;
   let old = localLoad();
   $("nick").value = net ? "" : old?.name || "";
   $("nick").readOnly = !net && !!old;
@@ -64,30 +60,31 @@ function choose(net) {
     : old
       ? "冒険を続ける　✦"
       : "冒険を始める　✦";
+  Passport14.display(net);
 }
 $("multi").onclick = () => choose(true);
 $("solo").onclick = () => choose(false);
-$("toggle").onclick = () => {
-  creating = !creating;
-  choose(true);
-};
+$("toggle").onclick = () => Passport14.toggle();
 choose(configured);
 function failed(e) {
   console.warn(e?.code || "connection failed");
   return (
     {
+      "bad-code":"発行した40文字のコードを確認してください。",
+      "auth/user-not-found":"コードが見つかりません。",
+      "auth/wrong-password":"コードを確認してください。",
       "world/full": "このワールドは満員です（8/8）。別のIDで参加できます。",
       "world/duplicate":
         "同じアカウントが参加中です。先に元の端末で退出してください。",
       "auth/email-already-in-use":
-        "登録済みのメールです。ログインしてください。",
-      "auth/invalid-credential": "メールまたはパスワードを確認してください。",
+        "登録済みです。保存したコードで引き継いでください。",
+      "auth/invalid-credential": "引き継ぎコードまたは旧版のログイン情報を確認してください。",
       "auth/weak-password": "パスワードを長くしてください。",
       "auth/too-many-requests": "少し待ってから再試行してください。",
       "network/timeout":
         "通信に時間がかかっています。電波の良い場所で再試行してください。",
       PERMISSION_DENIED:
-        "接続を拒否されました。Firebase のルールを v9.0 以降のもの（同梱の database.rules.json）に更新してください。",
+        "接続を拒否されました。Firebase のルールを v14.0のもの（同梱の database.rules.json）に更新してください。",
       "auth/operation-not-allowed":
         "Firebase のメール認証を有効にしてください。",
     }[e?.code?.startsWith?.("PERMISSION") ? "PERMISSION_DENIED" : e?.code] ||
@@ -118,7 +115,8 @@ async function initCloud() {
 }
 $("enter").onsubmit = async (ev) => {
   ev.preventDefault();
-  if (joining) return;
+  if (joining||P) return;
+  if(loading){$("hint").textContent="読み込み中です。完了後にもう一度お試しください。";return}
   let name = $("nick").value.trim();
   if (online && !/^[A-Za-z0-9_-]{1,18}$/.test($("world").value)) {
     $("hint").textContent = "ワールド ID は半角英数字・_・- で18文字までです。";
@@ -137,17 +135,7 @@ $("enter").onsubmit = async (ev) => {
     }
     $("hint").textContent = "星の世界に接続中…";
     await patience(initCloud(), 25000);
-    let user = (
-      await patience(
-        (creating
-          ? fb.createUserWithEmailAndPassword
-          : fb.signInWithEmailAndPassword)(
-          auth,
-          $("mail").value.trim(),
-          $("pass").value,
-        ),
-      )
-    ).user;
+    let user = (await patience(Passport14.login())).user;
     // 別のワールドへ入ったときも、同じ名前で始められるようにする。
     if (creating)
       fb.updateProfile?.(user, { displayName: name }).catch(() => {});
@@ -198,13 +186,15 @@ $("enter").onsubmit = async (ev) => {
       marketChanged();
     });
     start(profile);
+    Passport14.clear();Community14.start();Exchange14.start();Transit14.start();
     sendPosition(true);
   } catch (e) {
     console.error(e);
     for (let fn of unsubscribe.splice(0)) fn();
     await Party.release().catch(() => {});
-    $("hint").textContent = failed(e);
+    joining = false;
     choose(true);
+    $("nick").value=name;
     $("hint").textContent = failed(e);
     $("play").disabled = false;
     joining = false;
@@ -357,12 +347,14 @@ function save() {
   return saveNow();
 }
 function saveNow() {
+  if(online&&Exchange14.busy()){saveAgain=true;dirty=true;return Exchange14.wait().then(()=>saveNow());}
   lastSave = Date.now();
   dirty = saveAgain = false;
   if (!online) {
     save();
     return Promise.resolve(true);
   }
+  Community14.publish();
   let mine = fb.set(saveRef, packSave()).then(
     () => true,
     (e) => {
@@ -384,6 +376,7 @@ setInterval(() => {
     saveNow();
 }, 500);
 async function leave() {
+  if(online&&Exchange14.busy())return toast("取引の保存中です");
   if (online && !connected) {
     toast("再接続後に終了してください");
     return;
@@ -406,6 +399,7 @@ async function leave() {
   location.reload();
 }
 window.addEventListener("pagehide", () => {
+  if(online&&Exchange14.busy())return;
   if (P && !exiting) saveNow();
   if (online && playerRef && !exiting) Party.release().catch(() => {});
 });

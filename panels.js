@@ -150,7 +150,9 @@ function stock() {
     );
   return stockList;
 }
-const shopPrice = (g) => Math.ceil(price(g) * (g.rank > 1 ? 3.2 : 1) * 2.6);
+// v14.2: 店の装備を1.3倍に（SHOP142）。修理代はこの値上げに連動させない。
+const SHOP142 = 1.3;
+const shopPrice = (g) => Math.ceil(price(g) * [5,6,10,16,25][g.rank] * SHOP142);
 // 試着。鏡の中の自分だけが着替える。
 const tryButton = (key) => button("try:" + key, view2.trial === key ? "試着中" : "試着", view2.trial === key ? "chosen" : "");
 const mirror = '<div class="mirror8"><canvas id="mirror" width="300" height="420"></canvas><small id="mirrorText"></small></div>';
@@ -185,7 +187,8 @@ function tomeShelf() {
   return all.filter((t, i) => skills[t.skill].el === el || (i * 5 + z * 3) % 7 < 2);
 }
 // v13: 稼ぎに見合うよう、店の値段を上げた。
-const tomePrice = (t) => 2 * (tomeRanks[t.rank].price + t.lv * (t.rank ? 90 : 30));
+// v14.2: さらに1.25倍。
+const tomePrice = (t) => Math.ceil(2.5 * (tomeRanks[t.rank].price + t.lv * (t.rank ? 90 : 30)));
 const innCost13 = () => 25 + P.lv * 7;
 Object.assign(pages, {
   menu: () =>
@@ -196,15 +199,15 @@ Object.assign(pages, {
     "</b> " +
     (job() ? rankChip(jobRank()) : "") +
     "　" +
-    (P.lv === 100 ? "MAX" : P.xp + " / " + xpNeed() + " EXP") +
+    (P.lv === 100 ? "MAX" : P.xp + " / " + xpNeed() + " EXP" + sub("同Lvの通常魔物であと約" + Math.ceil((xpNeed()-P.xp)/personalXp141(unitXp14(P.lv))) + "体分")) +
     "　<b>" +
     P.gold +
     " G</b>" + sub(Smith.risk()) +
     grid(
       [
         ["log", "依頼帳" + (Object.keys(P.tasks).length ? "　" + Object.keys(P.tasks).length : "")],
-        ["bag", "装備と所持品"],
-        ["outer","外縁の探索・装備交換"],["forge","魔石工房"],["echoes",P.echo9.areas.length?"星の残響":"？？？"],
+        ["craft14","製法書・鍛造"],...(online?[["social14","交流・ランキング"]]:[]),["bag", "バッグ・装備"],
+        ["outer","外縁の探索・装備交換"],["forge","魔石工房・売買"],["echoes",P.echo9.areas.length?"星の残響":"？？？"],
         ["anvil", Temper.town()?"鍛冶屋で修理":"鍛冶屋（町の中）"],
         ["skill", "スキル　" + P.sp + " SP"],
         ["status", "ステータス" + (P.ap ? "　+" + P.ap : "")],
@@ -230,7 +233,7 @@ Object.assign(pages, {
     P.quest === 0
       ? speech("村長 ガルド", "おお、目が覚めたか！　湖のほとりに、肌着一枚で倒れておったのじゃぞ。……何も覚えておらん？　ふむ、それは難儀じゃな。") +
         speech("村長 ガルド", "わしはガルド。腕に覚えがあるなら、ひとつ頼まれてくれんか。東でゴブリンの部族が旅人を襲っておる。3体倒して、ここへ戻ってきてくれ。") +
-        "<b>序章　湖畔の目覚め　報酬 120 G ＋ 100 EXP</b>" +
+        "<b>序章　湖畔の目覚め　報酬 120 G ＋ 100 EXP ＋ 旅人の製法書</b>" +
         sub(
           "画面をドラッグして見回し、「◎ 目標」で敵を向いて進み、近づいたら攻撃を長押し。赤い範囲が満ちる直前に回避しよう。黄色い範囲は跳躍でもよけられる。",
         ) +
@@ -245,13 +248,55 @@ Object.assign(pages, {
       s = services[n.shop];
     view2.town = n.town.id;
     if (n.id === "garudo" && P.quest >= 2) s = ["rest!", "村で休む ・ 全回復と食事"];
+    // v14.2: 店の人との会話を見やすく。誰と話しているか、何ができるかを大きく出す。
+    const hint = {
+      shop: "回復薬・食料・戦闘用の道具を買う",
+      kitchen: "料理を買う",
+      smith: "買う・売る・試着",
+      armor: "買う・売る・試着",
+      jewel: "買う・売る・試着",
+      tome: "技や心得の書を買う・売る",
+      job: "転職先と、転職の恩恵",
+      auction: "製法書の競り",
+      inn: "泊まってHP・魔力・満腹を回復",
+      tavern: "噂を聞く・料理をたのむ",
+      trade: "土地の素材を取り替える・売る",
+      guild: "依頼を受ける",
+      raid: "襲撃の知らせと警鐘",
+      tailor: "髪と肌の色を変える",
+    };
+    const icon = {
+      shop: Artwork.item(goods.hp1),
+      kitchen: Artwork.item(goods.meat),
+      smith: Artwork.gear({ slot: 0, wt: 0, rank: 2 }),
+      armor: Artwork.gear({ slot: 2, rank: 2 }),
+      jewel: Artwork.gear({ slot: 5, rank: 3 }),
+      tome: Artwork.tome(1, 7, false),
+      inn: Artwork.bag,
+      trade: Artwork.mat(n.town.zone ?? 0),
+    }[n.shop] || Artwork.coin;
+    const choice = (deed, title, note, style = "") =>
+      button(deed, "<b>" + title + "</b>" + (note ? "<small>" + note + "</small>" : ""), "wide opt142 " + style);
     return (
-      speech(n.name, text) +
-      '<div class="choice8">' +
+      '<div class="talk142"><div class="who142">' +
+      icon +
+      "<div><b>" +
+      n.name +
+      "</b><small>" +
+      n.town.name +
+      "</small></div></div>" +
+      '<p class="line142">「' +
+      text +
+      "」</p></div>" +
+      '<div class="choice8 opts142">' +
       Saga.choices(n.id) +
-      (n.shop==="smith"?button("anvil","鍛冶屋で修理する","wide gold"):"")+
-      (s ? button(s[0] === "rest!" ? "rest" : "serve:" + n.id, s[1], "wide") : "") +
-      button("bye", "立ち去る", "wide") +
+      (s
+        ? choice(s[0] === "rest!" ? "rest" : "serve:" + n.id, s[1], s[0] === "rest!" ? "全回復と食事" : hint[n.shop] || "", "gold")
+        : "") +
+      (n.shop === "smith"
+        ? choice("anvil", "装備を修理する", "耐久を回復（魔石とゴールド）") + choice("craft14", "製法書で鍛造を頼む", "素材と製法書で作る")
+        : "") +
+      button("bye", "立ち去る", "wide bye142") +
       "</div>"
     );
   },
@@ -508,7 +553,7 @@ Object.assign(pages, {
       "</b>（最大 +42%）" +
       blessings.map(([need, text]) => row((n >= need ? "<b class=up>✓ " : "<b class=dim8>") + "刻印 " + need + "</b>　" + text)).join("") +
       sub("刻印の数　1次職 1 ・ 2次職 2 ・ 3次職 3 ・ 英雄職 5。レア +1、ユニーク +3、レジェンダリー +6。") +
-      "<h3>初心に還る</h3><p>無職に戻り、基本職から選び直します。レベル、装備、魔導書で覚えた技はそのまま。役職のスキルは消え、SPが全額戻ります。レベルが足りていれば、すぐに次々と転職できます。</p>" +
+      "<h3>初心に還る</h3><p>無職に戻り、基本職から選び直します。レベル、装備、魔導書で覚えた技に加えて、<b>役職で覚えた技もすべて残ります</b>。技の画面の「これまでの職で覚えた技」から枠にセットできます。使ったSPは戻りません。レベルが足りていれば、すぐに次々と転職できます。</p><p>初心に還らずに、転職の書で今の系譜を途中でやめると、その系譜の役職で覚えた技は忘れます（使ったSPは戻ります）。系譜の頂点まで進んでいれば忘れません。</p>" +
       button("reroot", !job() ? "まだ職に就いていません" : P.lv < 30 ? "Lv.30 から" : (view2.again ? "本当に無職に戻る　" : "初心に還る　") + cost + " G", "wide" + (view2.again ? " gold" : ""), !job() || P.lv < 30 || P.gold < cost)
     );
   },
@@ -553,6 +598,30 @@ Object.assign(pages, {
           "</div>"
         : sub("魔導書を読むと、役職のツリーにない技を覚えます。書店で買うほか、依頼や敵から手に入ります。")) +
       (Object.keys(P.tomes).length ? button("owntomes", "持っている魔導書を読む　" + Object.values(P.tomes).reduce((a, b) => a + b, 0) + "冊", "wide") : "");
+    // v14.2: 初心に還ったり、頂点まで進んでから転職したりして残った、前の職の技。
+    let past = pastSkills();
+    if (past.length)
+      h +=
+        "<h3>◆ これまでの職で覚えた技</h3>" +
+        '<div class="rack8">' +
+        past
+          .map((s) =>
+            button(
+              "pick:" + s.id,
+              (s.type === "passive" ? "<strong>◇</strong> " : '<strong style="color:' + elementColors[s.el] + '">' + skillArt(s) + "</strong> ") +
+                s.name +
+                "<small>" +
+                "★".repeat(P.learned[s.id]) +
+                " " +
+                jobs[s.job].name +
+                (P.slots.includes(s.id) ? " 枠" + (P.slots.indexOf(s.id) + 1) : P.ult === s.id ? " 奥義" : s.type === "passive" ? " 常時" : "") +
+                "</small>",
+              "got " + (view2.skill === s.id ? "on" : ""),
+            ),
+          )
+          .join("") +
+        "</div>" +
+        sub("前の職のツリーでは★を上げられません。技は枠にセットすると使えます。");
     for (let id of [...P.jobs].reverse()) h += "<h3>◆ " + jobs[id].name + " " + rankChip(jobs[id].rank) + "</h3>" + treeView(jobs[id].skills);
     h += "<h3>◆ 冒険者の基本</h3>" + treeView(commonIds);
     let next = nextLevel();
@@ -561,90 +630,7 @@ Object.assign(pages, {
     return dock ? '<div class="split"><div>' + h + "</div>" + dock + "</div>" : h + sub("技を押すと、説明と習得ボタンが出ます。");
   },
   // ---- 鞄 ----
-  bag: () => {
-    let h =
-      '<b class="wallet7">' +
-      Artwork.coin +
-      P.gold +
-      " G</b>" +
-      tabs("bag", view2.bag, [
-        ["gear", "装備"],
-        ["goods", "道具"],
-        ["tomes", "魔導書"],
-        ["mats", "素材"],
-        ["stones","魔石"],
-      ]);
-    if(view2.bag==="stones") return h+Forge.shelf()+button("forge","魔石工房へ","wide gold");
-    if (view2.bag === "goods") {
-      const all = Object.values(goods).filter((q) => P.goods[q.id] > 0);
-      if (!all.length) return h + "<p>道具はありません。</p>";
-      const g = all.find((q) => q.id === view2.inspect) || all[0];
-      let details = row(
-        '<b style="color:' + g.color + '">' + g.name + "</b> × " + P.goods[g.id] + sub(g.text),
-        button("use1:" + g.id, "使う", "gold") +
-          Belt.button(g.id),
-      );
-      let tiles = all
-        .map((q) => button("tab:inspect:" + q.id, Artwork.item(q) + "<span>" + q.name + "</span><em>" + P.goods[q.id] + "</em>", q === g ? "picked7" : ""))
-        .join("");
-      return (
-        h +
-        '<div class="goods7"><div class="rack7">' +
-        tiles +
-        '</div><div class="focus7">' +
-        details +
-        "</div></div>" +
-        sub("道具を選ぶと効果を確認できます。「セット」した品だけが、画面下の Z・X・C・V のボタンで使えます。")
-      );
-    }
-    if (view2.bag === "mats")
-      return (
-        h +
-        (P.mats.map((n, i) => (n ? row(Artwork.mat(i) + zones[i].mat + " × " + n) : "")).join("") || "<p>素材はありません。</p>") +
-        sub("道具屋と交易所で売ったり、ほかの品と取り替えたりできます。")
-      );
-    if (view2.bag === "tomes")
-      return (
-        h +
-        (Object.keys(P.tomes)
-          .map((k) => tomes[k])
-          .sort((a, b) => b.rank - a.rank)
-          .map((t) => {
-            let why = tomeBarred(t);
-            return row(
-              tomeCard(t),
-              "×" + P.tomes[t.key] + " " + button("read:" + t.key, why || (P.learned[t.skill] ? "読んで★を上げる" : "読む"), "gold", !!why) + button("selltome:" + t.key, "売る " + tomeRanks[t.rank].sell + " G"),
-            );
-          })
-          .join("") || "<p>魔導書はありません。書店で買うほか、依頼や敵から手に入ります。</p>") +
-        sub("読んで覚えた技は、転職しても残ります。同じ書をもう一度読むと★が上がります。")
-      );
-    let list = P.items.map((g, i) => [g, i]).filter(([g]) => view2.slot < 0 || g.slot === view2.slot);
-    return (
-      h + Smith.summary()+
-      fitting(
-        '<div class="slots">' +
-          P.equip
-            .map((g, i) => button("tab:slot:" + (view2.slot === i ? -1 : i), "<small>" + slotNames[i] + "</small><br>" + gearName(g)+Smith.meter(g), view2.slot === i ? "chosen" : ""))
-            .join("") +
-          "</div>" +
-          Journey12.setStatus() +
-          (view2.slot >= 0
-            ? row(gearCard(P.equip[view2.slot]), P.equip[view2.slot].plain ? "<b>装備中</b>" : button("strip:" + view2.slot, "外す"))
-            : "") +
-          seg(button("best", "単品の強さで装備") + button("outer","外縁の装備を交換","gold")) +
-          "<h3>" +
-          (view2.slot < 0 ? "所持装備" : slotNames[view2.slot]) +
-          "　" +
-          P.items.length +
-          " / 60</h3>" +
-          (list
-            .map(([g, i]) => row(gearCard(g, true), tryButton("items." + i) + (wearable(g) ? button("equip:" + i, "装備する") : button("", barred(g), "", true))))
-            .join("") || "<p>なし</p>") +
-          sub("鞄が満杯のとき、拾った装備は自動で売却します。"),
-      )
-    );
-  },
+  bag: () => Pack141.render(false),
   // ---- 移動 ----
   towns: () =>
     "<p>町や村には<b>転移陣</b>があります。転移陣の上で魔石を使うと、一度訪れた町の転移陣へ飛べます。遠い町ほど上位の魔石が必要です。転移陣の外からは転移できません。</p>" +
@@ -681,10 +667,12 @@ Object.assign(pages, {
     );
   },
   guide: () =>
-    '<p><a class="guide12" href="astraveil-v12-guide.html" target="_blank" rel="noopener">転職・魔物・シリーズの図鑑を別画面で開く ↗</a></p>'+
+    '<p><a class="guide12" href="astraveil-v14-guide.html" target="_blank" rel="noopener">転職・魔物・シリーズの図鑑を別画面で開く ↗</a></p>'+
     "<b>◆ " +
     quest() +
     "</b><h3>レベル差</h3><p>このゲームではレベル差がとても大事です。相手が3上なら与えるダメージは半分、6上で約10分の1、10以上上なら何をしても1ダメージです。格上ほど攻撃が外れやすく、受ける傷も深くなります（6上で約2.3倍、10上で4倍）。格下には少し強く出られますが、3下から経験値が減り、9下以下では5％しか入りません。魔物の名札の色が目安です（白＝互角、橙＝3上、赤＝6上、紫＝10上、灰＝6下）。</p><h3>スタミナ</h3><p>剣・短剣・拳甲・槍・斧・錬金槌の通常攻撃はスタミナを使います（1振り4〜13）。足りないと振れず、攻撃のあと0.8秒はスタミナの戻りが遅くなります。弓・杖・竪琴などの遠くから撃つ武器と技は使いません。回避は30使います。</p><h3>遠征と帰還</h3><p>力尽きると所持金の20％を失い、最後に訪れた町の宿屋に戻ります。端数は切り捨て。魔石・装備・書・レベル・経験値はそのままです。町へは歩いて戻るか、町の転移陣を使います。</p><h3>鍛冶屋と耐久</h3><p>通常攻撃と攻撃スキルを出すたび武器が1消耗し、攻撃でHPを失うと防具・装飾が各1消耗します。耐久0で効果とセット効果が止まります。破損武器の代わりに素手で攻撃できます。町の鍛冶屋でゴールドと選んだ魔石を支払うと全回復します。</p><h3>魔石の代用とシリーズ効果</h3><p>希少は翠の小魔石、英雄級は蒼の魔石、伝説は紫の大魔石が目安。1段階低い魔石で代用するたびに必要数が2倍になります。シリーズ効果は2点で30％、4点で65％、6点で100％。2点ずつ3種類を重ねることもできます。</p><h3>外縁の旅</h3><p>各地方の海側には8つの地域があります。まずはLv.15で西の琥珀の樹海へ。世界地図から地域名を選び、遺跡にピンを立てます。遺跡に着くと印がもらえます。地域ごとの印で欲しい部位を交換できます。</p><h3>薄着からの旅立ち</h3><p>冒険は肌着と木の剣から始まります。頭・胴・膝・靴・装飾・武器を替えると、そのまま見た目が変わり、仲間の画面にも映ります。強い装備には必要レベルがあり、専用武器は決まった職だけが持てます。</p>" +
+    "<h3>成長と魔力</h3><p>同レベルの通常魔物なら、Lv.1〜9は10体、Lv.10〜29は30体、Lv.30〜49は50体、Lv.50〜79は70体、Lv.80〜99は100体が目安です。協力・転職の恩恵・依頼の報酬は別に加算されます。MPは戦闘中は3秒ごとに1、戦闘終了後は毎秒1回復します。</p>" +
+    "<h3>冒険者同士の交流</h3><p>チャット・レベル順位・交換はマルチのメニューから。町と開始地点の周囲55 mの外では、パーティー外の人に攻撃が当たります。地面に置いた品は誰でも拾えます。特定の相手に渡すには近くで交換を申し込んでください。転移陣は発動から10秒後、半径6 mの仲間も一緒に運びます。</p>" +
     "<h3>詠唱</h3><p>強い魔法は、唱え終わるまで動けません。途中で一度でも攻撃を受けると失敗し、3秒間その技を使えません。魔力は減りません。同じボタンをもう一度押すと自分から中断できます。「詠唱時間の短縮」は英雄級と伝説の装備にごくまれに付きます。</p>" +
     "<h3>見切り</h3><p>敵の予告の中に立ち、攻撃が届く直前に通常攻撃を当てると、その攻撃を打ち消して大ダメージを与えます。縮む輪が内側の円に重なるころが合図です。連打の途中では決まりません。0.6秒ほど手を止めてから打ちます（間に合わないときは輪が灰色になります）。スタミナを14使い、同じ相手には4.5秒（大型は7秒、ボスは12秒）間をおかないと決まりません。ボスはひるまず、受けた一撃だけが消えます。</p>" +
     "<h3>魔導書</h3><p>読むと技や心得を覚えます。技は4つの枠に、心得は「秘伝枠」に入れて使います。どの職でも使えるものと、魔法系統（魔法使い・僧侶・召喚士・錬金術師・吟遊詩人の系譜）だけのもの、1つの職だけのものがあります。</p>" +
@@ -731,7 +719,7 @@ Object.assign(deeds, {
   serve: (id) => {
     Smith.reset();
     let [p, , set] = services[folkById[id].shop];
-    Object.assign(view2, set || (p === "smith" ? { smith: "weapon" } : p === "tomes" ? { tome: "all" } : p === "shop" ? { shop: "heal" } : {}));
+    Object.assign(view2, set || (p === "smith" ? { smith: "weapon" } : p === "tomes" ? { tome: "all" } : p === "shop" ? { shop: "all" } : {}));
     view2.trial = null;
     view2.rumor = "";
     view2.again = false;
@@ -880,6 +868,7 @@ Object.assign(deeds, {
     let g = P.equip[+i];
     if (g.plain || P.items.length >= 60) return;
     P.items.push(g);
+    if(page==='bag')Pack141.focusGear(g);
     P.equip[+i] = Temper.base(starter(+i ? 0 : (g.wt ?? 0))[+i]);
     refresh();
     sound("coin");
@@ -892,6 +881,7 @@ Object.assign(deeds, {
     if (old.plain) P.items.splice(+i, 1);
     else P.items[+i] = old;
     P.equip[g.slot] = g;
+    if(page==='bag')Pack141.focusWorn(g.slot);
     view2.trial = null;
     refresh();
     sendPosition(true);

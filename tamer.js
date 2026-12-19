@@ -79,7 +79,7 @@ const Tamer = (() => {
       };
     }
     // 描画に使う、もとの魔物の形。
-    Object.assign(b, { zone: d.zone, kind: d.kind, role: d.role, den: d.den, rim: d.rim ?? undefined, size: d.size, lv: d.lv, name: d.name, boss: false, awake: true, pet: d });
+    Object.assign(b, { family14:d.family14,zone: d.zone, kind: d.kind, role: d.role, den: d.den, rim: d.rim ?? undefined, size: d.size, lv: d.lv, name: d.name, boss: false, awake: true, pet: d });
     return b;
   }
   // 町や地方を移ったとき、仲間をそばに呼ぶ。
@@ -125,6 +125,7 @@ const Tamer = (() => {
     let d = {
       k: Date.now() % 1e9,
       name: e.name,
+      family14:e.family14,
       zone: e.zone,
       kind: e.kind,
       role: e.role,
@@ -404,7 +405,7 @@ const Tamer = (() => {
     for (let d of out()) if (live[d.k]) drawOne(live[d.k], p, t, dt, true);
     // 仲間の冒険者が連れている魔物。
     for (let a of activePeers()) {
-      if (a.d !== P.d || !a.pt || distance(a, P) > 1400) continue;
+      if (a.d !== P.d || !a.pt || distance(a, P) > (Community14.ally(a)?1400:32*U)) continue;
       parse(a.pt).forEach((d, i) => {
         let key = a.sid + i,
           b = (ghosts[key] ??= { id: "ghost" + key, x: a.x, y: a.y, ang: 0, mode: "idle", phase: i * 1234, step: 0 });
@@ -433,7 +434,7 @@ const Tamer = (() => {
     (p?.pets13 || [])
       .filter((d) => d.out && d.hp > 0)
       .slice(0, OUT)
-      .map((d) => [d.zone, d.kind, roleCode[d.role] || "g", d.lv, d.rim ?? "x"].join("."))
+      .map((d) => [d.zone, d.kind, roleCode[d.role] || "g", d.lv, d.family14!==undefined?20+d.family14:d.rim ?? "x"].join("."))
       .join("_");
   function parse(s) {
     return String(s || "")
@@ -443,6 +444,7 @@ const Tamer = (() => {
       .map((x) => {
         let [zone, kind, r, lv, rim] = x.split(".");
         let role = codeRole[r] || "grunt";
+        if(+rim>=20&&+rim<37&&Wildlife14.names[+rim-20]?.[+kind])return {...Wildlife14.model(+rim-20,+kind),lv:+lv,size:(roleTable[role]||roleTable.grunt).size};
         return { zone: +zone, kind: +kind, role, den: role === "wolf" || role === "alpha" ? "pack" : "", rim: rim === "x" ? undefined : +rim, lv: +lv, size: (roleTable[role] || roleTable.grunt).size, name: (zones[+zone]?.enemies?.[+kind] || "魔物") + "" };
       })
       .filter((d) => zones[d.zone] || realms[d.zone]);

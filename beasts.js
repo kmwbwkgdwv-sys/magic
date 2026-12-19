@@ -710,6 +710,7 @@ const protos = {},
 let drawn = {},
   built = false;
 function species(e) {
+  if(e.family14!==undefined)return "extra"+e.family14+"_"+e.kind;
   if(e.rim!==undefined)return "rim"+e.rim+"_"+e.kind;
   if (e.boss) return "boss" + e.zone;
   let z = e.zone > 8 ? realms[e.zone].gate : e.zone;
@@ -736,7 +737,7 @@ function buildSpecies(key, e) {
   if (o.userData.human || o.userData.kind === "golem") Dawn.adorn(o, e, z);
   if (e.boss && o.userData.human) Fauna.lord(o, e.zone);
   Regalia.enemy(o,e,z);
-  if(e.rim!==undefined)Outlands12.adorn(o,e);
+  if(e.family14!==undefined)Wildlife14.adorn(o,e);else if(e.rim!==undefined)Outlands12.adorn(o,e);
   scene.remove(o);
   return bake(o);
 }
@@ -912,7 +913,7 @@ function drawFoes(p, t, dt) {
   let tags = [],
     limit = low ? 13 : 26,
     shown = enemies
-      .filter((e) => distance(e, P) < (low ? 1000 : 1500) && alive(e))
+      .filter((e) => !e.asleep14 && distance(e, P) < (low ? 1000 : 1500) && alive(e))
       .sort(
         (a, b) =>
           Number(!!b.boss) - Number(!!a.boss) ||
@@ -1020,7 +1021,7 @@ function drawPeers(p, t, dt) {
     if (
       a.d !== P.d ||
       Math.abs(now() - a.at) > 15000 ||
-      distance(a, P) > 1600 ||
+      distance(a, P) > (Community14.ally(a)?1600:32*U) ||
       n++ >= 7
     )
       continue;

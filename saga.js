@@ -373,6 +373,7 @@ const Saga = (() => {
   function finish(q) {
     let g = q.gain,
       out = [];
+    out.push(Atelier14.quest(q));
     if(g.seals){
       const r=rims12[q.rim];
       P.tokens12[r.id]+=g.seals;

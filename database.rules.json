@@ -259,6 +259,172 @@
               ".validate": false
             }
           }
+        },
+        "scores": {
+          ".read": "auth != null && $room.matches(/^[A-Z0-9_-]{1,18}$/)",
+          ".indexOn": [
+            "lv"
+          ],
+          "$id": {
+            ".write": "auth != null && $room.matches(/^[A-Z0-9_-]{1,18}$/) && ((root.child('worlds').child($room).child('slots/0/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/0/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/1/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/1/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/2/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/2/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/3/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/3/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/4/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/4/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/5/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/5/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/6/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/6/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/7/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/7/at').val() > now - 45000)) && newData.exists() && (auth.uid === $id)",
+            ".validate": "newData.hasChildren(['name','lv','job','gear']) && (true)",
+            "$other": {
+              ".validate": false
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 12"
+            },
+            "lv": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100 && newData.val() % 1 === 0"
+            },
+            "job": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
+            "gear": {
+              ".validate": "newData.isString() && newData.val().length <= 1600"
+            }
+          }
+        },
+        "chat": {
+          ".read": "auth != null && $room.matches(/^[A-Z0-9_-]{1,18}$/)",
+          ".indexOn": [
+            "at"
+          ],
+          "$msg": {
+            ".write": "auth != null && $room.matches(/^[A-Z0-9_-]{1,18}$/) && ((root.child('worlds').child($room).child('slots/0/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/0/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/1/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/1/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/2/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/2/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/3/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/3/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/4/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/4/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/5/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/5/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/6/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/6/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/7/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/7/at').val() > now - 45000)) && newData.exists() && (!data.exists() && newData.child('sender').val() === auth.uid && newData.child('at').val() === now)",
+            ".validate": "newData.hasChildren(['sender','name','text','at']) && (true)",
+            "$other": {
+              ".validate": false
+            },
+            "sender": {
+              ".validate": "newData.isString() && newData.val().length <= 128"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 12"
+            },
+            "text": {
+              ".validate": "newData.isString() && newData.val().length <= 100"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() <= now + 3000 && newData.val() >= now - 10000"
+            }
+          }
+        },
+        "hits": {
+          "$victim": {
+            ".read": "auth != null && $room.matches(/^[A-Z0-9_-]{1,18}$/) && auth.uid === $victim",
+            "$id": {
+              ".write": "auth != null && $room.matches(/^[A-Z0-9_-]{1,18}$/) && ((root.child('worlds').child($room).child('slots/0/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/0/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/1/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/1/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/2/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/2/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/3/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/3/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/4/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/4/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/5/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/5/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/6/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/6/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/7/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/7/at').val() > now - 45000)) && newData.exists() && (auth.uid === $id && auth.uid !== $victim && newData.child('at').val() === now && (!data.exists() || data.child('at').val() <= now - 70))",
+              ".validate": "newData.hasChildren(['sid','to','at','d','value']) && (true)",
+              "$other": {
+                ".validate": false
+              },
+              "sid": {
+                ".validate": "newData.isString() && newData.val().length <= 24"
+              },
+              "to": {
+                ".validate": "newData.isString() && newData.val().length <= 24"
+              },
+              "at": {
+                ".validate": "newData.isNumber() && newData.val() <= now + 3000 && newData.val() >= now - 10000"
+              },
+              "d": {
+                ".validate": "newData.isNumber() && newData.val() >= -1 && newData.val() <= 12 && newData.val() % 1 === 0"
+              },
+              "value": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 9999 && newData.val() % 1 === 0"
+              }
+            }
+          }
+        },
+        "warp": {
+          ".read": "auth != null && $room.matches(/^[A-Z0-9_-]{1,18}$/)",
+          ".indexOn": [
+            "at"
+          ],
+          "$id": {
+            ".write": "auth != null && $room.matches(/^[A-Z0-9_-]{1,18}$/) && ((root.child('worlds').child($room).child('slots/0/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/0/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/1/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/1/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/2/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/2/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/3/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/3/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/4/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/4/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/5/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/5/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/6/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/6/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/7/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/7/at').val() > now - 45000)) && auth.uid === $id",
+            ".validate": "newData.hasChildren(['pa','sid','to','from','at','go']) && (newData.child('go').val() === false || (data.exists() && newData.child('pa').val() === data.child('pa').val() && newData.child('sid').val() === data.child('sid').val() && newData.child('from').val() === data.child('from').val() && newData.child('to').val() === data.child('to').val() && newData.child('at').val() === data.child('at').val() && now >= newData.child('at').val()+9300))",
+            "$other": {
+              ".validate": false
+            },
+            "pa": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "sid": {
+              ".validate": "newData.isString() && newData.val().length <= 24"
+            },
+            "to": {
+              ".validate": "newData.isString() && newData.val().length <= 64"
+            },
+            "from": {
+              ".validate": "newData.isString() && newData.val().length <= 64"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() >= now - 18000 && newData.val() <= now + 4000"
+            },
+            "go": {
+              ".validate": "newData.isBoolean()"
+            }
+          }
+        },
+        "deals": {
+          ".read": "auth != null && $room.matches(/^[A-Z0-9_-]{1,18}$/)",
+          ".indexOn": [
+            "end"
+          ],
+          "$id": {
+            ".write": "auth != null && $room.matches(/^[A-Z0-9_-]{1,18}$/) && ((root.child('worlds').child($room).child('slots/0/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/0/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/1/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/1/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/2/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/2/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/3/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/3/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/4/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/4/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/5/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/5/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/6/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/6/at').val() > now - 45000) || (root.child('worlds').child($room).child('slots/7/uid').val() === auth.uid && root.child('worlds').child($room).child('slots/7/at').val() > now - 45000)) && newData.exists() && ($id.matches(/^[-a-zA-Z0-9_]{20}$/) && ((!data.exists() && newData.child('a').val() === auth.uid && newData.child('winner').val() === '-' && newData.child('bid').val() === 0 && newData.child('take').val() === '' && newData.child('at').val() <= now+3000 && newData.child('at').val() >= now-15000 && ( (newData.child('kind').val() === 'swap' && newData.child('b').val() !== auth.uid && newData.child('b').val() !== '-' && newData.child('stage').val() === 'invite' && newData.child('end').val() === newData.child('at').val()+180000) || (newData.child('kind').val() === 'sale' && newData.child('b').val() === '-' && newData.child('stage').val() === 'open' && newData.child('min').val() >= 1 && newData.child('end').val() === newData.child('at').val()+1800000) || (newData.child('kind').val() === 'drop' && newData.child('b').val() === '-' && newData.child('stage').val() === 'open' && newData.child('end').val() === newData.child('at').val()+300000))) || (data.exists() && newData.child('a').val() === data.child('a').val() && newData.child('b').val() === data.child('b').val() && newData.child('an').val() === data.child('an').val() && newData.child('kind').val() === data.child('kind').val() && newData.child('at').val() === data.child('at').val() && newData.child('end').val() === data.child('end').val() && newData.child('x').val() === data.child('x').val() && newData.child('y').val() === data.child('y').val() && newData.child('d').val() === data.child('d').val() && newData.child('min').val() === data.child('min').val() && newData.child('give').val() === data.child('give').val() && data.child('stage').val() !== 'done' && data.child('stage').val() !== 'void' && ( (newData.child('stage').val() === 'void' && newData.child('bid').val() === data.child('bid').val() && newData.child('winner').val() === data.child('winner').val() && newData.child('take').val() === data.child('take').val() && (newData.child('a').val() === auth.uid || newData.child('b').val() === auth.uid) && (newData.child('kind').val() !== 'sale' || newData.child('bid').val() === 0)) || (newData.child('kind').val() === 'swap' && newData.child('bid').val() === data.child('bid').val() && newData.child('winner').val() === data.child('winner').val() && now < newData.child('end').val() && ( (data.child('stage').val() === 'invite' && newData.child('b').val() === auth.uid && newData.child('stage').val() === 'review' && newData.child('take').val() !== '') || (data.child('stage').val() === 'review' && newData.child('a').val() === auth.uid && newData.child('stage').val() === 'accepted' && newData.child('take').val() === data.child('take').val()) || (data.child('stage').val() === 'accepted' && newData.child('b').val() === auth.uid && newData.child('stage').val() === 'done' && newData.child('take').val() === data.child('take').val()))) || (newData.child('kind').val() === 'drop' && data.child('stage').val() === 'open' && newData.child('stage').val() === 'done' && newData.child('winner').val() === auth.uid && newData.child('bid').val() === data.child('bid').val() && newData.child('take').val() === data.child('take').val() && now < newData.child('end').val()) || (newData.child('kind').val() === 'sale' && data.child('stage').val() === 'open' && newData.child('take').val() === data.child('take').val() && ( (newData.child('stage').val() === 'open' && newData.child('a').val() !== auth.uid && newData.child('winner').val() === auth.uid && data.child('winner').val() !== auth.uid && newData.child('bid').val() >= newData.child('min').val() && newData.child('bid').val() > data.child('bid').val() && now < newData.child('end').val()) || (newData.child('stage').val() === 'done' && now >= newData.child('end').val() && newData.child('winner').val() === data.child('winner').val() && newData.child('bid').val() === data.child('bid').val() && (auth.uid === newData.child('a').val() || auth.uid === newData.child('winner').val()))))))))",
+            ".validate": "newData.hasChildren(['a','b','an','kind','at','end','x','y','d','stage','min','bid','winner','give','take']) && (true)",
+            "$other": {
+              ".validate": false
+            },
+            "a": {
+              ".validate": "newData.isString() && newData.val().length <= 128"
+            },
+            "b": {
+              ".validate": "newData.isString() && newData.val().length <= 128"
+            },
+            "an": {
+              ".validate": "newData.isString() && newData.val().length <= 12"
+            },
+            "kind": {
+              ".validate": "newData.isString() && newData.val().length <= 8"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9999999999999 && newData.val() % 1 === 0"
+            },
+            "end": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9999999999999 && newData.val() % 1 === 0"
+            },
+            "x": {
+              ".validate": "newData.isNumber() && newData.val() >= -1000 && newData.val() <= 999999 && newData.val() % 1 === 0"
+            },
+            "y": {
+              ".validate": "newData.isNumber() && newData.val() >= -1000 && newData.val() <= 999999 && newData.val() % 1 === 0"
+            },
+            "d": {
+              ".validate": "newData.isNumber() && newData.val() >= -1 && newData.val() <= 12 && newData.val() % 1 === 0"
+            },
+            "stage": {
+              ".validate": "newData.isString() && newData.val().length <= 12"
+            },
+            "min": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999 && newData.val() % 1 === 0"
+            },
+            "bid": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999 && newData.val() % 1 === 0"
+            },
+            "winner": {
+              ".validate": "newData.isString() && newData.val().length <= 128"
+            },
+            "give": {
+              ".validate": "newData.isString() && newData.val().length <= 2400"
+            },
+            "take": {
+              ".validate": "newData.isString() && newData.val().length <= 2400"
+            }
+          }
         }
       }
     },

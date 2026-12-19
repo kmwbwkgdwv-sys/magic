@@ -57,15 +57,25 @@ const Temper = (() => {
     } else if (lowList.length) toast((lowList.length > 1 ? lowList.length + "部位" : lowList[0]) + " の耐久が残り20％");
   }
   // 料金は損耗分に比例。石は等級ごとの最低数と不足分の多い方。
+  // v14.2: 修理代は v14.1 の4分の3。店の値上げ（SHOP142倍）は修理代に響かせない。
   function quote(g) {
-    const { life, fee, stones } = plan(g),
+    const { life, stones } = plan(g),
+      fee = g.value ? (shopPrice(g) / SHOP142 / 10) * 0.75 : plan(g).fee * 0.75,
       d = life - left(g);
-    return { gold: Math.ceil((fee * d) / life), n: d ? Math.max(g.rank + 1, Math.ceil((stones * d) / life)) : 0 };
+    return { gold: d ? Math.max(1, Math.ceil((fee * d) / life)) : 0, n: d ? Math.max(g.rank + 1, Math.ceil((stones * d) / life)) : 0 };
   }
-  // 等級ごとの標準石。代用石は一段階下がるたびに2倍、上位石は必要数据え置き。
+  // 等級ごとの標準石。
+  // v14.2: 上位の魔石は1段階ごとに必要数が半分（最低1個）になり、ゴールドも大きく下がる。
+  // 下位の魔石は1段階ごとに必要数が2倍になり、ゴールドも1.5倍ずつ上がる。
   const standard = (g) => [0, 0, 1, 2, 3][g.rank] ?? 0;
+  const GOLD_UP = [1, 0.45, 0.2, 0.1, 0.05, 0.03];
+  const stonesFor = (n, d) => (d >= 0 ? Math.max(1, Math.ceil(n / 2 ** d)) : n * 2 ** -d);
+  const goldFor = (gold, d) => (gold ? Math.max(1, Math.ceil(gold * (d >= 0 ? GOLD_UP[Math.min(5, d)] : 1.5 ** -d))) : 0);
   function costAt(q, t) {
-    return q.list.reduce((sum, x) => sum + x.n * 2 ** Math.max(0, standard(x.g) - t), 0);
+    return q.list.reduce((sum, x) => sum + stonesFor(x.n, t - standard(x.g)), 0);
+  }
+  function goldAt(q, t) {
+    return q.list.reduce((sum, x) => sum + goldFor(x.gold, t - standard(x.g)), 0);
   }
   function entries() {
     let out = [];
@@ -90,7 +100,7 @@ const Temper = (() => {
       !q.list.length ||
       !Number.isInteger(t) ||
       !FieldCore.tiers[t] ||
-      !(P.gold >= q.gold && P.stones[t] >= costAt(q, t))
+      !(P.gold >= goldAt(q, t) && P.stones[t] >= costAt(q, t))
     )
       return false;
     if (
@@ -101,7 +111,7 @@ const Temper = (() => {
       return false;
     const actual = entries();
     if (!q.list.every((v) => actual.some((x) => x.key === v.key && x.g === v.g && x.gold === v.gold && x.n === v.n))) return false;
-    P.gold -= q.gold;
+    P.gold -= goldAt(q, t);
     P.stones[t] -= costAt(q, t);
     for (let { g } of q.list) g.dur = max(g);
     refresh();
@@ -174,6 +184,7 @@ const Temper = (() => {
   return {
     standard,
     costAt,
+    goldAt,
     plan,
     max,
     left,

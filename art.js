@@ -1843,23 +1843,24 @@ function compass() {
   pen.fillStyle = "#fff1c4";
   pen.fillText(dist + " m", x + 22, y + 4);
 }
-function avoidObjects() {
+function avoidObjects(body=P) {
   if (P.d >= 0) return;
-  let x = wx(P.x),
-    z = wz(P.y),
+  let x = wx(body.x),
+    z = wz(body.y),
     i = Math.floor(x / 24),
     j = Math.floor(z / 24);
   for (let a = i - 1; a <= i + 1; a++)
     for (let b = j - 1; b <= j + 1; b++)
       for (let [u, v, r] of colliderGrid.get(a + "," + b) || []) {
         let d = Math.hypot(x - u, z - v);
+        if(body!==P)r=r*1.18+(body.kind===3?.69:.23);
         if (d < r && d > 0.0001) {
           x = u + ((x - u) * r) / d;
           z = v + ((z - v) * r) / d;
         }
       }
-  P.x = x * U + ox;
-  P.y = z * U + oz;
+  body.x = x * U + ox;
+  body.y = z * U + oz;
 }
 function render(t, dt, title = false) {
   if (!renderer) return;
@@ -2027,6 +2028,7 @@ function render(t, dt, title = false) {
     Combat.draw();
     Forge.draw();
     Duel.draw();
+    Exchange14.draw();Transit14.draw();
     drawSpots(p);
     compass();
   } else hideFoes();

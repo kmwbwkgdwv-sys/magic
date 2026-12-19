@@ -38,7 +38,7 @@ const Combat = (() => {
   function select(range, angle, limit = 0.57) {
     let best = null,
       value = Infinity;
-    for (let e of enemies) {
+    for (let e of Community14.targets()) {
       if (!open(e)) continue;
       let d = distance(P, e);
       if (d > range + reach(e)) continue;
@@ -68,7 +68,7 @@ const Combat = (() => {
     return Math.hypot(d * cos(diff) - t, d * sin(diff)) <= r;
   }
   function contacts(p, a, s) {
-    return enemies
+    return Community14.targets()
       .filter((e) => open(e) && overlaps(p, a, e, s) && clearPath(p, e))
       .sort((u, v) => distance(p, u) - distance(p, v));
   }
@@ -106,7 +106,7 @@ const Combat = (() => {
           blocked = true;
           break;
         }
-      for (let e of enemies) {
+      for (let e of Community14.targets()) {
         if (!open(e) || distance(e, v) > walk + reach(e) + v.width + 45) continue;
         let p = v.prev.get(e) || e;
         let t = entry(v.x - p.x, v.y - p.y, dx - e.x + p.x, dy - e.y + p.y, reach(e) + v.width);
@@ -195,7 +195,7 @@ const Combat = (() => {
         impact(e, col, false);
         if (s.shape === "bolt") Magic.spawn(q, 0.72, col, "echo", el);
         if (s.id === 7)
-          for (let other of enemies)
+          for (let other of Community14.targets())
             if (e !== other && open(other) && distance(q, other) <= 32 + reach(other) && clearPath(q, other))
               hitEnemy(other, power * 0.35, o);
       });
@@ -224,6 +224,7 @@ const Combat = (() => {
     const n = s.kind === 0 ? 3 : 1;
     function apply(e, k) {
       let dealt = hitEnemy(e, k, o);
+      if(e.pvp14)return;
       if (s.kind === 1) {
         let v = healBy(Math.min(dealt * 0.3, A.hp * 0.2));
         if (v) fly(P, "+" + v, "#91ffba", 23);
@@ -242,8 +243,8 @@ const Combat = (() => {
           sound("impact");
           Magic.spawn(q, 0.84, col, "echo", s.el);
           if (s.kind === 8)
-            for (let u of enemies)
-              if (open(u) && u !== e && distance(q, u) < 43 + reach(u) && clearPath(q, u))
+            for (let u of Community14.targets())
+              if (!u.pvp14&&open(u) && u !== e && distance(q, u) < 43 + reach(u) && clearPath(q, u))
                 ignite(u, k * A.mag * 0.4, 3);
         });
       } else {

@@ -223,16 +223,53 @@ function shedSkills(forget) {
   P.slots = [0, ...P.slots.slice(1).map((id) => (id !== null && kept[id] ? id : null))];
   P.ult = null;
 }
+// ---- v14.2: 役職で覚えた技の行方 ----
+// 初心に還る … これまでの役職で覚えた技はすべて残る（SPは戻らない）。
+// 転職の書で今の系譜を途中でやめる … 今の系譜の役職で覚えた技を忘れ、その分のSPが戻る。
+// 系譜の頂点まで進んでから書を使ったときと、初心に還って残した技は忘れない。
+const treeSkill = (id) => skills[id]?.tome === undefined && skills[id]?.job >= 0;
+const keptSkill = (id) => (P.kept142 || []).includes(+id);
+function keepSkills() {
+  P.kept142 = [...new Set([...(P.kept142 || []), ...Object.keys(P.learned).map(Number).filter(treeSkill)])];
+}
+// 今の系譜をやめると忘れる技。
+const lineSkills = () =>
+  Object.keys(P.learned)
+    .map(Number)
+    .filter((id) => treeSkill(id) && P.jobs.includes(skills[id].job) && !keptSkill(id));
+const midway = () => !!job() && !!nextLevel();
+function forgetLine() {
+  let ids = lineSkills(),
+    sp = ids.reduce((n, id) => n + skills[id].cost * (P.learned[id] || 0), 0);
+  for (let id of ids) delete P.learned[id];
+  P.slots = P.slots.map((id) => (id !== null && !P.learned[id] ? null : id));
+  if (P.ult !== null && !P.learned[P.ult]) P.ult = null;
+  return { ids, sp };
+}
+// 今の系譜の専用の書で覚えた技を忘れる（レジェンダリーで別の系譜へ移るとき）。
+function forgetLineTomes() {
+  for (let id of Object.keys(P.learned)) {
+    let s = skills[id];
+    if (s?.tome !== undefined && typeof s.use === "number") delete P.learned[id];
+  }
+  P.slots = P.slots.map((id) => (id !== null && !P.learned[id] ? null : id));
+  if (P.ult !== null && !P.learned[P.ult]) P.ult = null;
+}
+// これまでの職で覚えて、今のツリーにない技（技の画面に並べる）。
+const pastSkills = () =>
+  Object.keys(P.learned)
+    .map(Number)
+    .filter((id) => treeSkill(id) && !P.jobs.includes(skills[id].job))
+    .map((id) => skills[id]);
 const rerootCost = () => 2500 + P.lv * 60 + (P.turns || 0) * 1500;
-// 初心に還る。レベルと装備はそのままに、基本職から選び直す。
+// 初心に還る。レベルと装備はそのままに、基本職から選び直す。v14.2: 役職で覚えた技は残る。
 function reroot() {
   let old = myLine(),
     cost = rerootCost();
   if (!job() || P.lv < 30 || P.gold < cost) return false;
   P.gold -= cost;
+  keepSkills();
   P.jobs = [];
-  shedSkills(false);
-  P.sp = spTotal(P.lv);
   let off = settleLoadout();
   hero.cool = {};
   refresh(true);
@@ -299,7 +336,7 @@ const Arcana = (() => {
         unleash(c.id, 0.5);
       });
   }
-  const near = (c, r) => enemies.filter((e) => open(e) && distance(c, e) <= r + reach(e) && Combat.clearPath(c,e));
+  const near = (c, r) => Community14.targets().filter((e) => open(e) && distance(c, e) <= r + reach(e) && Combat.clearPath(c,e));
   function aimPoint(s, range) {
     let focus=Combat.select(range,hero.angle,.16);
     return focus?{x:focus.x,y:focus.y}
@@ -333,7 +370,7 @@ const Arcana = (() => {
           strike(list, 1.2 / n);
           for (let e of list) {
             e.slow = Math.max(e.slow, 2);
-            if (s.rank > 2 && i === 0) stun(e, 3.4);
+            if (!e.pvp14&&s.rank > 2 && i === 0) stun(e, 3.4);
           }
         });
     } else if (s.kind === 14) {
@@ -353,7 +390,7 @@ const Arcana = (() => {
           sound("impact");
         });
         from = e;
-        e = enemies
+        e = Community14.targets()
           .filter((q) => open(q) && distance(q, from) < 210 && Combat.clearPath(from,q) && (!hit.has(q) || hit.size >= near(from, 210).length))
           .sort((a2, b2) => hit.has(a2) - hit.has(b2) || distance(a2, from) - distance(b2, from))
           .find((q) => q !== from);
@@ -385,7 +422,7 @@ const Arcana = (() => {
       for (let i = 0; i < 4; i++)
         later(90 + i * 130, () => {
           strike(
-            enemies.filter((e) => {
+            Community14.targets().filter((e) => {
               if (!open(e)) return false;
               let dx = e.x - from.x,
                 dy = e.y - from.y,
