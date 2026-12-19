@@ -793,7 +793,8 @@ const goods = {
 };
 for (let [id, [name, type, text, base, per, color, v]] of Object.entries(goods))
   goods[id] = { id, name, type, text, base, per, color, v };
-const goodPrice = (id) => Math.ceil(goods[id].base + goods[id].per * P.lv);
+// v13: 稼ぎに見合うよう、道具の値段を上げた。
+const goodPrice = (id) => Math.ceil((goods[id].base + goods[id].per * P.lv) * 2.2);
 const buffTime = { power: 120, guard: 120, swift: 120, luck: 300, ward: 180 };
 const buffNames = {
   power: "剛力",

@@ -1,0 +1,616 @@
+/* v13: 仲間の魔物・パーティー・転移陣・装備の画面・地図の拡大・ボタン配置 */
+
+/* ---- 画面上部の仲間の札 ---- */
+#hud #side13 {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--t) + 44px);
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 2;
+}
+#side13 > div {
+  display: flex;
+  gap: 6px;
+}
+#side13 > div[hidden] {
+  display: none;
+}
+#pets13 button,
+#crew13 > div {
+  pointer-events: auto;
+  position: relative;
+  width: 108px;
+  min-height: 0;
+  padding: 4px 7px 7px;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 11px;
+  line-height: 1.2;
+  background: #071328df;
+  border: 1px solid #7dffa8aa;
+}
+#crew13 > div {
+  border-color: #ffd36eaa;
+}
+#pets13 b,
+#crew13 b {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #dfffe8;
+  font-size: 11px;
+}
+#crew13 b {
+  color: #ffe9b4;
+}
+#pets13 small,
+#crew13 small {
+  color: #b9c7dc;
+  font-size: 10px;
+}
+#pets13 i,
+#crew13 i {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  bottom: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: #ffffff22;
+  overflow: hidden;
+}
+#pets13 u,
+#crew13 u {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #5eea8f, #b6ffcb);
+}
+#crew13 u {
+  background: linear-gradient(90deg, #f0a843, #ffe08a);
+}
+#pets13 button.low {
+  border-color: #ff6b5a;
+  animation: low13 0.8s ease-in-out infinite alternate;
+}
+#pets13 button.low u {
+  background: #ff6b5a;
+}
+@keyframes low13 {
+  to {
+    box-shadow: 0 0 0 3px #ff6b5a66;
+  }
+}
+@media (max-height: 450px) {
+  #hud #side13 {
+    top: calc(var(--t) + 38px);
+  }
+  #pets13 button,
+  #crew13 > div {
+    width: 92px;
+    font-size: 10px;
+  }
+}
+
+/* ---- パーティーの誘い ---- */
+#invite13 {
+  position: fixed;
+  left: 50%;
+  top: 24%;
+  transform: translateX(-50%);
+  z-index: 40;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: #0a1a32f2;
+  border: 1px solid #ffd36e;
+  box-shadow: 0 8px 30px #000a;
+  text-align: center;
+  color: #ffe9b4;
+}
+#invite13 div {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+/* ---- 道具のボタン（未設定） ---- */
+#quick button.unset13 {
+  border-style: dashed;
+  opacity: 0.7;
+}
+#quick button.unset13 strong {
+  color: #9fb3cc;
+}
+
+/* ---- 仲間の魔物・転移陣 ---- */
+.warn13 {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #3a1210aa;
+  border: 1px solid #ff8c7a66;
+  font-size: 13px;
+}
+.stones13 {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* ---- 装備の画面（3列。ページ全体は送らず、一覧だけが中で動く） ---- */
+#panel[data-page="bag"],
+#panel[data-page="status"] {
+  width: min(1100px, 97vw);
+}
+.armtop13 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.armtop13 .wallet7 {
+  flex: none;
+  margin: 0;
+}
+.armtop13 .seg {
+  flex: 1;
+  margin: 0;
+}
+.armtop13 .seg button {
+  padding: 5px 4px;
+  min-height: 0;
+}
+.arm13 {
+  display: grid;
+  grid-template-columns: minmax(150px, 23%) minmax(0, 1fr) minmax(190px, 30%);
+  gap: 8px;
+  margin-top: 6px;
+  height: calc(92vh - 128px);
+  height: calc(92dvh - 128px);
+  min-height: 200px;
+}
+.arm13 > div {
+  min-height: 0;
+}
+.arm13-left {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.arm13-left .mirror8 {
+  position: static;
+}
+.arm13-left .mirror8 canvas {
+  height: min(30vh, 210px);
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
+}
+.arm13-left .mirror8 small {
+  display: none;
+}
+.arm13-left .tools11 {
+  margin-top: 6px;
+  font-size: 11px;
+}
+.arm13-slots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 5px;
+}
+.arm13-right {
+  display: flex;
+  flex-direction: column;
+}
+.sl13,
+.it13 {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 5px 3px 3px;
+  min-height: 0;
+  border-radius: 8px;
+  text-align: left;
+  border: 1.5px solid #5e6f87;
+  background: #0b1a30e6;
+  font-size: 10.5px;
+  line-height: 1.15;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.sl13 .itile,
+.it13 .itile {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  pointer-events: none;
+}
+.sl13 span {
+  min-width: 0;
+  display: block;
+  pointer-events: none;
+}
+.sl13 small {
+  color: #9fb3cc;
+  font-size: 9.5px;
+}
+.sl13 b,
+.it13 b {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 10.5px;
+  pointer-events: none;
+}
+.r0 {
+  border-color: #ebeff5aa;
+}
+.r1 {
+  border-color: #8de8cb;
+}
+.r2 {
+  border-color: #8ec4ff;
+}
+.r3 {
+  border-color: #d9a0ff;
+}
+.r4 {
+  border-color: #ffce76;
+  box-shadow: inset 0 0 8px #ffce7644;
+}
+.sl13.on,
+.it13.on {
+  outline: 2px solid #fff3c8;
+  outline-offset: 1px;
+}
+.sl13.want {
+  background: #19402ce6;
+  border-style: dashed;
+}
+.hot13 {
+  outline: 3px solid #7dffa8 !important;
+  background: #1f5a36e6 !important;
+}
+.arm13-right.hot13 {
+  outline-offset: -3px;
+}
+.lift13 {
+  opacity: 0.35;
+}
+.ghost13 {
+  opacity: 0.95;
+  box-shadow: 0 10px 26px #000c;
+}
+.broke {
+  filter: saturate(0.3);
+}
+.it13 {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 4px 2px 3px;
+}
+.it13 b {
+  max-width: 100%;
+}
+.it13 small {
+  color: #b9c7dc;
+  font-size: 9.5px;
+  pointer-events: none;
+}
+.it13 em {
+  position: absolute;
+  right: 3px;
+  top: 2px;
+  font-style: normal;
+  font-weight: 900;
+  font-size: 11px;
+  pointer-events: none;
+}
+.it13 em.no {
+  color: #ff8c7a;
+}
+.arm13-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: center;
+}
+.arm13-bar button {
+  padding: 3px 7px;
+  font-size: 11px;
+  min-height: 0;
+}
+.arm13-bar select {
+  font-size: 11px;
+  padding: 3px;
+  background: #0b1a30;
+  color: #f3e7cc;
+  border: 1px solid #c3ac7966;
+  border-radius: 6px;
+}
+.arm13-bar small {
+  margin-left: auto;
+  color: #b9c7dc;
+}
+.arm13-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+  grid-auto-rows: max-content;
+  gap: 5px;
+  margin-top: 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+  touch-action: pan-y;
+}
+.det13 {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: #06101fcc;
+  border: 1px solid #c3ac7944;
+  font-size: 12px;
+}
+.det13 .seg {
+  margin-top: 6px;
+}
+.cmp13 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  margin-top: 5px;
+  font-size: 12px;
+  color: #dbe6f2;
+}
+.cmp13.big13 {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #06101fcc;
+  border: 1px solid #c3ac7944;
+  font-size: 13px;
+  flex-direction: column;
+}
+.arm13-hint {
+  display: block;
+  margin-top: 4px;
+  color: #b9c7dc;
+  font-size: 10.5px;
+}
+body.drag13,
+body.drag13 * {
+  cursor: grabbing !important;
+}
+@media (max-height: 450px) {
+  .armtop13 .wallet7 {
+    font-size: 12px;
+  }
+  .arm13 {
+    height: calc(92vh - 112px);
+    height: calc(92dvh - 112px);
+    grid-template-columns: minmax(150px, 26%) minmax(0, 1fr) minmax(180px, 30%);
+  }
+  .arm13-left .mirror8 canvas {
+    height: min(22vh, 86px);
+  }
+  .sl13 .itile,
+  .it13 .itile {
+    width: 26px;
+    height: 26px;
+  }
+  .det13 {
+    font-size: 11px;
+  }
+  .arm13-left .tools11 small {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .arm13 {
+    grid-template-columns: minmax(130px, 34%) minmax(0, 1fr);
+  }
+  .det13 {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---- ステータス（左で振り、右で変化を見る） ---- */
+.stat13wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 34%);
+  gap: 12px;
+  align-items: start;
+}
+.stat13wrap .side13 {
+  position: sticky;
+  top: 0;
+}
+@media (max-width: 640px) {
+  .stat13wrap {
+    grid-template-columns: 1fr;
+  }
+}
+/* ---- ステータス ---- */
+.stat13 .row button {
+  min-width: 42px;
+}
+
+/* ---- 地図の拡大 ---- */
+#panel .atlas {
+  overflow: hidden;
+  border-radius: 12px;
+  touch-action: none;
+}
+.atlas13in {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.atlas13in > button {
+  scale: calc(1 / var(--z13, 1));
+}
+.me13 {
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: 4;
+  pointer-events: none;
+  scale: calc(1 / var(--z13, 1));
+}
+.me13 i {
+  position: absolute;
+  left: -13px;
+  top: -13px;
+  width: 26px;
+  height: 26px;
+}
+.me13 i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  clip-path: polygon(100% 50%, 0 100%, 26% 50%, 0 0);
+  filter: drop-shadow(0 0 2px #000);
+}
+.me13::before {
+  content: "";
+  position: absolute;
+  left: -26px;
+  top: -26px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px #0a1220;
+  animation: me13 1.3s ease-out infinite;
+}
+@keyframes me13 {
+  from {
+    transform: scale(0.35);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+.me13 span {
+  position: absolute;
+  left: 16px;
+  top: -30px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #fff;
+  color: #0a1220;
+  font: 800 11px system-ui;
+  white-space: nowrap;
+}
+.zoom13 {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  z-index: 5;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+#panel .atlas .zoom13 button {
+  position: static;
+  transform: none;
+  min-width: 34px;
+  min-height: 30px;
+  padding: 3px 7px;
+  font-size: 13px;
+  background: #06142ae8 !important;
+}
+.zoom13 output {
+  font: 700 11px system-ui;
+  color: #ffe9b4;
+  background: #06142ae8;
+  padding: 3px 5px;
+  border-radius: 5px;
+}
+
+/* ---- ボタン配置の編集 ---- */
+#layout13bar {
+  position: fixed;
+  left: 50%;
+  top: 8px;
+  transform: translateX(-50%);
+  z-index: 80;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  justify-content: center;
+  max-width: 96vw;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #0a1a32f2;
+  border: 1px solid #ffd36e;
+  color: #ffe9b4;
+  box-shadow: 0 8px 30px #000a;
+}
+#layout13bar small {
+  color: #b9c7dc;
+}
+#layout13bar span {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+#layout13bar button {
+  padding: 5px 10px;
+  min-height: 0;
+  font-size: 12px;
+}
+body.layout13 #actions button,
+body.layout13 #quick,
+body.layout13 #stick,
+body.layout13 #mobility {
+  outline: 2px dashed #ffd36e;
+  outline-offset: 2px;
+  pointer-events: auto;
+}
+body.layout13 .grab13 {
+  outline-color: #7dffa8;
+  outline-style: solid;
+}
+body.layout13 #use,
+body.layout13 #toast {
+  display: none;
+}
+
+/* パソコンの画面でも、拡大ボタンまで地図が収まるようにする */
+@media (pointer: fine) and (min-width: 951px) {
+  #panel .wide-map .atlas {
+    width: min(100%, 560px, calc(92vh - 180px));
+    width: min(100%, 560px, calc(92dvh - 180px));
+  }
+}
+
+/* v13.1 スタミナ不足の合図 */
+.bar.low13 {
+  animation: low13 0.45s ease-out 2;
+}
+@keyframes low13 {
+  0%,
+  100% {
+    box-shadow: none;
+    background-color: inherit;
+  }
+  40% {
+    box-shadow: 0 0 0 2px #ff5b5b, 0 0 10px #ff5b5b;
+    background-color: #5a1010;
+  }
+}

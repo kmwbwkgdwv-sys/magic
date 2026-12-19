@@ -239,6 +239,10 @@ function syncArea() {
   let turn = ++areaTry;
   if (!online) {
     records = soloRecords[areaKey()] ??= {};
+    // ソロでは読み込み直しても、討伐から20分はボスが戻らない。
+    let b = enemies.find((e) => e.boss),
+      t = P.bossT13?.[Z.id];
+    if (b && t && now() - t < b.delay && !records[b.id]) records[b.id] = { hp: 0, dead: t, at: t };
     return;
   }
   unwatchMobs = fb.onValue(

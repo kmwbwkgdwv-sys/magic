@@ -512,7 +512,7 @@ const Forge = (() => {
             icon(7) +
               "星蝕の祭壇　Lv.35" +
               sub(q.slain ? "討伐回数 " + q.slain : "初回報酬　伝説の護符「蝕王の星章」"),
-            button("eclipse9", "祭壇へ", "gold", P.d === 12),
+            button("eclipse9", "祭壇へ（転移陣から）", "gold", P.d === 12),
           )
         : "") +
       button("forge", "魔石工房", "wide")
@@ -541,11 +541,15 @@ Object.assign(pages, { forge: Forge.page9, echoes: Forge.journal });
 Object.assign(deeds, {
   f9: Forge.act9,
   claim9: (i) => Forge.claim(+i),
+  // v13: 星蝕の祭壇へは、町の転移陣から向かう。
   eclipse9() {
-    if (P.echo9.claims.includes(1) && P.d !== 12) {
-      moveTo(12, crypt.entry.x, crypt.entry.y, true);
+    if (!P.echo9.claims.includes(1) || P.d === 12) return;
+    if (!Waygate.here()) {
+      toast("星蝕の祭壇へは、町の転移陣から向かえます");
       return true;
     }
+    Waygate.altar();
+    return true;
   },
 });
 main.addEventListener("change", (e) => {

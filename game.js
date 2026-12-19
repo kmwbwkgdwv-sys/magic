@@ -56,13 +56,14 @@ function fresh(name) {
     d: -1,
     lv: 1,
     xp: 0,
-    gold: 60,
+    gold: 100,
     sp: 0,
     ap: 0,
     stats: [0, 0, 0, 0, 0],
     jobs: [],
-    learned: { 0: 1 },
-    slots: [0, null, null, null],
+    // 技は自分で覚えて、自分で枠にセットするまでない。
+    learned: {},
+    slots: [null, null, null, null],
     ult: null,
     quest: 0,
     kills: 0,
@@ -72,8 +73,12 @@ function fresh(name) {
     equip: starter(),
     items: [],
     mats: Array(9).fill(0),
-    goods: { hp1: 4, mp1: 2, bread: 3, ice: 1 },
-    tool: "ice",
+    // 道具も、自分で買ってボタンにセットするまでない。
+    goods: {},
+    tool: null,
+    belt13: { hp: null, mp: null, food: null, tool: null },
+    pets13: [],
+    bossT13: {},
     buffs: {},
     books: [],
     known: [],
@@ -176,6 +181,13 @@ function migrate(p) {
     if(p.pin){p.pin.x+=12000;p.pin.y+=12000}
   }
   p.worldVersion=6;
+  // v13: 道具のボタンは自分でセットする形に。今まで持っていた品はそのまま割り当てる。
+  if (!p.belt13) {
+    const first = (type) => Object.values(goods).find((g) => g.type === type && p.goods?.[g.id])?.id || null;
+    p.belt13 = { hp: first("heal"), mp: first("mana"), food: first("food"), tool: p.goods?.[p.tool] ? p.tool : null };
+  }
+  p.pets13 ??= [];
+  p.bossT13 ??= {};
   p.outer12??=[];p.tokens12??=Array(8).fill(0);
   p.stones??=FieldCore.init().stones;
   p.echo9??={areas:[],claims:[],made:0,slain:0};
@@ -325,6 +337,7 @@ function loadZone() {
   target = null;
   populate();
   syncArea();
+  Tamer.arrive();
   hero.safe = 2;
   hero.ail = 0;
   hero.status = "";
@@ -366,7 +379,8 @@ function enterTown(id) {
   if (t.big) cameraYaw = hero.angle = Math.PI / 2;
   Stride.init();
 }
-// 町に足を踏み入れたら名前を覚え、次からは地図から行けるようにする。
+// 町に足を踏み入れたら名前を覚え、転移陣の行き先に加える。
+const shownTown13 = {};
 function visitTown() {
   if (P.d >= 0) return;
   let t = inTown(wx(P.x), wz(P.y));
@@ -376,7 +390,12 @@ function visitTown() {
   let first = !P.towns.includes(t.id);
   if (first) P.towns.push(t.id);
   if(P.shelter11!==t.id){P.shelter11=t.id;dirty=true;}
-  announce(t.name, first ? t.note : "Lv." + zones[t.zone].lv + "〜 の地方", "#ffe3a0");
+  // 戦闘中や、同じ町を少し前に表示したときは出さない（出入りのたびに邪魔にならないように）。
+  let busy = hero.fight > 0 || hero.rest > 0 || enemies.some((e) => e.mode !== "idle" && e.mode !== "home" && alive(e) && distance(e, P) < 700);
+  if (first || (!busy && now() - (shownTown13[t.id] || 0) > 120000)) {
+    shownTown13[t.id] = now();
+    announce(t.name, first ? t.note : "Lv." + zones[t.zone].lv + "〜 の地方", "#ffe3a0");
+  }
   if (first) save();
 }
 function findNear() {
@@ -405,9 +424,11 @@ function findNear() {
       });
     objects.push(...Saga.spots());
   }
+  if (P.d < 0) objects.push(...Waygate.spots());
   nearby = objects
-    .filter((o) => distance(o, P) < 82)
+    .filter((o) => distance(o, P) < (o.reach || 82))
     .sort((a, b) => distance(a, P) - distance(b, P))[0];
+  nearby = Tamer.offer() || nearby;
   if (!nearby && Stride.resource(point(P)))
     nearby = { act: "gather", name: Z.mat + "を採取" };
 }
@@ -548,7 +569,10 @@ function bossTreasure(e) {
 function reward(e, r) {
   let key = areaKey() + "_" + e.id;
   if (P.seen[key] >= r.dead) return;
+  // マルチでは、自分か仲間の魔物が攻撃した敵か、パーティーの仲間が近くで倒した敵だけ報酬が出る。
+  if (online && !e.raid && !Crew.shares(e)) return;
   P.seen[key] = r.dead;
+  if (Tamer.tamed(e)) return;
   if (P.quest === 1 && e.zone === 4 && e.kind === 0)
     P.kills = Math.min(3, P.kills + 1);
   P.tally.kill = (P.tally.kill || 0) + 1;
@@ -566,15 +590,18 @@ function reward(e, r) {
     xp = Math.max(
       1,
       Math.floor(
-        (20 + e.lv * 3.7) * big * clamp((e.lv + 8) / (P.lv + 4), 0.12, 1.5),
+        (20 + e.lv * 3.7) * big * clamp((e.lv + 8) / (P.lv + 4), 0.12, 1.5) * gapXp(e.lv),
       ),
     );
   P.gold += money;
   const oldBag = P.items.length,
     beforeGoods = { ...P.goods };
   let icons = "";
-  let msg = "+" + xp + " EXP　+" + money + " G",
+  let mates = Crew.bonus(e);
+  xp = Math.round(xp * (1 + mates));
+  let msg = "+" + xp + " EXP　+" + money + " G" + (mates ? "　パーティー +" + Math.round(mates * 100) + "%" : ""),
     up = gain(xp);
+  msg += Tamer.gain(xp);
   if(e.rim!==undefined)msg+=Outlands12.drop(e);
   if (A.killMp) P.mp = Math.min(A.mp, P.mp + A.mp * A.killMp);
   if (Math.random() < 0.6) {
@@ -586,6 +613,7 @@ function reward(e, r) {
   if(e.boss && Z.secret){
     P.clears[12]++;hazards=[];shots=[];sound("clear");
   }else if (e.boss) {
+    P.bossT13[Z.id] = now();
     P.clears[Z.id]++;
     P.chests[Z.id] = true;
     hazards = [];
@@ -690,7 +718,7 @@ function take(n, o = {}) {
   P.hp = Math.max(0, P.hp - v);
   dirty = true;
   hero.hurt = 0.42;
-  hero.rest = 4;
+  hero.rest = 8;
   hero.fight = 4;
   if (o.ail) {
     hero.status = o.ail;
@@ -729,7 +757,41 @@ function healBy(n) {
   return v;
 }
 // 弱点、耐性、会心、固有特性をまとめて計算する。
+// v13.1: レベル差がとても大事。格上の敵には攻撃がほとんど通らず、受ける傷も深い。
+// 6上でおよそ10分の1、10以上上なら1ダメージ固定。格下には少し強く出られる。
+const gapOf = (foeLv, myLv = P.lv) => (foeLv || 0) - myLv;
+const GAP_DEALT = [1, 0.9, 0.75, 0.5, 0.3, 0.18, 0.1, 0.06, 0.035, 0.02];
+const gapFixed = (foeLv, myLv) => gapOf(foeLv, myLv) >= 10;
+const gapDealt = (foeLv, myLv) => {
+  let g = gapOf(foeLv, myLv);
+  return g <= 0 ? Math.min(1.3, 1 - 0.03 * g) : GAP_DEALT[Math.min(9, g)];
+};
+// 3上から外れはじめ、10上で4割外れる。
+const gapMiss = (foeLv, myLv) => clamp(0.05 * (gapOf(foeLv, myLv) - 2), 0, 0.4);
+// 受ける傷。6上で約2.3倍、10上で4倍（最大5倍）。格下からは最大で半分まで軽くなる。
+const gapTaken = (foeLv, myLv) => {
+  let g = gapOf(foeLv, myLv);
+  return g >= 0 ? Math.min(5, 1 + 0.1 * g + 0.02 * g * g) : Math.max(0.5, 1 + 0.04 * g);
+};
+// 格下を狩り続けても育ちにくい。3下から経験値が減り、9下以下では5％だけ。
+const gapXp = (foeLv, myLv) => {
+  let g = gapOf(foeLv, myLv);
+  return g >= -2 ? 1 : Math.max(0.05, 1 - 0.15 * (-g - 2));
+};
+// 名札の色。白＝互角、橙＝3上、赤＝6上、紫＝10上（1ダメージ固定）、灰＝6下。
+const gapColor = (lv) => {
+  let g = gapOf(lv);
+  return g >= 10 ? "#e59bff" : g >= 6 ? "#ff7f73" : g >= 3 ? "#ffc56b" : g <= -6 ? "#a7b0bb" : "#fff4e1";
+};
 function hitEnemy(e, power, { el = 0, magic = false, skill = null } = {}) {
+  e.mine13 = clock;
+  if (Math.random() < gapMiss(e.lv)) {
+    fly(e, "MISS", "#9aa6b4", 15);
+    e.provoked = true;
+    rouse(e);
+    hero.fight = 4;
+    return 0;
+  }
   let n =
       (magic ? A.mag : A.atk) *
       power *
@@ -744,6 +806,7 @@ function hitEnemy(e, power, { el = 0, magic = false, skill = null } = {}) {
   if (A.rage && P.hp < A.hp / 2) n *= 1 + A.rage;
   if (A.wrath) n *= 1 + A.wrath * (1 - P.hp / A.hp);
   if (e.brk > 0) n *= 1.25;
+  n *= gapDealt(e.lv);
   if (A.allWeak || (el && el === e.weak)) {
     n *= 1.5 * (1 + (A.weak || 0));
     tag = "弱点 ";
@@ -766,7 +829,20 @@ function hitEnemy(e, power, { el = 0, magic = false, skill = null } = {}) {
     size += 2;
     col = "#ffd24a";
   }
-  n = Math.max(1, Math.round(n));
+  let gap = gapOf(e.lv);
+  if (gapFixed(e.lv)) {
+    // 10以上の格上には、何をしても1しか入らない。
+    n = 1;
+    tag = "格上 ";
+    col = "#d9b3ff";
+    size = 15;
+  } else {
+    n = Math.max(1, Math.round(n));
+    if (gap >= 4) {
+      col = "#c4cbd4";
+      size = Math.min(size, 16);
+    }
+  }
   hurtEnemy(e, n);
   fly(e, tag + n, col, size);
   burst(e, elementColors[el], skill ? 13 : 6, 1);
@@ -783,7 +859,7 @@ function hitEnemy(e, power, { el = 0, magic = false, skill = null } = {}) {
   }
   hero.fight = 4;
   if (A.ls) healBy(Math.min(n * A.ls, A.hp * 0.04));
-  if (A.burn) ignite(e, n * A.burn);
+  if (A.burn) ignite(e, n * A.burn, 4, true);
   if (A.freeze && Math.random() < A.freeze) stun(e, 1.6);
   return n;
 }
@@ -791,7 +867,9 @@ function stun(e, s) {
   e.freeze = Math.max(e.freeze, e.boss ? Math.min(0.9, s * 0.3) : s);
   if (!e.boss) cancelAttack(e);
 }
-function ignite(e, total, sec = 4) {
+// done: すでにレベル差を反映した値なら true。
+function ignite(e, total, sec = 4, done = false) {
+  if (!done) total *= gapDealt(e.lv);
   let v = total / sec;
   if (!(e.dotTime > 0) || v > e.dot) e.dot = v;
   e.dotTime = Math.max(e.dotTime || 0, sec);
@@ -813,10 +891,17 @@ function basic() {
     ["gather", "eat", "drink", "reload", "tool"].includes(hero.stride.clip)
   )
     return;
-  hero.safe = 0;
-  if (!hero.moving) hero.angle = cameraYaw;
   const weapon=P.equip[0], active=Temper.active(weapon), type=active.wt??0,
     spec=Combat.profile(active),magic=!active.bareHands&&magicTypes.includes(type),range=spec.range,el=active.el||0;
+  // v13.1: 剣・斧などの近接攻撃はスタミナを使う。足りなければ振れない。
+  let cost = meleeCost13(spec, active);
+  if (cost) {
+    if (hero.st < cost) return tired13();
+    hero.st -= cost;
+    hero.stPause = 0.8;
+  }
+  hero.safe = 0;
+  if (!hero.moving) hero.angle = cameraYaw;
   // 直前の攻撃からの間。見切りは、手を止めてからの一撃でだけ決まる。
   hero.calm = clock - (hero.lastHit ?? -9999);
   hero.lastHit = clock;
@@ -839,6 +924,22 @@ function basic() {
       }
     },
   );
+}
+// 1振りのスタミナ。弓・杖・竪琴などの遠くから撃つ武器は使わない。
+const MELEE_COST13 = { 0: 8, 2: 5, 5: 5, 6: 9, 8: 11, 10: 13 };
+const meleeCost13 = (spec, active) => (active.bareHands ? 4 : MELEE_COST13[spec.id] || 0);
+let tiredAt13 = -1e9;
+function tired13() {
+  let bar = $("st")?.parentElement;
+  if (bar) {
+    bar.classList.remove("low13");
+    void bar.offsetWidth;
+    bar.classList.add("low13");
+  }
+  if (performance.now() - tiredAt13 > 1500) {
+    tiredAt13 = performance.now();
+    toast("スタミナが足りません。少し間をあけましょう");
+  }
 }
 const skillCd = (s) => s.cd * (1 - A.cdr),
   skillMp = (s) => Math.max(1, Math.round(s.mp * (1 - (A.mpCost || 0)))),
@@ -990,7 +1091,8 @@ function act(k) {
   // 詠唱中は動けない。同じ技を押して中断することだけができる。
   if (hero.chant && !/^(s[1-4]|ult)$/.test(k)) return;
   if (k === "use") {
-    if (nearby?.act === "gather") Stride.gather();
+    if (nearby?.act === "tame") Tamer.tame(nearby.foe);
+    else if (nearby?.act === "gather") Stride.gather();
     else if (nearby?.act === "spot") Saga.inspect(nearby.spot);
     else if (nearby) {
       view2.npc = nearby.npc;
@@ -1049,7 +1151,22 @@ function quickList(k) {
   };
 }
 function quick(k) {
-  if (k === "tool") return useGood(P.tool);
+  // v13: ボタンには自分でセットした品だけ。未設定なら鞄の道具を開く。
+  let id = P.belt13?.[k];
+  if (!id) {
+    view2.bag = "goods";
+    show("bag");
+    toast("道具を選んで「ボタンにセット」してください");
+    return;
+  }
+  if (!P.goods[id]) return toast(goods[id].name + "がありません。道具屋で買えます");
+  let g = goods[id];
+  if (g.type === "heal" && P.hp >= A.hp) return toast("HPは満タンです");
+  if (g.type === "mana" && P.mp >= A.mp) return toast("魔力は満タンです");
+  if (g.type === "food" && P.food >= 98) return toast("満腹です");
+  return useGood(id);
+}
+function quickOld(k) {
   const { list, lack, chosen } = quickList(k);
   if (!list.length) {
     toast(
@@ -1189,6 +1306,7 @@ function update(dt) {
     }
     Raid.tick(dt);
     updateFoes(now(), dt, play && ready());
+    Tamer.tick(dt, play && ready());
     if(P.hp<=0) return Temper.rescue();
     Combat.tick(dt);
     Town.tick(dt);
@@ -1226,16 +1344,19 @@ function update(dt) {
   for (let k in hero.cool) if ((hero.cool[k] -= dt) <= 0) delete hero.cool[k];
 
   let full = P.food > 25;
+  // 近接攻撃のあと0.8秒は、スタミナの戻りが4分の1になる。
   if (!hero.lock && !hero.stride.sprinting)
-    hero.st = Math.min(A.st, hero.st + dt * A.regen * (full ? 1 : 0.5));
+    hero.st = Math.min(A.st, hero.st + dt * A.regen * (full ? 1 : 0.5) * (hero.stPause > 0 ? 0.25 : 1));
+  hero.stPause = Math.max(0, (hero.stPause || 0) - dt);
+  // HPの自然回復は控えめ。戦闘中はほぼ戻らず、攻撃を受けてから8秒は止まる。
   if (P.food > 0 && (!hero.rest || A.hpr || P.buffs.feast > now()))
     P.hp = Math.min(
       A.hp,
       P.hp +
         dt *
           A.hp *
-          ((hero.rest ? 0 : full ? 0.016 : 0.005) +
-            (A.hpr ? 0.005 * A.hpr : 0)) *
+          ((hero.rest ? 0 : hero.fight > 0 ? 0.0008 : full ? 0.0045 : 0.0015) +
+            (A.hpr ? 0.0025 * A.hpr : 0)) *
           (P.buffs.feast > now() ? 3 : 1),
     );
   // 魔力は戦闘中も少しずつ戻り、戦いを離れると速く戻る。
@@ -1346,9 +1467,7 @@ function enterJob(id) {
     P.equip[0] = g;
     if (!old.plain) obtain(old, true);
   } else obtain(g, true);
-  P.learned[jobs[id].skills[0]] = 1;
-  let free = P.slots.indexOf(null);
-  if (free >= 0) P.slots[free] = jobs[id].skills[0];
+  // 職の技は、SPを使って自分で覚え、自分で枠にセットする。
   settleLoadout();
   refresh(true);
   return g;

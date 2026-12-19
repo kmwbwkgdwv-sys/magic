@@ -155,6 +155,7 @@ function drawMini() {
       let q = unitsOf({ x: t.cx, z: t.cz });
       if (distance(q, P) < reach * 1.3) dot(q, 5, "#ffe08a", "box");
     }
+    for (let g of Waygate.list()) if (distance(g, P) < reach * 1.2) dot(g, 4.6, "#9fe8ff");
     dot(hubAt(dungeon), 6, "#7de7ff", "gem");
     for (let a of abysses)
       if (a.gate === Z.id) dot(hubAt(abyssGate), 7, "#d778ff", "gem");
@@ -162,7 +163,7 @@ function drawMini() {
     dot(crypt.exit, 5, "#7de7ff", "gem");
     if (P.chests[Z.id]) dot(crypt.chest, 6, "#ffd75e", "box");
   }
-  for (let a of activePeers()) if (a.d === P.d) dot(a, 5, "#5dffd8");
+  for (let a of activePeers()) if (a.d === P.d) dot(a, a.pa && a.pa === Crew.id() ? 6.5 : 5, a.pa && a.pa === Crew.id() ? "#ffd36e" : "#5dffd8");
   let goal = objective();
   if (goal) {
     let [x, y] = at(goal),
@@ -241,8 +242,9 @@ function drawAtlas() {
     c.fill();
     c.stroke();
   };
-  for (let p of activePeers()) man(p, "#5dffd8", 8);
-  man(P, "#ffffff", 11);
+  Waygate.mark(c, f);
+  for (let p of activePeers()) man(p, p.pa && p.pa === Crew.id() ? "#ffd36e" : "#5dffd8", 8);
+  Atlas13.me(c, f);
 }
 
 // 島の標高から生成した陰影図。読み込めない環境では簡易地図を使う。
@@ -320,10 +322,10 @@ function waypointPanel() {
         Math.ceil(distance(origin, q) / U) +
         " m</b>" + (opt.dens?Wild.hint(q):"")+
         button("unpin", "ピンを外す", "wide")
-      : "<p>地図の陸地をタップして、目的地にピンを立てます。地域名で転移先を選べます。</p>") +
+      : "<p>地図の陸地をタップして、目的地にピンを立てます。地域名で情報を見られます。</p>") +
     "<p>星灯台　" +
     P.beacons.length +
-    " / 8<br>◇ を押すと道案内、✦ は転移。6 m以内で開放。</p>" +
+    " / 8<br>押すと道案内。6 m以内で開放。</p>" +
     Frontier.list() +
     button("dens", opt.dens ? "魔物の分布を隠す" : "魔物の分布を表示", "wide") +
     (opt.dens

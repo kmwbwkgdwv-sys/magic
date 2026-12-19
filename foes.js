@@ -1,4 +1,6 @@
 "use strict";
+// ボスは討伐から約20分で復活する。手下も同じ。
+const BOSS_RESPAWN = 20 * 60 * 1000;
 // 魔物。部族・群れ・単体の行動、ボスの攻撃、予告の範囲をここで扱う。
 // 位置は「いちばん近い冒険者を追う」という同じ規則で各端末が計算する。
 let hazards = [],
@@ -29,7 +31,8 @@ function makeFoe(o) {
     range: r.range,
     speed: r.speed,
     size: r.size,
-    aggro: { tribe: 300, pack: 340, solo: 190, giant: 150 }[o.den] || 330,
+    // 近づかないと気づかない。v13 で半分ほどに狭めた。
+    aggro: { tribe: 170, pack: 190, solo: 130, giant: 110 }[o.den] || 180,
     delay: 24000,
     phase: (enemies.length * 1777) % 9000,
     flash: 0,
@@ -71,7 +74,7 @@ function populate() {
     return e;
   };
   if (P.d >= 0) {
-    let lv = Z.lv + 3,
+    let lv = Math.min(100, Z.lv + 3),
       hard = Z.abyss,
       o = hard
         ? { tough: 2.6, fierce: 1.6, delay: 240000 }
@@ -124,7 +127,8 @@ function populate() {
       lv: Math.min(100, Z.lv + (hard ? 10 : 5)),
       tough: hard ? 115 : 26 + Math.min(13, Z.lv * 0.5),
       fierce: hard ? 3.1 : 1.9,
-      delay: hard ? 300000 : 90000,
+      // 討伐から約20分で復活する。
+      delay: BOSS_RESPAWN,
       aggro: 0,
     });
     bossNow = b;
@@ -138,7 +142,7 @@ function populate() {
           kind: 0,
           minion: i < 2 ? 0.66 : 0.33,
           tough: 0.7,
-          delay: 600000,
+          delay: BOSS_RESPAWN,
           den: "guard",
           grp: -1,
         });
@@ -188,8 +192,9 @@ function rouse(e) {
     if (e.mode !== "wind") e.mode = "chase";
     return;
   }
+  // 群れでも、気づいた仲間の近くにいるものだけが加わる。
   for (let m of groups[e.grp] || [])
-    if (m.mode === "idle" || m.mode === "home") {
+    if ((m.mode === "idle" || m.mode === "home") && (m === e || Math.hypot(m.x - e.x, m.y - e.y) < 300)) {
       m.mode = "chase";
       m.cd = Math.max(m.cd, 0.5 + m.slot * 0.35);
     }
@@ -249,7 +254,7 @@ function shoot(e, ang, o = {}) {
   });
 }
 function strikeHero(h, k) {
-  return take(h.src.dmg * k, { ail: h.ail, low: h.low, lv: h.src.lv });
+  return take(h.src.dmg * k * gapTaken(h.src.lv), { ail: h.ail, low: h.low, lv: h.src.lv });
 }
 function updateHazards(dt, play) {
   for (let h of hazards) {
@@ -271,6 +276,7 @@ function updateHazards(dt, play) {
         let hit = strikeHero(h, h.k);
         if (hit && h.bind) hero.bind = h.bind;
       }
+      Tamer.hazard(h);
       h.then?.();
       h.next = clock + 500;
     } else if (h.done && h.life && play && clock >= h.next) {
@@ -298,6 +304,7 @@ function updateHazards(dt, play) {
     }
     s.x += s.vx * dt;
     s.y += s.vy * dt;
+    if (Tamer.shot(s)) s.life = 0;
     s.life -= dt;
     if (P.d >= 0 && !inCrypt(s.x, s.y)) s.life = 0;
     if (play && distance(s, P) < s.r + 11 && strikeHero(s, s.k) && !s.pierce)
@@ -309,6 +316,7 @@ function updateHazards(dt, play) {
 function prey() {
   let list = [];
   if (P.hp > 0 && !(hero.smoke > 0)) list.push(P);
+  list.push(...Tamer.prey());
   if (online) for (let a of activePeers()) if (a.d === P.d) list.push(a);
   return list;
 }
@@ -360,7 +368,7 @@ function updateFoes(t, dt, play) {
       e.dotTime -= dt;
       e.dotAcc = (e.dotAcc || 0) + dt;
       if (e.dotAcc >= 0.8) {
-        let n = Math.max(1, Math.round(e.dot * e.dotAcc));
+        let n = gapFixed(e.lv) ? 1 : Math.max(1, Math.round(e.dot * e.dotAcc));
         e.dotAcc = 0;
         if (ready()) {
           hurtEnemy(e, n);
@@ -459,7 +467,7 @@ function updateMob(e, t, dt, list, winding) {
     e.provoked = false;
     return 0;
   }
-  if (!near || d > 780 || (away > 900 && !e.minion && !e.raid && P.d < 0)) {
+  if (!near || d > 560 || (away > 700 && !e.minion && !e.raid && P.d < 0)) {
     e.mode = "home";
     return 0;
   }

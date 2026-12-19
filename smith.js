@@ -48,7 +48,7 @@ const Smith = (() => {
     return (
       '<div class="tools11">' +
       (count ? '<b class="down">破損 ' + count + "部位　効果停止中</b>" : "<small>武器は攻撃時、防具・装飾は被弾時に消耗</small>") +
-      button("anvil", town() ? "鍛冶屋へ" : "修理と帰還", "") +
+      button("anvil", town() ? "鍛冶屋へ" : "鍛冶屋は町にあります", "", !town()) +
       "</div>"
     );
   }
@@ -73,12 +73,10 @@ const Smith = (() => {
     show("smith");
     return true;
   }
+  // v13: 町へ戻る無料の転移はなくした。道案内だけを出す。
   function leave() {
     const t = townOf(P.shelter11) || townOf("mirte");
-    enterTown(t.id);
-    $("announce").hidden = true;
-    visit();
-    return true;
+    return deeds.townpin(t.id);
   }
   function retreat() {
     const t = townOf(P.shelter11) || townOf("mirte");
@@ -86,10 +84,8 @@ const Smith = (() => {
       wallet() +
       "<h3>町で装備を修理</h3><p>" +
       risk() +
-      "。魔石や装備は失いません。</p><p>今なら無料で町へ戻れます。" +
-      (P.d >= 0 ? "ダンジョンからは退出します。" : "") +
-      "</p>" +
-      button("home11", t.name + "に戻って鍛冶屋へ", "wide gold") +
+      "。魔石や装備は失いません。</p><p>鍛冶屋は町や村にあります。歩いて戻るか、町の転移陣を使ってください。</p>" +
+      button("home11", t.name + "へ道案内", "wide gold") +
       button("bye", "ここに残る", "wide")
     );
   }

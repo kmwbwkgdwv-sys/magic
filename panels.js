@@ -150,7 +150,7 @@ function stock() {
     );
   return stockList;
 }
-const shopPrice = (g) => Math.ceil(price(g) * (g.rank > 1 ? 3.2 : 1));
+const shopPrice = (g) => Math.ceil(price(g) * (g.rank > 1 ? 3.2 : 1) * 2.6);
 // 試着。鏡の中の自分だけが着替える。
 const tryButton = (key) => button("try:" + key, view2.trial === key ? "試着中" : "試着", view2.trial === key ? "chosen" : "");
 const mirror = '<div class="mirror8"><canvas id="mirror" width="300" height="420"></canvas><small id="mirrorText"></small></div>';
@@ -184,7 +184,9 @@ function tomeShelf() {
   let el = [3, 8, 4, 5, 7, 6, 2, 1, 8][z];
   return all.filter((t, i) => skills[t.skill].el === el || (i * 5 + z * 3) % 7 < 2);
 }
-const tomePrice = (t) => tomeRanks[t.rank].price + t.lv * (t.rank ? 90 : 30);
+// v13: 稼ぎに見合うよう、店の値段を上げた。
+const tomePrice = (t) => 2 * (tomeRanks[t.rank].price + t.lv * (t.rank ? 90 : 30));
+const innCost13 = () => 25 + P.lv * 7;
 Object.assign(pages, {
   menu: () =>
     "<b>Lv." +
@@ -203,11 +205,11 @@ Object.assign(pages, {
         ["log", "依頼帳" + (Object.keys(P.tasks).length ? "　" + Object.keys(P.tasks).length : "")],
         ["bag", "装備と所持品"],
         ["outer","外縁の探索・装備交換"],["forge","魔石工房"],["echoes",P.echo9.areas.length?"星の残響":"？？？"],
-        ["anvil", Temper.town()?"鍛冶屋で修理":"修理と帰還"],
+        ["anvil", Temper.town()?"鍛冶屋で修理":"鍛冶屋（町の中）"],
         ["skill", "スキル　" + P.sp + " SP"],
         ["status", "ステータス" + (P.ap ? "　+" + P.ap : "")],
         ["map", "全体マップ"],
-        ["towns", "町へ移動"],
+        ["towns", "町と転移陣"],["pets13", "仲間の魔物" + (P.pets13.length ? "　" + P.pets13.length : "")],["crew13", "パーティー"],
         ["book", "転職の書" + (P.books.length ? "　" + P.books.length + "冊" : "")],
         ["career", "転職の恩恵　" + careerPoints()],
         ["tree", "役職図鑑"],
@@ -345,7 +347,7 @@ Object.assign(pages, {
     return (
       "<p>25分ごとに、どこかの町へ魔物の群れが押し寄せます。3つの波をすべて退けると、金貨と経験値、装備、ときどき魔導書が手に入ります。制限時間は7分です。</p>" +
       (Raid.unlocked()
-        ? (live2.map((q) => row("<b class=down>⚔ " + q.town.name + "</b>" + sub("推奨 Lv." + q.lv + " ・ 残り " + Raid.clockText(q.end - now())), button("rush:" + q.town.id, "駆けつける", "gold"))).join("") ||
+        ? (live2.map((q) => row("<b class=down>⚔ " + q.town.name + "</b>" + sub("推奨 Lv." + q.lv + " ・ 残り " + Raid.clockText(q.end - now())), button("rush:" + q.town.id, "道案内", "gold"))).join("") ||
             "<p>いま襲われている町はありません。次の襲撃まで、およそ " + Math.ceil(Raid.nextIn() / 60000) + " 分。</p>") +
           button("bell", wait ? "警鐘はあと " + Math.ceil(wait / 60000) + " 分で鳴らせる" : "警鐘を鳴らし、ここで迎え撃つ　Lv." + (t.big || t.id === "mirte" ? clamp(P.lv, 5, 100) : zones[t.zone].lv + 4), "wide gold", !!wait)
         : "<p>まだ群れは動いていません。メインストーリーを進めるか、Lv.18になると始まります。</p>")
@@ -353,7 +355,7 @@ Object.assign(pages, {
   },
   // ---- 町の店 ----
   inn: () => {
-    let cost = 10 + P.lv * 3;
+    let cost = innCost13();
     return (
       wallet() +
       "<p>ひと晩ぐっすり眠ると、HP・魔力・満腹がすべて戻り、3分間HPの自然回復が3倍になります。</p>" +
@@ -580,7 +582,7 @@ Object.assign(pages, {
       let details = row(
         '<b style="color:' + g.color + '">' + g.name + "</b> × " + P.goods[g.id] + sub(g.text),
         button("use1:" + g.id, "使う", "gold") +
-          (["buff", "foe"].includes(g.type) ? button("tool:" + g.id, P.tool === g.id ? "登録中" : "ボタンに登録", P.tool === g.id ? "chosen" : "") : ""),
+          Belt.button(g.id),
       );
       let tiles = all
         .map((q) => button("tab:inspect:" + q.id, Artwork.item(q) + "<span>" + q.name + "</span><em>" + P.goods[q.id] + "</em>", q === g ? "picked7" : ""))
@@ -592,7 +594,7 @@ Object.assign(pages, {
         '</div><div class="focus7">' +
         details +
         "</div></div>" +
-        sub("道具を選ぶと効果を確認できます。戦闘中の回復薬・魔力薬・食べ物は、不足量に合わせて自動で選ばれます。")
+        sub("道具を選ぶと効果を確認できます。「セット」した品だけが、画面下の Z・X・C・V のボタンで使えます。")
       );
     }
     if (view2.bag === "mats")
@@ -645,13 +647,13 @@ Object.assign(pages, {
   },
   // ---- 移動 ----
   towns: () =>
-    "<p>一度訪れた町には、いつでも戻れます。</p>" +
+    "<p>町や村には<b>転移陣</b>があります。転移陣の上で魔石を使うと、一度訪れた町の転移陣へ飛べます。遠い町ほど上位の魔石が必要です。転移陣の外からは転移できません。</p>" +
     towns
       .map((t) => {
         let known = P.towns.includes(t.id);
         return row(
           "<b>" + (known ? t.name : "まだ訪れていない町") + "</b>" + sub(zones[t.zone].name + " Lv." + zones[t.zone].lv + "〜" + (known ? "<br>" + t.note : "")),
-          known ? button("town:" + t.id, "移動", "gold") : button("townpin:" + t.id, "道案内"),
+          button("townpin:" + t.id, "道案内"),
         );
       })
       .join(""),
@@ -668,9 +670,8 @@ Object.assign(pages, {
       (z.ail ? z.ail + "　" + ailHelp[z.ail] : "状態異常のない気候") +
       "</p>" +
       grid(
-        here.map((t) => button("town:" + t.id, t.name, "gold")).join("") +
-          button("portal", "聖堂の入口へ") +
-          a.map((a) => button("abyssgo:" + a.id, "超高難度「" + a.name + "」")).join(""),
+        here.map((t) => button("townpin:" + t.id, t.name + "へ道案内", "gold")).join("") +
+          button("portal", "聖堂の入口へ道案内"),
       ) +
       (rimByZone[z.id]?button("remote12:"+rimByZone[z.id].id,"外縁　"+rimByZone[z.id].name,"wide gold"):"")+
       z.enemies
@@ -683,7 +684,7 @@ Object.assign(pages, {
     '<p><a class="guide12" href="astraveil-v12-guide.html" target="_blank" rel="noopener">転職・魔物・シリーズの図鑑を別画面で開く ↗</a></p>'+
     "<b>◆ " +
     quest() +
-    "</b><h3>遠征と帰還</h3><p>力尽きると所持金の20％を失い、最後に訪れた町の宿屋に戻ります。端数は切り捨て。魔石・装備・書・レベル・経験値はそのままです。冒険メニューの「修理と帰還」からも安全に戻れます。</p><h3>鍛冶屋と耐久</h3><p>通常攻撃と攻撃スキルを出すたび武器が1消耗し、攻撃でHPを失うと防具・装飾が各1消耗します。耐久0で効果とセット効果が止まります。破損武器の代わりに素手で攻撃できます。どの町でも鍛冶屋でゴールドと選んだ魔石を支払うと全回復します。</p><h3>魔石の代用とシリーズ効果</h3><p>希少は翠の小魔石、英雄級は蒼の魔石、伝説は紫の大魔石が目安。1段階低い魔石で代用するたびに必要数が2倍になります。シリーズ効果は2点で30％、4点で65％、6点で100％。2点ずつ3種類を重ねることもできます。</p><h3>外縁の旅</h3><p>各地方の海側には8つの地域があります。まずはLv.15で西の琥珀の樹海へ。世界地図から地域名を選び、遺跡にピンを立てます。遺跡に近づくと転移が解放されます。地域ごとの印で欲しい部位を交換できます。</p><h3>薄着からの旅立ち</h3><p>冒険は肌着と木の剣から始まります。頭・胴・膝・靴・装飾・武器を替えると、そのまま見た目が変わり、仲間の画面にも映ります。強い装備には必要レベルがあり、専用武器は決まった職だけが持てます。</p>" +
+    "</b><h3>レベル差</h3><p>このゲームではレベル差がとても大事です。相手が3上なら与えるダメージは半分、6上で約10分の1、10以上上なら何をしても1ダメージです。格上ほど攻撃が外れやすく、受ける傷も深くなります（6上で約2.3倍、10上で4倍）。格下には少し強く出られますが、3下から経験値が減り、9下以下では5％しか入りません。魔物の名札の色が目安です（白＝互角、橙＝3上、赤＝6上、紫＝10上、灰＝6下）。</p><h3>スタミナ</h3><p>剣・短剣・拳甲・槍・斧・錬金槌の通常攻撃はスタミナを使います（1振り4〜13）。足りないと振れず、攻撃のあと0.8秒はスタミナの戻りが遅くなります。弓・杖・竪琴などの遠くから撃つ武器と技は使いません。回避は30使います。</p><h3>遠征と帰還</h3><p>力尽きると所持金の20％を失い、最後に訪れた町の宿屋に戻ります。端数は切り捨て。魔石・装備・書・レベル・経験値はそのままです。町へは歩いて戻るか、町の転移陣を使います。</p><h3>鍛冶屋と耐久</h3><p>通常攻撃と攻撃スキルを出すたび武器が1消耗し、攻撃でHPを失うと防具・装飾が各1消耗します。耐久0で効果とセット効果が止まります。破損武器の代わりに素手で攻撃できます。町の鍛冶屋でゴールドと選んだ魔石を支払うと全回復します。</p><h3>魔石の代用とシリーズ効果</h3><p>希少は翠の小魔石、英雄級は蒼の魔石、伝説は紫の大魔石が目安。1段階低い魔石で代用するたびに必要数が2倍になります。シリーズ効果は2点で30％、4点で65％、6点で100％。2点ずつ3種類を重ねることもできます。</p><h3>外縁の旅</h3><p>各地方の海側には8つの地域があります。まずはLv.15で西の琥珀の樹海へ。世界地図から地域名を選び、遺跡にピンを立てます。遺跡に着くと印がもらえます。地域ごとの印で欲しい部位を交換できます。</p><h3>薄着からの旅立ち</h3><p>冒険は肌着と木の剣から始まります。頭・胴・膝・靴・装飾・武器を替えると、そのまま見た目が変わり、仲間の画面にも映ります。強い装備には必要レベルがあり、専用武器は決まった職だけが持てます。</p>" +
     "<h3>詠唱</h3><p>強い魔法は、唱え終わるまで動けません。途中で一度でも攻撃を受けると失敗し、3秒間その技を使えません。魔力は減りません。同じボタンをもう一度押すと自分から中断できます。「詠唱時間の短縮」は英雄級と伝説の装備にごくまれに付きます。</p>" +
     "<h3>見切り</h3><p>敵の予告の中に立ち、攻撃が届く直前に通常攻撃を当てると、その攻撃を打ち消して大ダメージを与えます。縮む輪が内側の円に重なるころが合図です。連打の途中では決まりません。0.6秒ほど手を止めてから打ちます（間に合わないときは輪が灰色になります）。スタミナを14使い、同じ相手には4.5秒（大型は7秒、ボスは12秒）間をおかないと決まりません。ボスはひるまず、受けた一撃だけが消えます。</p>" +
     "<h3>魔導書</h3><p>読むと技や心得を覚えます。技は4つの枠に、心得は「秘伝枠」に入れて使います。どの職でも使えるものと、魔法系統（魔法使い・僧侶・召喚士・錬金術師・吟遊詩人の系譜）だけのもの、1つの職だけのものがあります。</p>" +
@@ -760,7 +761,8 @@ Object.assign(deeds, {
     hide();
     if (P.d < 0) aimQuest();
   },
-  town: (id) => (enterTown(id || "mirte"), true),
+  // v13: 町へは歩くか、転移陣で向かう。ここでは道案内だけ。
+  town: (id) => deeds.townpin(id || "mirte"),
   townpin: (id) => {
     let t = townOf(id);
     P.pin = unitsOf({ x: t.cx, z: t.cz });
@@ -770,14 +772,14 @@ Object.assign(deeds, {
     toast("町の方角にピンを立てました");
     return true;
   },
-  rush: (id) => (enterTown(id), true),
+  rush: (id) => deeds.townpin(id),
   bell: () => {
     let t = townOf(view2.town) || townOf("astria");
     if (Raid.ring(t)) hide();
     return true;
   },
   sleep: () => {
-    let cost = 10 + P.lv * 3;
+    let cost = innCost13();
     if (P.gold < cost) return;
     P.gold -= cost;
     P.hp = A.hp;
@@ -786,6 +788,7 @@ Object.assign(deeds, {
     hero.st = A.st;
     hero.ail = 0;
     P.buffs.feast = now() + 180000;
+    Tamer.rest();
     hide();
     sound("heal");
     toast("ぐっすり眠った。体が軽い！");

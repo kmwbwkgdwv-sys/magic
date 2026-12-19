@@ -140,10 +140,10 @@ const Journey12 = (() => {
       r.shrine +
       "</span></h3></div><div>" +
       button("direct12", "地図にピン") +
-      (fo ? button("warp12", "遺跡へ転移", "gold") : button("zone:" + r.zone, "近くの町へ", "gold")) +
+      button("zone:" + r.zone, "地方の情報", "gold") +
       "</div></div>" +
       "<p>" +
-      (fo ? "✦ 転移解放済み" : "遺跡の中心から8 m以内で転移を解放し、印を4個獲得。") +
+      (fo ? "✦ 遺跡に到達済み" : "遺跡の中心から8 m以内に着くと、印を4個獲得。") +
       "　魔物の弱点　" +
       elChip(r.weak) +
       "</p>" +
@@ -183,9 +183,9 @@ const Journey12 = (() => {
       "</div>" +
       '<div class="buy12"><div>' +
       (receipt ? '<b class="up">' + receipt + "</b> " : "") +
-      (fee || "必要 Lv." + needLv({ lv: r.lv, rank: outfit + 2 }) + " ・ 武器は現在の職に対応") +
+      (fee || (Temper.town() ? "必要 Lv." + needLv({ lv: r.lv, rank: outfit + 2 }) + " ・ 武器は現在の職に対応" : "交換は町や村の中でできます")) +
       "</div>" +
-      button("trade12", sel.name + "の" + choice + "　印 " + cost + " で交換", "gold", !!fee) +
+      button("trade12", sel.name + "の" + choice + "　印 " + cost + " で交換", "gold", !!fee || !Temper.town()) +
       "</div>" +
       "<h3>地域の依頼</h3>" +
       q.map(entry).join("") +
@@ -215,12 +215,9 @@ const Journey12 = (() => {
       toast(r.shrine + "にピンを立てました");
       return true;
     },
+    // v13: 遺跡への転移はなくなった。
     warp12() {
-      let r = rims12[chosen],
-        z = zones[r.zone];
-      if (!known(r)) return;
-      moveTo(r.zone, r.x - z.x, r.y - z.y);
-      return true;
+      return deeds.direct12();
     },
     pattern12(i) {
       outfit = +i;

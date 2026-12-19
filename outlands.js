@@ -61,7 +61,7 @@ const Outlands12 = (() => {
     P.tokens12[r.id] += 4;
     if (P.pin && distance(P.pin, r) < U * 9) delete P.pin;
     sound("quest");
-    toast(r.shrine + "を発見　転移解放・印 +4");
+    toast(r.shrine + "を発見　印 +4");
     save();
   }
   function adorn(o, e) {

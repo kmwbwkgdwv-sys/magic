@@ -244,7 +244,7 @@ const Raid = (() => {
     }
     if (!unlocked()) return "";
     let q = running().find((v) => v.lv <= P.lv + 14);
-    return q ? "⚔ " + q.town.name.split(" ").pop() + "が襲撃されている　Lv." + q.lv + "　駆けつける ›" : "";
+    return q ? "⚔ " + q.town.name.split(" ").pop() + "が襲撃されている　Lv." + q.lv + "　道案内 ›" : "";
   }
   return {
     tick, active, marching, felled, path, hud, running, ring: ring2, bellLeft, signal, unlocked, clockText,

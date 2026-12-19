@@ -2,11 +2,12 @@
 // 耐久は品物に付随する。旧セーブの未記録の値は新品。0 は必ず区別する。
 const Temper = (() => {
   const grades11 = [
-    { life: 120, fee: 15, stones: 1 },
-    { life: 165, fee: 45, stones: 2 },
-    { life: 220, fee: 110, stones: 4 },
-    { life: 285, fee: 245, stones: 7 },
-    { life: 360, fee: 480, stones: 11 },
+    // v13: 修理代を約2.7倍に。
+    { life: 120, fee: 40, stones: 1 },
+    { life: 165, fee: 120, stones: 2 },
+    { life: 220, fee: 300, stones: 4 },
+    { life: 285, fee: 650, stones: 7 },
+    { life: 360, fee: 1300, stones: 11 },
   ];
   const plan = (g) => grades11[g.rank] || grades11[0];
   const max = (g) => plan(g).life;

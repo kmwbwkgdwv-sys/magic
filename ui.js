@@ -266,6 +266,10 @@ function fill(el, v) {
 }
 function updateHUD() {
   Smith.hud();
+  Tamer.cards();
+  Crew.hud();
+  Crew.tick();
+  Layout13.ensure();
   let c = hero.chant;
   // 道具欄のすぐ上に出す。画面の大きさで高さが違うので、出すときに測る。
   if (c && $("chant").hidden)
@@ -427,36 +431,29 @@ function updateHUD() {
     );
   }
   dataText(pads.dodge.lastChild, hero.lock > 0 ? hero.lock.toFixed(1) : "");
-  const count = (type) =>
-    Object.values(goods).reduce(
-      (n, g) => n + (g.type === type ? P.goods[g.id] || 0 : 0),
-      0,
-    );
-  for (let [k, type, name] of [
-    ["hp", "heal", "HP薬"],
-    ["mp", "mana", "魔力薬"],
-    ["food", "food", "食事"],
-  ]) {
-    let n = count(type),
+  // v13: 道具のボタンは、自分でセットした品だけを使う。
+  for (let k of ["hp", "mp", "food", "tool"]) {
+    let id = P.belt13?.[k],
+      g = goods[id],
+      n = g ? P.goods[id] || 0 : 0,
       a = pads[k];
-    Artwork.quick(a, quickList(k).chosen);
-    dataText(a.children[2], name);
-    dataText(a.lastChild, n > 99 ? "99+" : "" + n);
+    if (g) Artwork.quick(a, g);
+    else if (a.dataset.image !== "") {
+      a.dataset.image = "";
+      a.children[1].innerHTML = "<strong>＋</strong>";
+      a.title = "未設定";
+    }
+    dataText(a.children[2], g ? g.name.slice(0, 4) : "未設定");
+    dataText(a.lastChild, g ? (n > 99 ? "99+" : "" + n) : "");
     a.classList.toggle("none", !n);
+    a.classList.toggle("unset13", !g);
     a.classList.toggle(
       "call",
-      n > 0 &&
-        { hp: P.hp / A.hp < 0.35, mp: P.mp / A.mp < 0.2, food: P.food < 25 }[k],
+      n > 0 && !!g && { heal: P.hp / A.hp < 0.35, mana: P.mp / A.mp < 0.2, food: P.food < 25 }[g.type],
     );
   }
-  if (hero.sip > 0) dataText(pads.hp.children[2], hero.sip.toFixed(1) + "秒");
+  if (hero.sip > 0 && goods[P.belt13?.hp]?.type === "heal") dataText(pads.hp.children[2], hero.sip.toFixed(1) + "秒");
   pads.hp.classList.toggle("dry", hero.sip > 0);
-  let g = goods[P.tool];
-  Artwork.quick(pads.tool, g);
-  pads.tool.children[1].style.color = g.color;
-  dataText(pads.tool.children[2], g.name.slice(0, 4));
-  dataText(pads.tool.lastChild, "" + (P.goods[P.tool] || 0));
-  pads.tool.classList.toggle("none", !P.goods[P.tool]);
 }
 const main = document.querySelector("main");
 const safeText = (s) =>
@@ -494,6 +491,23 @@ const sub = (s) => "<br><small>" + s + "</small>",
         )
         .join(""),
     );
+// 討伐したボスが戻るまでの時間。自分で倒した記録から出す。
+// ボスとのレベル差の注意書き。
+const gapWarn13 = (lv) => {
+  let g = lv - P.lv;
+  return g >= 10
+    ? '<div class="warn">今のレベルではボスに1ダメージしか与えられず、受ける傷は4倍以上です（10以上の格上）。</div>'
+    : g >= 6
+      ? '<div class="warn">ボスはかなりの格上です。与えるダメージは約10分の1以下、受ける傷は2倍以上になります。</div>'
+      : g >= 3
+        ? '<div class="warn">ボスは格上です。与えるダメージが半分以下になります。</div>'
+        : "";
+};
+const bossWait13 = (id) => {
+  let t = P.bossT13?.[id],
+    left = t ? t + BOSS_RESPAWN - now() : 0;
+  return left > 0 ? '<p class="down">ボスは討伐済み。あと約 ' + Math.ceil(left / 60000) + " 分で復活します。</p>" : "";
+};
 const headings = {
   menu: "冒険メニュー",
   bag: "装備と所持品",
@@ -517,7 +531,7 @@ const headings = {
   tailor: "仕立屋",
   career: "転職の恩恵",
   log: "依頼帳",
-  towns: "町へ移動",
+  towns: "町と転移陣",
   talk: "会話",
   scene: "会話",
   elder: "村長 ガルド",
@@ -1019,18 +1033,8 @@ const pages = {
           : sub(
               "競売はワールドの冒険者どうしの仕組みなので、マルチプレイで使えます。",
             ))
-      : "<p>転職の書はまだ持っていません。</p><p>魔物がごくまれに落とすほか、超高難度の迷宮を踏破すると必ず手に入ります。</p>" +
-        abysses
-          .map((a) =>
-            row(
-              "<b>" +
-                a.name +
-                "</b>" +
-                sub(zones[a.gate].name + "の南西 ・ 推奨 Lv." + a.lv),
-              button("abyssgo:" + a.id, "入口へ"),
-            ),
-          )
-          .join(""),
+      : "<p>転職の書はまだ持っていません。</p><p>魔物がごくまれに落とすほか、超高難度の迷宮を踏破すると必ず手に入ります。迷宮の場所は、各地を歩いて探してください。</p>",
+
   usebook: () => {
     let b = P.books.find((b) => b.k === view2.book),
       l = lines[b?.l];
@@ -1180,7 +1184,7 @@ const pages = {
     );
   },
   map: () =>
-    '<div class="split wide-map"><div class="atlas"><canvas id="atlas" width="1200" height="1200"></canvas>' +
+    '<div class="split wide-map"><div class="atlas"><div class="atlas13in"><canvas id="atlas" width="1200" height="1200"></canvas>' +
     (!Journey12.details()?Journey12.pins():
     abysses
       .map((a) =>
@@ -1199,7 +1203,7 @@ const pages = {
     Frontier.buttons() +
     towns
       .map((t) =>
-        button("town:" + t.id, "⌂", "deep town8").replace(
+        button("townpin:" + t.id, "⌂", "deep town8").replace(
           "<button",
           '<button title="' +
             t.name +
@@ -1209,18 +1213,20 @@ const pages = {
             (50 + (t.cx * U * 100) / SPAN).toFixed(2) +
             "%;top:" +
             (50 + (t.cz * U * 100) / SPAN).toFixed(2) +
-            '%"' +
-            (P.towns.includes(t.id) ? "" : " disabled"),
+            '%"',
         ),
       )
       .join("") ) +
+    Atlas13.extra() +
+    "</div>" +
+    Atlas13.controls() +
     "</div><div>" +
     Journey12.controls() +
     waypointPanel() +
     sub(
-      '白い丸が自分、<span style="color:#7de7ff">水色</span>が地下聖堂、<span style="color:#d778ff">紫</span>が超高難度の迷宮、<span style="color:#5dffd8">緑</span>が仲間、⌂が訪れた町。地域名を押すと移動できます。',
+      '矢印が自分、<span style="color:#7de7ff">水色</span>が地下聖堂、<span style="color:#d778ff">紫</span>が超高難度の迷宮、<span style="color:#5dffd8">緑</span>が仲間、⌂は町（押すと道案内）、<span style="color:#9fe8ff">◎</span>は転移陣。転移は町の転移陣からだけできます。',
     ) +
-    button("towns", "町の一覧から移動", "wide") +
+    button("towns", "町と転移陣の一覧", "wide") +
     "</div></div>",
   gate: () =>
     "<h3>" +
@@ -1230,7 +1236,10 @@ const pages = {
     "（Lv." +
     Math.min(100, Z.lv + 5) +
     "）は、近づくまで戦いが始まりません。</p>" +
+    row("推奨", "Lv." + (Math.min(100, Z.lv + 5) - 2) + " 以上") +
+    gapWarn13(Math.min(100, Z.lv + 5)) +
     row("弱点", elChip(Z.weak[4])) +
+    bossWait13(Z.id) +
     "<p>ボスの限定セット装備 30%　／　踏破の宝箱 100%</p>" +
     button("inside", "聖堂に入る", "wide gold"),
   abyss: () => {
@@ -1244,12 +1253,11 @@ const pages = {
       "（Lv." +
       Math.min(100, a.lv + 10) +
       "）が待ちます。深淵の中では回復薬の効果が半分になります。</p>" +
-      row("推奨", "Lv." + a.lv + " 以上と回復薬") +
+      row("推奨", "Lv." + (Math.min(100, a.lv + 10) - 2) + " 以上と回復薬") +
       row("ボスの弱点", elChip(a.weak[4])) +
+      bossWait13(a.id) +
       "<p><b>踏破の宝箱から、必ず転職の書が手に入ります。</b><br>レア 75%　ユニーク 20%　レジェンダリー 5%</p>" +
-      (P.lv < a.lv - 10
-        ? '<div class="warn">今のレベルでは、かすり傷でも致命傷になります。</div>'
-        : "") +
+      gapWarn13(Math.min(100, a.lv + 10)) +
       button("dive:" + a.id, "挑戦する", "wide gold")
     );
   },
@@ -1315,7 +1323,8 @@ const pages = {
                     "×5",
                     "",
                     P.gold < goodPrice(g.id) * 5,
-                  ),
+                  ) +
+                  Belt.button(g.id),
               ),
             )
             .join(""))
@@ -1383,6 +1392,7 @@ const pages = {
         "Spotifyなどの再生中はオンを推奨。同時再生はOSとブラウザに依存します。",
       ) +
       button("test", "音を確認", "wide") +
+      Layout13.section() +
       "<h3>不具合の記録</h3>" +
       (Guard.count()
         ? sub(
@@ -1414,10 +1424,17 @@ function promoteBlock(j) {
   return "";
 }
 let selected = -1;
+// 店・鍛冶屋・転職・宿などは、町や村の中でしか使えない。
+const townPages13 = new Set(["shop", "smith", "tomes", "inn", "tavern", "trade", "guild", "tailor", "job", "confirm", "forge", "auction", "sellbook", "usebook", "retreat11", "waygate"]);
+const townDeeds13 = new Set(["sell", "buy", "selltome", "buytome", "dumpbook", "listbook", "openbook", "usebook", "sleep", "rumor", "good", "mat", "f9", "trade12", "pay11", "estimate", "anvil", "dumpall", "sellall", "dumpgear", "mats13"]);
 function show(p, preserve = false) {
   if (!P) return;
   if (P.hp <= 0) return Temper.rescue();
   if (!pages[p]) return;
+  if (townPages13.has(p) && !Temper.town() && !(p === "waygate" && Waygate.here())) {
+    view2.away13 = p;
+    p = "away13";
+  }
   if (hero.chant) Arcana.stop("");
   if (p !== "smith" && page==="smith") Smith.reset();
   if (p !== page) view2.trial = null;
@@ -1465,7 +1482,10 @@ function show(p, preserve = false) {
   try {
     main.innerHTML = pages[p]();
     main.scrollTop = scroll;
-    if (p === "map") drawAtlas();
+    if (p === "map") {
+      drawAtlas();
+      Atlas13.apply(preserve);
+    }
   } catch (err) {
     console.error(err);
     Guard.note(err, "page " + p);
@@ -1528,12 +1548,29 @@ const deeds = {
   },
   preview: (i) => ((selected = +i), show("confirm"), true),
   zone: (i) => ((selected = +i), show("travel"), true),
-  warp: () => (moveTo(selected), true),
-  portal: () => (moveTo(selected, dungeon.x, dungeon.y + 54), true),
-  abyssgo: (i) => (
-    moveTo(abysses[+i - 9].gate, abyssGate.x, abyssGate.y + 70),
-    true
-  ),
+  // v13: 転移は町の転移陣だけ。地図からは道案内（ピン）だけを置く。
+  warp: () => {
+    let z = zones[selected];
+    P.pin = { x: z.x + home.x, y: z.y + home.y };
+    save();
+    hide();
+    if (P.d < 0) aimQuest();
+    toast(z.name + "にピンを立てました");
+    return true;
+  },
+  portal: () => {
+    let z = zones[selected];
+    P.pin = { x: z.x + dungeon.x, y: z.y + dungeon.y };
+    save();
+    hide();
+    if (P.d < 0) aimQuest();
+    toast(dungeons[z.id] + "の入口にピンを立てました");
+    return true;
+  },
+  abyssgo: () => {
+    toast("超高難度の迷宮の場所は、自分で探してください");
+    return true;
+  },
   inside: () => (moveTo(Z.id, crypt.entry.x, crypt.entry.y, true), true),
   dive: (i) => (moveTo(+i, crypt.entry.x, crypt.entry.y, true), true),
   outside: () => {
@@ -1673,9 +1710,7 @@ const deeds = {
     if (["foe"].includes(goods[id].type)) hide();
     useGood(id);
   },
-  tool: (id) => {
-    P.tool = id;
-  },
+  tool: (id) => Belt.set(id),
   dumpgear: (rank) => {
     let out = P.items.filter((g) => g.rank <= +rank && !g.gift && g.sig === undefined && !g.plus && !Temper.broken(g)),
       sum = out.reduce((n, g) => n + sellPrice(g), 0);
@@ -1694,9 +1729,8 @@ const deeds = {
     if (P.gold < cost) return;
     P.gold -= cost;
     giveGood(id, +n);
-    if (["buff", "foe"].includes(goods[id].type) && !P.goods[P.tool])
-      P.tool = id;
     sound("coin");
+    toast(goods[id].name + "を買いました。鞄の「道具」でボタンにセットできます");
   },
   low: () => {
     opt.low = true;
@@ -1755,6 +1789,10 @@ main.onclick = (e) => {
   if (!b || b.disabled || !b.dataset.do) return;
   let [k, ...args] = b.dataset.do.split(":");
   if (!["dumpbook", "selltome", "sell"].includes(k)) view2.dump = null;
+  if (townDeeds13.has(k) && !Temper.town()) {
+    toast("町や村の中でしか使えません");
+    return;
+  }
   if (k !== "reroot") view2.again = false;
   // 同じ名前の処理がある行き先より、処理を優先する。
   if (deeds[k]) {
@@ -1871,7 +1909,7 @@ function step(ms, dt) {
     update(dt);
     flushDamage();
   });
-  if (!page || borrowed || openWorld.includes(page) || ms - lastBehind > 200) {
+  if (!page || online || borrowed || openWorld.includes(page) || ms - lastBehind > 200) {
     lastBehind = ms;
     guarded("draw", () => drawGame(ms / 1000, dt));
   }

@@ -100,7 +100,7 @@
         "slots": {
           ".read": "auth != null && $room.matches(/^[A-Z0-9_-]{1,18}$/)",
           "$slot": {
-            ".validate": "newData.hasChild('out') || (newData.hasChildren(['name','lv','x','y','d','dir','jump','swing','job','at','uid','sid','wt','el','body','angle','aim','pitch','moving','z','vy','vx','vz','lean','duck','stance','kneel','roll','clip','seq','phase','life','land','impact','wet','dust','mud','sweat','jid','fit','sp','sn','sx','sy','mel','rb']) && ($slot === '0' || newData.parent().child('0/uid').val() !== auth.uid || newData.parent().child('0/at').val() <= now - 45000) && ($slot === '1' || newData.parent().child('1/uid').val() !== auth.uid || newData.parent().child('1/at').val() <= now - 45000) && ($slot === '2' || newData.parent().child('2/uid').val() !== auth.uid || newData.parent().child('2/at').val() <= now - 45000) && ($slot === '3' || newData.parent().child('3/uid').val() !== auth.uid || newData.parent().child('3/at').val() <= now - 45000) && ($slot === '4' || newData.parent().child('4/uid').val() !== auth.uid || newData.parent().child('4/at').val() <= now - 45000) && ($slot === '5' || newData.parent().child('5/uid').val() !== auth.uid || newData.parent().child('5/at').val() <= now - 45000) && ($slot === '6' || newData.parent().child('6/uid').val() !== auth.uid || newData.parent().child('6/at').val() <= now - 45000) && ($slot === '7' || newData.parent().child('7/uid').val() !== auth.uid || newData.parent().child('7/at').val() <= now - 45000))",
+            ".validate": "newData.hasChild('out') || (newData.hasChildren(['name','lv','x','y','d','dir','jump','swing','job','at','uid','sid','wt','el','body','angle','aim','pitch','moving','z','vy','vx','vz','lean','duck','stance','kneel','roll','clip','seq','phase','life','land','impact','wet','dust','mud','sweat','jid','fit','sp','sn','sx','sy','mel','rb','hp','pa','iv','pt']) && ($slot === '0' || newData.parent().child('0/uid').val() !== auth.uid || newData.parent().child('0/at').val() <= now - 45000) && ($slot === '1' || newData.parent().child('1/uid').val() !== auth.uid || newData.parent().child('1/at').val() <= now - 45000) && ($slot === '2' || newData.parent().child('2/uid').val() !== auth.uid || newData.parent().child('2/at').val() <= now - 45000) && ($slot === '3' || newData.parent().child('3/uid').val() !== auth.uid || newData.parent().child('3/at').val() <= now - 45000) && ($slot === '4' || newData.parent().child('4/uid').val() !== auth.uid || newData.parent().child('4/at').val() <= now - 45000) && ($slot === '5' || newData.parent().child('5/uid').val() !== auth.uid || newData.parent().child('5/at').val() <= now - 45000) && ($slot === '6' || newData.parent().child('6/uid').val() !== auth.uid || newData.parent().child('6/at').val() <= now - 45000) && ($slot === '7' || newData.parent().child('7/uid').val() !== auth.uid || newData.parent().child('7/at').val() <= now - 45000))",
             "name": {
               ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 12"
             },
@@ -242,6 +242,18 @@
             },
             "rb": {
               ".validate": "newData.isString() && (newData.val() === '' || newData.val().matches(/^[0-9]{1,2}[.][0-9]{1,3}[.][0-9a-z]{1,10}$/))"
+            },
+            "hp": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100 && newData.val() % 1 === 0"
+            },
+            "pa": {
+              ".validate": "newData.isString() && newData.val().matches(/^([0-9a-z]{4,12})?$/)"
+            },
+            "iv": {
+              ".validate": "newData.isString() && newData.val().matches(/^([-0-9A-Za-z_]{20}[.][0-9a-z]{4,12})?$/)"
+            },
+            "pt": {
+              ".validate": "newData.isString() && newData.val().matches(/^([0-9]{1,2}[.][0-3][.][a-z][.][0-9]{1,3}[.][0-9x]{1,2}(_[0-9]{1,2}[.][0-3][.][a-z][.][0-9]{1,3}[.][0-9x]{1,2})?)?$/)"
             },
             "$other": {
               ".validate": false

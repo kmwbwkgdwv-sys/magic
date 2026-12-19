@@ -204,6 +204,7 @@ function prepare() {
   createWoods();
   settlement();
   Frontier.setup();
+  Waygate.setup();
   Outlands12.setup();
   camps();
   catacomb();
@@ -2014,8 +2015,10 @@ function render(t, dt, title = false) {
     } else if (treasure.visible)
       tag(treasure.position, "踏破の宝箱", "#ffe8ae", 1.76);
     if (!inside) Frontier.draw(p, t);
+    if (!inside) Waygate.draw(p, t);
     if (!inside) Outlands12.draw(p,t);
     drawFoes(p, t, dt);
+    Tamer.draw(p, t, dt);
     drawPeers(p, t, dt);
     drawHazards();
     drawShots();

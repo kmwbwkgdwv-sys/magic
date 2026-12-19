@@ -229,7 +229,7 @@ const Combat = (() => {
         if (v) fly(P, "+" + v, "#91ffba", 23);
       }
       if (s.kind === 2) stun(e, 2.6);
-      if (s.kind === 8) ignite(e, dealt * 1.1, 5);
+      if (s.kind === 8) ignite(e, dealt * 1.1, 5, true);
       if (s.kind === 9) e.brk = 7;
     }
     const pulse = () => {

@@ -1,5 +1,5 @@
 "use strict";
-// 外周の星灯台。各地点は接近時に一度だけ開放し、その後は地図から転移可能。
+// 外周の星灯台。各地点は接近時に一度だけ開放する（v13 から転移はしない）。
 const Frontier = (() => {
   const fixtures = [];
   function setup() {
@@ -97,7 +97,7 @@ const Frontier = (() => {
       sound("clear");
       announce(
         "星灯台を開放　" + b.name,
-        "転移可能　＋250 G　" + zones[b.id].mat + " ×3",
+        "開放　＋250 G　" + zones[b.id].mat + " ×3",
         "#9fffe7",
       );
       save();
@@ -142,11 +142,7 @@ const Frontier = (() => {
   function select(id) {
     const b = beacons.find((q) => q.id === id);
     if (!b) return;
-    if (P.beacons.includes(id)) {
-      delete P.pin;
-      moveTo(id, b.x - zones[id].x, b.y - zones[id].y + 24);
-      return;
-    }
+    // v13: 星灯台からの転移はなくなった（転移は町の転移陣だけ）。
     P.pin = { x: b.x, y: b.y };
     save();
     hide();

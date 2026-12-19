@@ -66,6 +66,7 @@ const Party = (() => {
       dust: n(s?.dust),
       mud: n(s?.mud),
       sweat: n(s?.sweat),
+      ...(typeof Crew !== "undefined" ? Crew.fields(p) : { hp: 100, pa: "", iv: "", pt: "" }),
     };
   }
   function receive(v) {
@@ -182,5 +183,5 @@ const Party = (() => {
     if (m.life) m.phase = clamp(m.phase + Math.max(0, time - v.at) / 1000 / m.life, 0, 1);
     return m;
   }
-  return { position, claim, receive, connection, lost, release, sample };
+  return { position, claim, receive, connection, lost, release, sample, id: () => sid };
 })();

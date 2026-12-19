@@ -999,7 +999,7 @@ function drawFoes(p, t, dt) {
           e.lv +
           " " +
           e.name,
-        e.freeze > 0 ? "#86f9ff" : e.lv > P.lv + 8 ? "#ff9a8a" : "#fff4e1",
+        e.freeze > 0 ? "#86f9ff" : gapColor(e.lv),
         top,
         dist < 9 ? 13 : 11,
         Math.max(0, infoHP(e) - e.pending) / e.max,
