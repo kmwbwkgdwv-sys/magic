@@ -135,7 +135,8 @@ const Community14 = (() => {
     const muted = !!page || hero.fight > 0 || P.hp <= 0,
       last = messages.at(-1);
     button14.hidden = !!page;
-    let caption = "チャット" + (last?.at > seen ? " •" : "") + (!muted && Exchange14.requests() ? "　交換 ●" : "");
+    // v15.1: 近くの冒険者との交換はなくした。
+    let caption = "チャット" + (last?.at > seen ? " •" : "");
     if (button14.textContent !== caption) button14.textContent = caption;
     banner.hidden = muted || !last || now() - last.at > 5500;
     if (!banner.hidden) banner.textContent = last.name + "　" + last.text;
@@ -144,7 +145,6 @@ const Community14 = (() => {
   const nav = () =>
     '<div class="bag14">' +
     button("chat14", "チャット") +
-    button("deals14", "交換" + (Exchange14.requests() ? " ●" : "")) +
     button("ranking14", "順位") +
     button("crew13", "パーティー") +
     "</div>";

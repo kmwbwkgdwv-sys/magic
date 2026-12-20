@@ -30,6 +30,7 @@ const Aurora145 = (() => {
     bye: "M12 12L36 36M12 36L36 12M24 3A21 21 0 1 1 23.99 3",
     leave: "M21 7H9V41H21 M30 13L41 24L30 35M17 24H40",
     market146: "M24 6V40M13 41H35M10 13H38M10 13L4 27H16ZM38 13L32 27H44Z M24 6A2 2 0 1 1 23.9 6",
+    post151: "M6 12H42V37H6Z M6 12L24 27L42 12 M6 37L19 23 M42 37L29 23",
   };
   const mark = (k) =>
     `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.45" stroke-linejoin="round" stroke-linecap="round"><path d="${glyph[k]}"/></svg>`;
@@ -51,6 +52,7 @@ const Aurora145 = (() => {
       ["outer", "外縁の探索"],
       ["echoes", P.echo9.areas.length ? "星の残響" : "？？？"],
       ["guide", "手引き"],
+      ["post151", "お問い合わせ"],
       ...(online ? [["social14", "交流・順位"]] : []),
     ];
     const boosted = P.buffs.xp145 > now();
@@ -67,5 +69,11 @@ const Aurora145 = (() => {
        <button data-do="leave">${mark("leave")}保存して終了</button></div>
    </div>`;
   }
+  // v15.1: 冒険メニューから、そのままお問い合わせ・バグ報告を送れる。
+  deeds.post151 = () => {
+    hide();
+    Post150.open();
+    return true;
+  };
   return { menu };
 })();

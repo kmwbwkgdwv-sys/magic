@@ -128,7 +128,7 @@ function content(y){
  function quests(test){
   for(const q of d.quests.filter(q=>test(q.gain))){questPlace(q);end+=link("q"+q.id,"依頼報酬 ・ Lv."+q.lv)}
  }
- const trades="同じ品を持つプレイヤーがいれば、マルチの競売所や直接交換でも入手できます。";
+ const trades="同じ品を持つプレイヤーがいれば、マルチの競売所でも入手できます。";
  const stats=t=>fact("Lv."+(t.grow?60:t.lv)+" の性能例",t.stat);
  if(y.id==="bell"){merchants("shop");return fact("道具屋 ・ 特殊","500 Gで3回分。討伐したボスの再出現待ちを解消します。")}
  switch(k){
@@ -281,22 +281,27 @@ $("guide").onclick=e=>{
  if(related||window.scrollY>150)$("detail").scrollIntoView({block:"start"})
 };
 async function binding(){
+ // v15.1: 受取人は引き継ぎコードだけで決める。ワールドは問わず、あとから別の人に変えられる。
  const dest=await admin.read("recipient150");
- $("status").textContent=dest?"登録済み ・ "+dest.room+"　この登録は固定されています。":"受取人は未登録です。";
- $("binding").hidden=!!dest
+ $("status").textContent=dest?"いまの受取人："+(dest.name?"「"+dest.name+"」":"登録済みの冒険者")+(dest.at?"（"+new Date(dest.at).toLocaleString("ja-JP")+" に設定）":"")+"。別の人に変えるときは、下に新しい引き継ぎコードを入れてください。":"受取人はまだ決まっていません。";
+ $("binding").hidden=false
 }
 $("binding").onsubmit=async e=>{
  e.preventDefault();const f=e.currentTarget,b=f.querySelector("button"),out=f.querySelector("output");
- b.disabled=true;
+ b.disabled=true;out.textContent="確認中…";
  try{
-  const room=$("world").value.trim().toUpperCase(),code=$("code").value;$("code").value="";
-  if(!Post150.roomOK(room))throw Error("ワールドIDを確認してください。");
+  const code=$("code").value;$("code").value="";
   const target=await Post150.login("verify",code);
-  let profile;
-  try{profile=JSON.parse(await target.read("chars/"+target.who+"/"+room)||"null")}finally{await target.f.signOut(target.auth)}
-  if(!profile)throw Error("このワールドにセーブがありません。");
-  if(!confirm(profile.name+"（"+room+"）に固定します。一度登録すると変更できません。登録しますか？"))return;
-  await admin.f.set(admin.ref("recipient150"),{uid:target.who,room});await binding()
+  let name="";
+  try{
+   for(const w of ["ASTRA"]){
+    let d=null;try{d=JSON.parse(await target.read("chars/"+target.who+"/"+w)||"null")}catch{}
+    if(d?.name){name=String(d.name).slice(0,12);break}
+   }
+  }finally{await target.f.signOut(target.auth)}
+  if(!confirm((name?"「"+name+"」":"この引き継ぎコードの冒険者")+"を受取人にしますか？\n情報料と問い合わせのゴールドは、この人がマルチプレイで遊んでいるときに所持金へ入ります。")){out.textContent="";return}
+  const v={uid:target.who,at:admin.f.serverTimestamp()};if(name)v.name=name;
+  await admin.f.set(admin.ref("recipient150"),v);out.textContent="受取人を設定しました。";await binding()
  }catch(err){out.textContent=Post150.error(err)}finally{b.disabled=false}
 };
 let unanswered=false;

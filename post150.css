@@ -26,3 +26,16 @@
 .letters150 summary{cursor:pointer;color:#f6d797}
 .letters150 button:disabled,#post150 button:disabled{opacity:.5}
 
+/* v15.1: ひとつにまとめたお問い合わせ窓口 */
+#post150 .who151{padding:9px 12px;border:1px solid #3d5474;border-radius:9px;background:#0e1d31;color:#ffe9be}
+#post150 .who151 small{display:block}
+#post150 .kinds151{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#post150 .kinds151 label{position:relative}
+#post150 .kinds151 input{position:absolute;opacity:0;width:1px;height:1px}
+#post150 .kinds151 span{display:block;text-align:center;padding:9px;border:1px solid #47617d;border-radius:8px;background:#0b1a2c;color:#c9d6e8;font-weight:600}
+#post150 .kinds151 input:checked+span{border-color:#e0b96a;background:#2a2412;color:#ffe3a6}
+#post150 .kinds151 input:focus-visible+span{outline:2px solid #ffd27a}
+#post150 .row151{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#post150 .hint151{margin:14px 18px 0;padding:11px 13px;border:1px solid #3d5474;border-radius:9px;background:#0e1d31;color:#ffe9be;line-height:1.6}
+@media (max-width:560px){#post150 .row151{grid-template-columns:1fr}}
+#post150 form{width:auto;max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;background:none;text-align:left}

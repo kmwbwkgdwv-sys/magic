@@ -87,6 +87,7 @@ const Passport14 = (() => {
     login,
     display,
     toggle: () => change(mode === "new" ? "restore" : "new"),
+    restore: () => change("restore"),
     clear: () => {
       $("restore14").value = "";
       $("pass").value = "";

@@ -54,7 +54,7 @@ const Post150=(()=>{
    return '<article><b>'+esc(t.type)+'　'+esc(t.name)+' ・ '+esc(t.room)+'　'+Number(t.amount).toLocaleString()+' G</b><br>'+message(t)+Object.values(t.answers||{}).map(a=>'<details open><summary>運営からの返信</summary>'+message(a)+'</details>').join("")+'</article>'
  }
  // 受取人以外には台帳の一覧も登録先も公開しない。
- let busy=false, checked="",mine=false;
+ let busy=false, checked="",checkedAt=0,mine=false;
  function queue(amount,topic){
    if(!configured())return null;
    const id=crypto.randomUUID?.().replaceAll("-","")||Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");
@@ -75,10 +75,11 @@ const Post150=(()=>{
     }
     if(pending.length)await saveNow();
     if(!online||exiting)return;
-    if(checked!==uid+"/"+room){
+    // v15.1: 受取人は引き継ぎコード（アカウント）で決まり、どのワールドで遊んでいても受け取れる。
+    if(checked!==uid||Date.now()-checkedAt>600000){
      let r;
      try{r=await c.read("recipient150")}catch(e){if(!String(e).toLowerCase().includes("permission"))return}
-     mine=r?.uid===uid&&r?.room===room;checked=uid+"/"+room
+     mine=r?.uid===uid;checked=uid;checkedAt=Date.now()
     }
     if(!mine)return;
     const snap=await fb.get(fb.query(c.ref("fees150"),fb.orderByChild("paid"),fb.equalTo(false),fb.limitToFirst(25)));
@@ -96,77 +97,80 @@ const Post150=(()=>{
     if(snap.exists())updateHUD();
    }catch{}finally{busy=false}
  }
- function title(){
-   const modal=document.createElement("dialog");modal.id="post150";document.body.append(modal);
-   modal.innerHTML='<header>星の便り　／　お問い合わせ<button id="postClose" type="button">閉じる</button></header>'+
-   '<form id="identify150"><label>冒険データ<select id="mode150"><option value="solo">ソロ ・ この端末</option><option value="member">マルチプレイ ・ 引き継ぎコード</option></select></label>'+
-   '<section id="member150" hidden><input placeholder="ワールド ID" value="ASTRA" maxlength="18" id="world150" aria-label="ワールドID"><input type="password" id="code150" autocomplete="off" placeholder="引き継ぎコード" aria-label="引き継ぎコード"></section>'+
-   '<small>1通につき100 G以上が必要です。返信の確認は無料です。ソロの返信は同じ端末とブラウザでご覧ください。</small><button type="submit">問い合わせ・返信履歴を開く</button><output></output></form>'+
-   '<form id="send150" hidden><b id="bank150"></b><select aria-label="種類" id="type150"><option>お問い合わせ</option><option>バグ報告</option></select>'+
-   '<textarea id="note150" rows="3" maxlength="1600" placeholder="内容を入力してください。引き継ぎコードや個人情報は書かないでください。" aria-label="内容"></textarea>'+
-   '<label>画像を添付<input id="pic150" type="file" accept="image/*"></label><label>支払う合計ゴールド（最低100 G）<input id="sum150" type="number" min="100" step="1" required value="100"></label>'+
-   '<small>本文と画像は運営に届きます。送信後の取り消しはできません。</small><button type="submit">金額を確認して送信</button><output></output><button type="button" id="reload150">自分への返信を更新</button></form><section class="letters150" id="mail150"></section>';
-   const gate=$("identify150"),form=$("send150"),list=$("mail150");
-   let session=null,locked=false;
-   function setLock(on){locked=on;for(const b of modal.querySelectorAll("button,input,textarea,select"))b.disabled=on}
+ // v15.1: お問い合わせは1つの窓口にまとめた。引き継ぎコードも、ソロとマルチの選択も要らない。
+ // 送り主はこの端末の匿名アカウントで、返信はこの端末に届く。支払いは、今遊んでいる冒険者の所持金から。
+ let modal=null,session=null,stopWatch=null,locked=false;
+ const kinds=["お問い合わせ","バグ報告"];
+ function build(){
+   modal=document.createElement("dialog");modal.id="post150";document.body.append(modal);
+   modal.innerHTML='<header>星の便り　／　お問い合わせ・バグ報告<button id="postClose" type="button">閉じる</button></header>'+
+   '<form id="send150"><div class="who151" id="bank150"></div>'+
+   '<div class="kinds151" role="radiogroup" aria-label="種類">'+kinds.map((k,i)=>'<label><input type="radio" name="kind150" value="'+k+'"'+(i?"":" checked")+'><span>'+k+'</span></label>').join("")+'</div>'+
+   '<textarea id="note150" rows="4" maxlength="1600" placeholder="困っていること・見つけた不具合を書いてください。引き継ぎコードや個人情報は書かないでください。" aria-label="内容"></textarea>'+
+   '<div class="row151"><label>画像（なくてもよい）<input id="pic150" type="file" accept="image/*"></label><label>支払うゴールド（100 G から）<input id="sum150" type="number" min="100" step="1" value="100" inputmode="numeric"></label></div>'+
+   '<button type="submit" id="go150">送信する</button><output></output></form>'+
+   '<p class="hint151" id="hint150" hidden></p>'+
+   '<section class="letters150" id="mail150"></section>';
+   const form=$("send150"),out=form.querySelector("output");
    modal.oncancel=e=>{if(locked)e.preventDefault()};
-   $("postOpen").onclick=()=>{if(!P&&!joining){$("member150").hidden=$("mode150").value==="solo";modal.showModal()}};
-   $("postClose").onclick=()=>modal.close();
-   modal.onclose=()=>{session?.stop?.();if(session&&!session.solo)session.f.signOut(session.auth).catch(()=>{});session=null;list.replaceChildren();form.hidden=true;gate.hidden=false;gate.reset();form.reset();modal.querySelectorAll("output").forEach(o=>o.textContent="")};
-   $("mode150").onchange=()=>{$("member150").hidden=$("mode150").value==="solo"};
-   async function refreshPost(){
-     const s=session;
-     const raw=s.solo?localStorage.getItem(localKey):await s.read(s.path);
-     const data=JSON.parse(raw||"null");
-     if(!data)throw Error("この冒険データがありません。先にゲームを一度保存してください。");
-     s.raw=raw;s.data=data;
-     const path="letters150/"+s.who;
-     const tickets=await s.read(path)||{};
-     $("bank150").textContent=data.name+"　所持 "+data.gold.toLocaleString()+" G";
-     const draw=tickets=>{if(s!==session)return;
-       list.innerHTML="<b>受信箱と送信履歴</b>"+(Object.values(tickets).sort((a,b)=>b.at-a.at).map(article).join("")||"<small>まだ履歴はありません。</small>");
-     };
-     draw(tickets);
-     if(!s.stop&&s.f.onValue)s.stop=s.f.onValue(s.ref(path),snap=>draw(snap.val()||{}),()=>{list.textContent="再接続して履歴を更新してください。"});
-     form.hidden=false;gate.hidden=true
-   }
-   function run(f,cb){return async e=>{
-    e.preventDefault();if(locked)return;if(!navigator.onLine){f.querySelector("output").textContent="オンラインでお試しください。";return}setLock(true);let out=f.querySelector("output");out.textContent="通信中…";
-    try{out.textContent=await cb()||""}catch(err){out.textContent=error(err)}finally{setLock(false)}
-   }}
-   gate.onsubmit=run(gate,async()=>{
-     const solo=$("mode150").value==="solo",world=solo?"SOLO":$("world150").value.trim().toUpperCase();
-     if(!roomOK(world))throw Error("ワールドIDを確認してください。");
-     const code=$("code150").value;$("code150").value="";
-     const c=await login(solo?"solo":"member",code);
-     session={...c,solo,world,path:"chars/"+c.who+"/"+world};
-     await refreshPost();
-   });
-   $("reload150").onclick=run(form,refreshPost);
-   form.onsubmit=run(form,async()=>{
-     const s=session,amount=Number($("sum150").value),text=$("note150").value.trim();
-     if(!validMoney(amount,s.data.gold))throw Error("100 G以上、所持金以下の整数を入力してください。");
-     const img=await photo($("pic150").files[0]);
-     if(!text&&!img)throw Error("本文または画像を入れてください。");
-     if(!confirm(amount.toLocaleString()+" G を支払って送信しますか？"))return "";
-     const current=s.solo?localStorage.getItem(localKey):await s.read(s.path);
-     if(current!==s.raw)throw Error("所持金が変わりました。履歴を更新してください。");
-     if(!s.solo){
-       const active=await s.read("worlds/"+s.world+"/slots");
-       if(Object.values(active||{}).some(v=>v.uid===s.who&&v.at>Date.now()-45000))throw Error("プレイ中です。保存して終了してからもう一度お試しください。");
-     }
-     const id=s.f.push(s.ref("letters150/"+s.who)).key;
-     const body={name:s.data.name,room:s.world,type:$("type150").value,text,img,amount,at:s.f.serverTimestamp()};
-     const updates={["letters150/"+s.who+"/"+id]:body,["fees150/"+id]:{from:s.who,amount,kind:"post",at:s.f.serverTimestamp(),paid:false}};
-     const next=JSON.stringify({...s.data,gold:s.data.gold-amount,lastLetter150:id});
-     if(s.solo)localStorage.setItem(localKey,next);else updates[s.path]=next;
-     // 送信中に未確定のデータが履歴に混ざるのを防ぐ。
-     if(s.stop){s.stop();s.stop=null}
-     try{await s.f.update(s.ref("/"),updates)}
-     catch(e){if(s.solo&&localStorage.getItem(localKey)===next)localStorage.setItem(localKey,current);throw e}
-     form.reset();s.raw=next;s.data=JSON.parse(next);try{await refreshPost()}catch{return "送信済みです。履歴を更新してください。"}return "送信しました。返信はこの画面に届きます。"
-   })
+   $("postClose").onclick=()=>{if(!locked)modal.close()};
+   modal.onclose=()=>{stopWatch?.();stopWatch=null;out.textContent=""};
+   form.onsubmit=async e=>{
+     e.preventDefault();if(locked||!P)return;
+     out.textContent="";
+     const amount=Number($("sum150").value),text=$("note150").value.trim(),kind=form.querySelector("input[name=kind150]:checked")?.value||kinds[0];
+     if(!navigator.onLine)return out.textContent="オンラインのときに送ってください。";
+     if(!validMoney(amount,P.gold))return out.textContent="100 G 以上、所持金（"+P.gold.toLocaleString()+" G）以下で入れてください。";
+     lock(true);out.textContent="送信中…";
+     try{
+       const img=await photo($("pic150").files[0]);
+       if(!text&&!img)throw Error("内容か画像を入れてください。");
+       if(!confirm(amount.toLocaleString()+" G を支払って送信しますか？")){out.textContent="";return}
+       if(!P)throw Error("冒険を終えたので送れませんでした。");
+       if(!validMoney(amount,P.gold))throw Error("所持金が足りません。");
+       session??=await login("solo");
+       const s=session,id=s.f.push(s.ref("letters150/"+s.who)).key;
+       const body={name:String(P.name||"冒険者").slice(0,40),room:typeof online!=="undefined"&&online&&roomOK(String(room||""))?room:"SOLO",type:kind,text,img,amount,at:s.f.serverTimestamp()};
+       await s.f.update(s.ref("/"),{["letters150/"+s.who+"/"+id]:body,["fees150/"+id]:{from:s.who,amount,kind:"post",at:s.f.serverTimestamp(),paid:false}});
+       // 届いてから所持金を引く。
+       P.gold-=amount;P.lastLetter150=id;
+       try{updateHUD()}catch{}
+       try{await saveNow()}catch{save()}
+       form.reset();bank();
+       out.textContent="送信しました。運営からの返信は、この画面のいちばん下に届きます。";
+       if(!stopWatch)watch();
+     }catch(err){out.textContent=error(err)}finally{lock(false)}
+   };
  }
- if($("postOpen")){title();setInterval(tick,45000);setTimeout(tick,6000)}
- return {queue,tick,login,esc,error,photo,article,message,validMoney,roomOK,configured}
+ function lock(on){locked=on;for(const b of modal.querySelectorAll("button,input,textarea"))b.disabled=on}
+ function bank(){
+   const inGame=!!P;
+   $("send150").hidden=!inGame;$("hint150").hidden=inGame;
+   if(inGame)$("bank150").innerHTML='<b>'+esc(P.name)+'</b>　所持 '+P.gold.toLocaleString()+' G<small>　この冒険者の所持金から支払います。1通 100 G から。返信を読むのは無料です。</small>';
+   else $("hint150").textContent="送るときは、ゲームを始めて冒険メニューの「お問い合わせ」から。ソロでもマルチでも同じです。ここでは運営からの返信を読めます。";
+ }
+ function draw(letters){
+   const list=$("mail150"),rows=Object.values(letters||{}).filter(t=>t&&t.at).sort((a,b)=>b.at-a.at);
+   const replies=rows.reduce((n,t)=>n+Object.keys(t.answers||{}).length,0);
+   list.innerHTML="<b>この端末から送った便り　"+rows.length+" 通"+(replies?" ・ 運営からの返信 "+replies+" 件":"")+"</b>"+(rows.map(article).join("")||"<small>まだ送った便りはありません。返信はここに届きます。</small>");
+ }
+ function watch(){
+   const s=session;if(!s)return;
+   stopWatch?.();
+   stopWatch=s.f.onValue(s.ref("letters150/"+s.who),snap=>{if(s===session)draw(snap.val()||{})},()=>{$("mail150").innerHTML="<small>履歴を読み込めませんでした。開き直してください。</small>"});
+ }
+ async function open(){
+   if(!modal)build();
+   bank();
+   if(!modal.open)modal.showModal();
+   const list=$("mail150");
+   if(!configured()){list.innerHTML="<small>通信設定が未完了のため、いまは送れません。</small>";$("go150").disabled=true;return}
+   $("go150").disabled=false;
+   list.innerHTML="<small>返信を確認しています…</small>";
+   try{session??=await login("solo");watch()}
+   catch(err){list.innerHTML="<small>"+esc(error(err))+"</small>"}
+ }
+ const isOpen=()=>!!modal?.open;
+ if($("postOpen")){$("postOpen").onclick=()=>{if(typeof joining==="undefined"||!joining)open()};setInterval(tick,45000);setTimeout(tick,6000)}
+ return {queue,tick,login,esc,error,photo,article,message,validMoney,roomOK,configured,open,isOpen}
 })();

@@ -477,11 +477,9 @@ const Pack141 = (() => {
         button("craft14", "鍛造") +
         button("outer", "外縁") +
         button("place14", "受け渡し") +
-        (online ? button("deals14", "交換" + (Exchange14.requests() ? " ●" : "")) : "") +
         "</div>" +
         wornBar();
-    else if (!shop && online)
-      foot = '<div class="foot141">' + button("deals14", "交換" + (Exchange14.requests() ? " ●" : "")) + "</div>";
+    // v15.1: 近くの冒険者との交換はなくした（競売所と受け渡しは残る）。
     return (
       '<div class="pack141">' +
       top +

@@ -1415,7 +1415,7 @@ function update(dt) {
   if (Requiem146.active) { sendPosition(); return; }
   Transit14.tick();Exchange14.tick();
   if (P.hp <= 0) return Temper.rescue();
-  const paused = !!page;
+  const paused = !!page || (typeof Post150 !== "undefined" && Post150.isOpen());
   // 同期中や再接続中も歩けるようにし、戦いだけを止める。
   let play = !paused && P.hp > 0;
   if (!paused || online) {

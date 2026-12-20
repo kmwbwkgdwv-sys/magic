@@ -33,6 +33,82 @@ function localLoad() {
     return null;
   }
 }
+// v15.1: マルチで入ったワールドをこの端末に覚えておき、次からはボタン1つで同じワールドに戻れるようにする。
+// 覚えるのはワールドID・名前・レベルと、Firebase のログイン状態だけ。引き継ぎコードは保存しない。
+const Resume151 = (() => {
+  const key = "astraveil.worlds151";
+  const clean = (s) => String(s ?? "").replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&#39;" })[c]);
+  let list = load(),
+    off = false,
+    pick = 0;
+  function load() {
+    try {
+      const a = JSON.parse(localStorage.getItem(key) || "[]");
+      return Array.isArray(a) ? a.filter((x) => x && /^[A-Z0-9_-]{1,18}$/.test(x.world) && typeof x.uid === "string").slice(0, 4) : [];
+    } catch {
+      return [];
+    }
+  }
+  const active = () => online && configured && !off && list.length > 0;
+  function remember() {
+    if (!online || !P || !uid || !room) return;
+    list = [{ world: room, uid, name: String(P.name || "").slice(0, 12), lv: P.lv, at: Date.now() }, ...list.filter((x) => !(x.world === room && x.uid === uid))].slice(0, 4);
+    try {
+      localStorage.setItem(key, JSON.stringify(list));
+    } catch {}
+  }
+  function render() {
+    const el = $("resume151");
+    if (!el) return;
+    el.innerHTML =
+      "<b>前回のワールドに戻る</b>" +
+      list
+        .map((x, i) => '<button type="button" data-w151="' + i + '"' + (i ? "" : ' class="gold"') + ">" + clean(x.world) + " に戻る<small>" + clean(x.name) + "　Lv." + (x.lv | 0) + "</small></button>")
+        .join("") +
+      '<div class="links151"><button type="button" id="other151">別のコードで入る・新しく作る</button><button type="button" id="forget151">この端末の記録を消す</button></div>';
+    for (const b of el.querySelectorAll("[data-w151]"))
+      b.onclick = () => {
+        pick = +b.dataset.w151;
+        $("enter").requestSubmit();
+      };
+    $("other151").onclick = () => {
+      off = true;
+      choose(true);
+    };
+    $("forget151").onclick = async () => {
+      if (!confirm("この端末で覚えているワールドとログインを消します。次からは引き継ぎコードが必要です。消しますか？")) return;
+      list = [];
+      try {
+        localStorage.removeItem(key);
+      } catch {}
+      try {
+        await patience(initCloud(), 15000);
+        await fb.signOut(auth);
+      } catch {}
+      choose(true);
+    };
+  }
+  // 画面の切り替え。choose() のたびに呼ぶ。
+  function sync(net) {
+    const on = net && active();
+    $("enter").classList.toggle("resume151", on);
+    // 隠れている入力欄（コードや名前）の必須チェックで送信が止まらないようにする。
+    $("enter").noValidate = on;
+    if (!on) return;
+    render();
+    pick = 0;
+    $("hint").textContent = "引き継ぎコードを入れずに、前回のワールドへそのまま戻れます。";
+    $("play").textContent = list[0].world + " に戻る";
+  }
+  return {
+    sync,
+    remember,
+    target: () => (active() ? list[pick] || list[0] : null),
+    lost() {
+      off = true;
+    },
+  };
+})();
 function choose(net) {
   if (joining) return;
   online = net;
@@ -61,6 +137,7 @@ function choose(net) {
       ? "冒険を続ける　✦"
       : "冒険を始める　✦";
   Passport14.display(net);
+  Resume151.sync(net);
 }
 $("multi").onclick = () => choose(true);
 $("solo").onclick = () => choose(false);
@@ -76,6 +153,7 @@ function failed(e) {
   return (
     {
       "bad-code":"発行した40文字のコードを確認してください。",
+      "resume/lost":"この端末のログインが切れていました。引き継ぎコードを入れて参加してください（次からはまたボタン1つで戻れます）。",
       "auth/user-not-found":"コードが見つかりません。",
       "auth/wrong-password":"コードを確認してください。",
       "world/full": "このワールドは満員です（8/8）。別のIDで参加できます。",
@@ -89,7 +167,7 @@ function failed(e) {
       "network/timeout":
         "通信に時間がかかっています。電波の良い場所で再試行してください。",
       PERMISSION_DENIED:
-        "接続を拒否されました。Firebase のルールを v15.0のもの（同梱の database.rules.json）に更新してください。",
+        "接続を拒否されました。Firebase のルールを同梱の database.rules.json に更新してください。",
       "auth/operation-not-allowed":
         "Firebase のメール認証を有効にしてください。",
     }[e?.code?.startsWith?.("PERMISSION") ? "PERMISSION_DENIED" : e?.code] ||
@@ -116,18 +194,21 @@ async function initCloud() {
   auth = au.getAuth(instance);
   db = rt.getDatabase(instance);
   fb = { ...au, ...rt };
-  await fb.setPersistence(auth, fb.browserSessionPersistence);
+  // v15.1: 端末を閉じてもログインを保ち、次回はボタン1つで同じワールドに戻れるようにする。
+  await fb.setPersistence(auth, fb.browserLocalPersistence || fb.browserSessionPersistence);
 }
 $("enter").onsubmit = async (ev) => {
   ev.preventDefault();
   if (joining||P) return;
   if(loading){$("hint").textContent="読み込み中です。完了後にもう一度お試しください。";return}
   let name = $("nick").value.trim();
+  const resumeTo = online ? Resume151.target() : null;
+  if (resumeTo) $("world").value = resumeTo.world;
   if (online && !/^[A-Za-z0-9_-]{1,18}$/.test($("world").value)) {
     $("hint").textContent = "ワールド ID は半角英数字・_・- で18文字までです。";
     return;
   }
-  if (!name && (!online || creating)) {
+  if (!name && (!online || creating) && !resumeTo) {
     $("hint").textContent = "名前を入力してください。";
     return;
   }
@@ -140,9 +221,15 @@ $("enter").onsubmit = async (ev) => {
     }
     $("hint").textContent = "星の世界に接続中…";
     await patience(initCloud(), 25000);
-    let user = (await patience(Passport14.login())).user;
+    let user;
+    if (resumeTo) {
+      // 前回のログインがこの端末に残っていれば、コードなしで入る。
+      await patience(auth.authStateReady ? auth.authStateReady() : Promise.resolve(), 10000);
+      user = auth.currentUser;
+      if (!user || user.uid !== resumeTo.uid) throw { code: "resume/lost" };
+    } else user = (await patience(Passport14.login())).user;
     // 別のワールドへ入ったときも、同じ名前で始められるようにする。
-    if (creating)
+    if (creating && !resumeTo)
       fb.updateProfile?.(user, { displayName: name }).catch(() => {});
     creating = false;
     $("pass").value = "";
@@ -192,14 +279,18 @@ $("enter").onsubmit = async (ev) => {
     });
     start(profile);
     try{localStorage.setItem("astraveil.lastWorld",room)}catch{}
+    Resume151.remember();
     Passport14.clear();Community14.start();Exchange14.start();Transit14.start();
     sendPosition(true);
     setTimeout(()=>Post150.tick(),1500);
   } catch (e) {
     console.error(e);
+    if (e?.code === "resume/lost") Resume151.lost();
     for (let fn of unsubscribe.splice(0)) fn();
     await Party.release().catch(() => {});
     joining = false;
+    // v15.1: 前回のログインが切れていたら、コードで引き継ぐ画面にする（ワールドIDは入ったまま）。
+    if (e?.code === "resume/lost") Passport14.restore();
     choose(true);
     $("nick").value=name;
     $("hint").textContent = failed(e);
@@ -401,7 +492,8 @@ async function leave() {
       await patience(Party.release(), 5000);
       connected = false;
       exiting = true;
-      await patience(fb.signOut(auth), 5000);
+      // v15.1: ログインは残し、次回はタイトルからボタン1つで同じワールドに戻れるようにする。
+      Resume151.remember();
     }
   } catch (e) {
     toast(failed(e));
@@ -412,5 +504,6 @@ async function leave() {
 window.addEventListener("pagehide", (event) => {
   if(online&&Exchange14.busy())return;
   if (P && !exiting) saveNow();
+  if (online && P) Resume151.remember();
   if (online && playerRef && !exiting && !event.persisted) Party.release().catch(() => {});
 });

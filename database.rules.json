@@ -446,13 +446,16 @@
     },
     "recipient150": {
       ".read": "(auth != null && root.child('admin150').val() === auth.uid) || (auth != null && root.child('recipient150/uid').val() === auth.uid)",
-      ".write": "auth != null && root.child('admin150').val() === auth.uid && !data.exists() && newData.exists() && root.child('chars').child(newData.child('uid').val()).child(newData.child('room').val()).exists()",
-      ".validate": "newData.hasChildren(['uid','room'])",
+      ".write": "auth != null && root.child('admin150').val() === auth.uid && newData.exists()",
+      ".validate": "newData.hasChildren(['uid','at'])",
       "uid": {
         ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9_-]{1,128}$/)"
       },
-      "room": {
-        ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9_-]{1,18}$/)"
+      "at": {
+        ".validate": "newData.isNumber() && newData.val() === now"
+      },
+      "name": {
+        ".validate": "newData.isString() && newData.val().length <= 12"
       },
       "$etc": {
         ".validate": false

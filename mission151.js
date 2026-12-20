@@ -22,13 +22,20 @@ const Mission151 = (() => {
           P.track = track && P.tasks[track] ? track : q.id;
           announce("職の試練が始まった", signatures[q.sig].name + "を授かるための試練。依頼帳の「進行中」で確かめられる", "#ffc94d");
         }
+      // 裏の条件を満たしたら記録する。隠れた場所や依頼人は、記録のある本人にしか現れない。
+      P.qual151 ??= {};
+      for (const q of bookQuests151)
+        if (!P.qual151[q.id] && !P.done[q.id] && q.cond()) {
+          P.qual151[q.id] = 1;
+          save();
+        }
       // 世界のどこかに、隠れた人物が現れる。
       shown = hiddenSpots.filter((q) => !P.tasks[q.id] && !P.done[q.id] && Saga.offered(q));
       P.sign151 ??= {};
       for (const q of shown)
         if (!P.sign151[q.id]) {
           P.sign151[q.id] = 1;
-          announce("どこかで、何かが目を覚ました", zones[q.at[1]].name + "のどこかに、あなたを待つものが現れた気がする", "#e0b0ff");
+          announce("裏の試練を果たした", zones[q.at[1]].name + "のどこかに、あなたにだけ見える何かが現れた", "#e0b0ff");
           save();
         }
       if (P.owed151?.length) settle151();

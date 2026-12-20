@@ -158,7 +158,9 @@ for (let b of document.querySelectorAll("[data-pose]"))
   };
 document.addEventListener("keydown", (e) => {
   if (!P) return;
-  let typing = document.activeElement?.tagName === "INPUT";
+  // v15.1: お問い合わせの窓を開いているあいだは、文字を打ってもゲームは動かない。
+  if (document.querySelector("dialog[open]")) return;
+  let typing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
   if (e.code === "Tab" || e.code === "Escape") {
     e.preventDefault();
     if (e.repeat) return;
