@@ -128,7 +128,10 @@ const Smith = (() => {
           button("estimate:worn", "一括見積もり", "gold") +
           "</div>"
         : "") +
-      (all.map((q) => '<div class="row11">' + article(q) + rate(q) + button("estimate:" + q.key, "見積もり") + "</div>").join("") ||
+      (all.length ? '<div class="pack-grid c6 repairs145" style="--cols:6">'+all.map(({g,key,label}) =>
+          '<button type="button" class="cell141" style="--accent:'+colors[g.rank]+'" data-do="estimate:'+key+'"><span class="pic141">'+Artwork.gear(g)+
+          (label==="装備中"?'<em class="flag141">装</em>':"")+'</span><span class="label141">'+safeText(g.name)+(g.plus?" +"+g.plus:"")+'</span><span class="sub141" style="color:'+(left(g)?"#f8d9a7":"#ff9880")+'">耐久 '+left(g)+' / '+max(g)+'</span></button>'
+        ).join("")+'</div>' :
         "<p>すべての装備が万全です。</p>") +
       "<details><summary>修理料金と耐久のしくみ</summary><p>耐久0では装備の効果が止まり、武器は素手に切り替わります。修理後は装備中の効果が戻ります。全損で新品価格の約7.5％と魔石が必要です。消耗度に比例して安くなります。上位の魔石で払うと魔石の数もゴールドも大きく減り、下位の魔石では両方が増えます。下表はLv.10・標準の魔石の例です。</p>" +
       grades

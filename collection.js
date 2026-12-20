@@ -351,7 +351,7 @@ const Collection = (() => {
     let h = poseHeight * ((actor.userData.kind === "slime" ? 0.403 : 0.5) + Math.min(0.31, (scale - 1) * 0.264) + offset);
     lens.position.set(0, h + poseHeight * 0.084, length);
     lens.lookAt(0, h, 0);
-    lens.updateProjectionMatrix();
+    Screen144.frame(lens);
     sight.value = 0;
     renderer.render(stage, lens);
     return true;

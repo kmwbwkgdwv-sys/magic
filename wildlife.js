@@ -119,12 +119,14 @@ const Wildlife14 = (() => {
     }
     next = -1;
     marked.clear();
+    Range145.reset();
     tick(true);
   }
   // 画面外の場所は生成候補と共有HPのみ。各端末は自分の周辺だけをシミュレートする。
   function tick(force = false) {
     if (P.d >= 0 || (!force && clock < next)) return;
     next = clock + 300;
+    Range145.update();
     const limit = low ? 12 : 22,
       range = (low ? 49 : 70) * U;
     let ranked = [];

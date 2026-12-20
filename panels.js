@@ -120,7 +120,7 @@ const services = {
   auction: ["auction", "競売を見る"],
   inn: ["inn", "部屋をたのむ"],
   tavern: ["tavern", "料理をたのむ"],
-  trade: ["trade", "素材を取り替える"],
+  trade: ["trade", "交易所を開く"],
   guild: ["guild", "依頼板を見る"],
   raid: ["raid", "襲撃について"],
   tailor: ["tailor", "身だしなみを整える"],
@@ -283,6 +283,10 @@ Object.assign(pages, {
       (n.shop === "smith"
         ? choice("anvil", "装備を修理する", "耐久を回復（魔石とゴールド）") + choice("craft14", "製法書で鍛造を頼む", "素材と製法書で作る")
         : "") +
+      (n.shop==="smith" ? choice("forge","魔石工房","魔石の売買・合成と装備の強化") + choice("supplies14","鍛造素材を買う","鉱石や地域の素材") : "") +
+      (["shop","smith","armor","jewel","trade"].includes(n.shop) ? choice("counter145","素材・魔石を売る","数量を選んでまとめて売却") : "") +
+      (n.shop==="trade" ? choice("outer","外縁の印を交換する","外縁の地域装備") : "") +
+      (n.shop==="auction" ? choice("book","転職の書を売る","所持している書を選択") : "") +
       (rumorFolk(n) ? choice("hear143", heard ? "ほかに噂はある？" : "何か噂はある？", "隠された話や、この地方のこと（無料）", heard ? "" : "gold") : "") +
       button("bye", "立ち去る", "wide bye142") +
       "</div>"
@@ -587,6 +591,8 @@ Object.assign(pages, {
   bag: () => Pack141.render(false),
   // ---- 移動 ----
   towns: () =>
+    (Temper.town()?'<h3>'+Temper.town().name+'　店への道案内</h3>'+grid(folk.filter(n=>n.town.id===Temper.town().id&&n.shop&&shopNames[n.shop]).map(n=>
+      button("goto:"+n.id,n.shop==="smith"?"鍛冶・修理・魔石工房":shopNames[n.shop])).join("")):"") +
     "<p>町や村には<b>転移陣</b>があります。転移陣の上で魔石を使うと、一度訪れた町の転移陣へ飛べます。遠い町ほど上位の魔石が必要です。転移陣の外からは転移できません。</p>" +
     towns
       .map((t) => {
@@ -621,6 +627,7 @@ Object.assign(pages, {
     );
   },
   guide: () =>
+    '<h3>街の店を使う</h3><p>店員に近づいて話しかけてください。街の中では「町と転移陣」から店まで案内できます。鍛冶屋で修理・鍛造・魔石工房が使えます。素材と魔石は交易所、武器屋、防具屋、道具屋でまとめて売れます。道具屋の「強化」で経験値ポーションを買えます。</p>' +
     '<p><a class="guide12" href="astraveil-v14-guide.html" target="_blank" rel="noopener">転職・魔物・シリーズの図鑑を別画面で開く ↗</a></p>'+
     "<b>◆ " +
     quest() +
@@ -1019,7 +1026,7 @@ const Mirror = (() => {
     renderer.render(stage, lens);
     cv.getContext("2d").drawImage(view, 0, view.height - h, w, h, 0, 0, w, h);
     renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, Screen144.size.w, Screen144.size.h);
+    renderer.setViewport(0, 0, Screen144.size.w, Screen144.size.paint);
     handles(cv);
     return true;
   }

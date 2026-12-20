@@ -311,6 +311,7 @@ function refresh(heal = false) {
   return old;
 }
 function start(profile) {
+  Vendors145.begin(null);
   P = migrate(profile);
   $("scrim").hidden = true;
   hero = {
@@ -379,6 +380,7 @@ const gateOf = (z) =>
     ? { x: zones[z.gate].x + abyssGate.x, y: zones[z.gate].y + abyssGate.y }
     : { x: z.x + dungeon.x, y: z.y + dungeon.y };
 function moveTo(zone, x = home.x, y = home.y, inside = false) {
+  Vendors145.begin(null);
   let z = realms[zone];
   P.d = inside ? zone : -1;
   P.x = x + (inside ? 0 : z.x);
@@ -551,7 +553,7 @@ function alive(e) {
   return true;
 }
 const open = (e) => e.pvp14||!e.asleep14&&alive(e) && (!e.boss || e.awake);
-const personalXp141 = (n) => n;
+const personalXp141 = (n) => P.buffs.xp145 > now() ? Math.round(1.5*n) : n;
 function gain(n) {
   let old = P.lv;
   P.xp += personalXp141(n);
@@ -721,7 +723,7 @@ function reward(e, r) {
   const stone=Forge.reward(e);
   icons=stone.icon+icons;
   msg=stone.text+"　"+msg;
-  fly(e, "+" + xp + " EXP", "#8fffd5");
+  fly(e, "+" + personalXp141(xp) + " EXP", "#8fffd5");
   for (let id in goods)
     if ((P.goods[id] || 0) > (beforeGoods[id] || 0))
       icons += Artwork.item(goods[id]);
@@ -1187,6 +1189,7 @@ function act(k) {
     else if (nearby?.act === "spot") Saga.inspect(nearby.spot);
     else if (nearby) {
       view2.npc = nearby.npc;
+      Vendors145.begin(nearby.act==="talk" ? nearby.npc : null);
       view2.line = Math.floor(Math.random() * 99);
       view2.heard143 = null;
       show(nearby.act);
@@ -1332,12 +1335,13 @@ function useGood(id, commit = false) {
     if (id === "stew") P.buffs.feast = now() + 120000;
     fly(P, "満腹 " + Math.round(P.food), "#ffd08a");
   } else {
-    P.buffs[g.v] = now() + buffTime[g.v] * 1000;
+    P.buffs[g.v] = (g.v==="xp145" ? Math.max(now(),P.buffs.xp145 || 0) : now()) + buffTime[g.v] * 1000;
     if (g.v === "ward") hero.ail = 0;
     fly(P, g.name, g.color);
   }
   hero.potion = 0.8;
   if (!--P.goods[id]) delete P.goods[id];
+  if(id==="xp145"){save();toast("獲得経験値 ×1.5　残り "+duration145(P.buffs.xp145-now()));}
   burst(P, g.color, 14, 1);
   sound(g.type === "foe" ? "skill" : "heal");
   refresh();
@@ -1356,8 +1360,7 @@ function walk(dx, dy) {
     if (ok(P.x, P.y + dy)) P.y += dy;
     return;
   }
-  P.x += dx;
-  P.y += dy;
+  Hills145.slide(P,dx,dy);
   avoidObjects();
   keepAshore(P);
   let out = pushOut(wx(P.x), wz(P.y));

@@ -415,7 +415,7 @@ const Saga = (() => {
     sound("clear");
     announce(
       (q.type === "main" ? "" : q.type === "hidden" ? "隠しクエスト　" : "依頼達成　") + q.name,
-      "＋" + xp + " EXP　" + out.join("　") + up,
+      "＋" + personalXp141(xp) + " EXP　" + out.join("　") + up,
       q.type === "hidden" ? "#e0b0ff" : "#ffe3a0",
     );
     save();

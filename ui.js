@@ -390,7 +390,7 @@ function updateHUD() {
       ...Object.keys(P.buffs)
         .filter((k) => P.buffs[k] > t)
         .map(
-          (k) => buffNames[k] + " " + Math.ceil((P.buffs[k] - t) / 1000) + "秒",
+          (k) => buffNames[k] + " " + (k==="xp145" ? duration145(P.buffs[k]-t) : Math.ceil((P.buffs[k] - t) / 1000) + "秒"),
         ),
     ]
       .filter(Boolean)
@@ -600,6 +600,7 @@ addEventListener("popstate", () => {
   } else hide();
 });
 function hide() {
+  Vendors145.begin(null);
   if (!P || P.hp <= 0) return;
   if (page==="smith") Smith.reset();
   dropBack();
@@ -1385,6 +1386,7 @@ function show(p, preserve = false) {
   if (!P) return;
   if (P.hp <= 0) return Temper.rescue();
   if (!pages[p]) return;
+  if (!Vendors145.check(p)) return;
   if (townPages13.has(p) && !Temper.town() && !(p === "waygate" && Waygate.here())) {
     view2.away13 = p;
     p = "away13";
@@ -1405,7 +1407,7 @@ function show(p, preserve = false) {
   if ($("shade").hidden) depth = 1;
   else if (p !== page) depth++;
   let scroll = preserve ? main.scrollTop : 0;
-  const packScroll = preserve && p === page && ["bag", "shop", "smith", "tomes","trade","supplies14","craft14"].includes(p)
+  const packScroll = preserve && p === page && ["bag", "shop", "smith", "tomes","trade","supplies14","craft14","counter145"].includes(p)
     ? main.querySelector(".pack-grid")?.scrollTop || 0 : 0;
   previous =
     {
@@ -1419,6 +1421,7 @@ function show(p, preserve = false) {
     nearby?.act === "talk"
       ? "talk"
       : "menu");
+  previous = Vendors145.back(p,page,previous);
   page = p;
   $("shade").hidden = false;
   $("back").style.visibility = [
@@ -1441,6 +1444,7 @@ function show(p, preserve = false) {
   // 画面の中身で不具合が起きても、閉じられない画面を残さない。
   try {
     main.innerHTML = pages[p]();
+    Vendors145.clean(main);
     if (p === "menu") Bazaar144.open();
     // v14.2: 鍛冶屋と魔導書店の売り買いはバッグと同じ大きさの枠で開く。
     $("panel").classList.toggle("store142", !!main.querySelector(".store142in"));
@@ -1555,7 +1559,7 @@ const deeds = {
     P.gold += 120;
     let up = gain(100);
     hide();
-    toast("依頼達成！ 旅人の剣の製法書　＋120 G　＋100 EXP" + up);
+    toast("依頼達成！ 旅人の剣の製法書　＋120 G　＋" + personalXp141(100) + " EXP" + up);
     sound("level");
   },
   rest: () => {
@@ -1667,7 +1671,7 @@ const deeds = {
     return true;
   },
   use1: (id) => {
-    if (["foe"].includes(goods[id].type)) hide();
+    if (goods[id].type==="foe"||id==="xp145") hide();
     useGood(id);
   },
   tool: (id) => Belt.set(id),
@@ -1720,7 +1724,7 @@ const deeds = {
     sound("level");
   },
   copyErrors: () => {
-    let text = "ASTRAVEIL v14.4 不具合の記録\n" + navigator.userAgent + "\n\n" + Guard.report();
+    let text = "ASTRAVEIL v14.5 不具合の記録\n" + navigator.userAgent + "\n\n" + Guard.report();
     const done = () => toast("記録をコピーしました");
     const fallback = () => {
       let t = document.createElement("textarea");
@@ -1749,6 +1753,8 @@ main.onclick = (e) => {
   if (!b || b.disabled || !b.dataset.do) return;
   let [k, ...args] = b.dataset.do.split(":");
   if (!["dumpbook", "selltome", "sell"].includes(k)) view2.dump = null;
+  if (!Vendors145.check(page)) return;
+  if (!Vendors145.valid(k,...args)) return toast("該当するお店で店員に話しかけてください");
   if (townDeeds13.has(k) && !Temper.town()) {
     toast("町や村の中でしか使えません");
     return;
@@ -1829,7 +1835,7 @@ function frame(ms) {
   requestAnimationFrame(frame);
   try {
     Landscape.refresh();
-    if (renderer && sized !== Screen144.size.w + "x" + Screen144.size.h && !Landscape.portrait()) resize();
+    if (renderer && sized !== Screen144.key() && !Landscape.portrait()) resize();
   } catch (err) {
     trouble(err, "resize");
   }
@@ -1861,10 +1867,7 @@ function step(ms, dt) {
   let borrowed = false;
   if (P && page) guarded("mirror", () => (borrowed = Mirror.draw(ms)));
   chartWorld(P ? 3 : 7);
-  if (!P) {
-    drawTitle(ms / 1000);
-    return;
-  }
+  if (!P) return; // タイトルは城の静止画。図鑑は上の Collection.draw で描画。
   guarded("update", () => {
     update(dt);
     flushDamage();

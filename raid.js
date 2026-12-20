@@ -183,7 +183,7 @@ const Raid = (() => {
     let up = gain(xp);
     sound("clear");
     burst(P, "#ffe79a", 80, 4);
-    announce(q.town.name + "を守りきった！", "＋" + gold2 + " G　＋" + xp + " EXP　" + out.join("　") + up, "#ffd98a");
+    announce(q.town.name + "を守りきった！", "＋" + gold2 + " G　＋" + personalXp141(xp) + " EXP　" + out.join("　") + up, "#ffd98a");
     Saga.raidWon();
     save();
   }

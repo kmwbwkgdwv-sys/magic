@@ -205,7 +205,7 @@ function rouse(e) {
     return;
   }
   // 群れでも、気づいた仲間の近くにいるものだけが加わる。
-  for (let m of groups[e.grp] || [])
+  for (let m of groups[e.grp] || [e])
     if ((m.mode === "idle" || m.mode === "home") && (m === e || Math.hypot(m.x - e.x, m.y - e.y) < 300)) {
       m.mode = "chase";
       m.cd = Math.max(m.cd, 0.5 + m.slot * 0.35);

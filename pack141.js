@@ -17,7 +17,7 @@ const Pack141 = (() => {
     ["buff", "強化"],
     ["foe", "妨害"],
     ["special","特殊"],
-    ["sell", "素材売却"],
+    ["counter145", "素材売却"],
   ];
   const types = Object.fromEntries(supplyTabs);
   const shortcuts = { hp: "Z", mp: "X", food: "C", tool: "V" };
@@ -316,7 +316,7 @@ const Pack141 = (() => {
         desc(g.text) +
         line(shop ? "1個 ／ 5個" : "店頭価格", (shop ? num(cost) + " ／ " + num(cost * 5) : num(cost)) + " G") +
         line("ショートカット " + slotKey, other?.name || "未設定") +
-        desc(more[g.type]);
+        desc(key==="xp145" ? (P.buffs.xp145>now()?"残り "+duration145(P.buffs.xp145-now()):"道具屋の「強化」で購入できます。") : more[g.type]);
       return wrap(
         body,
         shop
@@ -393,7 +393,7 @@ const Pack141 = (() => {
             : zones[key].name + "の特産品。現地の魔物から30%で入手。魔石工房の鍛造や交易に使います。",
         ) +
         line("売値", cost + " G") +
-        line("買値", cost * 2 + " G"),
+        line("買値", cost * 2 + " G") + (shop?"":desc("交易所・武器屋・防具屋・道具屋でまとめて売却できます。")),
       shop
         ? button("mat:" + key, "全売却　" + num(cost * n) + " G", "gold")
         : button("supplies14", "素材の売買", "gold") + put + button("craft14", "鍛造レシピ"),
@@ -526,6 +526,7 @@ const Pack141 = (() => {
   });
   Object.assign(deeds, {
     cat141(id) {
+      if(id==="counter145") {show(id);return true;}
       clearPreview();
       view2[page] = id;
       show(page);
@@ -584,5 +585,5 @@ const Pack141 = (() => {
       return true;
     },
   });
-  return { render, quick, focusGear, focusWorn, clearPreview,oreArt:k=>tinyIcon(emblems[k%4],colors[k>>2]),recipes:()=>list("recipes",false),recipeInfo:v=>info(v,false,"recipes") };
+  return { render, quick, saleItems:()=>[...list("mats",false).filter(v=>v.kind!=="tokens12"),...list("stones",false)], focusGear, focusWorn, clearPreview,oreArt:k=>tinyIcon(emblems[k%4],colors[k>>2]),recipes:()=>list("recipes",false),recipeInfo:v=>info(v,false,"recipes") };
 })();

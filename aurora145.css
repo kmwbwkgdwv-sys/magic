@@ -1,0 +1,702 @@
+/* ホーム画面起動でも描画領域とタップできる範囲を別に管理する。 */
+html.standalone145,
+.standalone145 body {
+  height: 100vh;
+  min-height: var(--paintH);
+}
+#view,
+#scrim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--gameW);
+  height: var(--paintH);
+}
+#title,
+#hud,
+#ink,
+#shade,
+#collection,
+#loader {
+  top: var(--visualTop, 0px);
+  bottom: auto;
+  height: var(--gameH);
+}
+#fit145 {
+  display: none;
+}
+.short145 #title:not([hidden]):has(#online[hidden]) + #fit145 {
+  display: block;
+  position: fixed;
+  right: max(22px, env(safe-area-inset-right));
+  top: calc(var(--gameH) - 67px);
+  max-width: 38vw;
+  background: #071630bd;
+  color: #fff0cf;
+  border-left: 2px solid #e3bf7b;
+  padding: 4px 10px;
+  font-size: 11px;
+  pointer-events: none;
+}
+#edition {
+  right: max(20px, env(safe-area-inset-right));
+}
+#title {
+  container-type: size;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  --edge145: max(16px, calc(env(safe-area-inset-left) + 6px));
+  left: max(var(--edge145), 5vw);
+  padding: max(9px, env(safe-area-inset-top)) 0 max(10px, env(safe-area-inset-bottom));
+}
+#title .brand,
+#title form {
+  flex: none;
+}
+#title #enter {
+  border-radius: 13px;
+}
+@media (orientation: landscape) and (max-height: 610px) {
+  #title:has(#online[hidden]) {
+    left: max(4vw, var(--edge145));
+    width: min(46vw, 406px);
+    justify-content: safe center;
+    padding-top: 8px;
+    padding-bottom: max(9px, env(safe-area-inset-bottom));
+  }
+  #title:has(#online[hidden]) .brand {
+    margin: 0 0 clamp(4px, 2.4cqh, 11px);
+  }
+  #title .crest {
+    display: none;
+  }
+  #title h1 {
+    font-size: min(5.4vw, 12.2cqh);
+    line-height: 1.1;
+    margin: 0 0 4px;
+  }
+  #title .jp {
+    font-size: clamp(10px, 3.4cqh, 13px);
+    line-height: 1.1;
+  }
+  #enter:has(#online[hidden]) {
+    width: min(354px, 98%);
+    margin: 0;
+    padding: clamp(5px, 2cqh, 10px) 14px clamp(8px, 3cqh, 15px);
+  }
+  #enter .tabs {
+    margin: 0;
+  }
+  #enter .tabs button {
+    padding: 3px 5px;
+    min-height: clamp(30px, 10cqh, 40px);
+  }
+  #enter #namelabel {
+    margin-top: clamp(3px, 1.8cqh, 9px);
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  #enter #nick {
+    padding: 4px 9px;
+    height: clamp(32px, 11cqh, 43px);
+    margin-top: 4px;
+  }
+  #enter #hint {
+    margin: clamp(4px, 2cqh, 9px) 0;
+    line-height: 1.35;
+    font-size: 11px;
+  }
+  #enter #play,
+  #enter #collectionOpen {
+    min-height: clamp(32px, 11.6cqh, 45px);
+    line-height: 1.2;
+    padding: 5px;
+  }
+  #enter #collectionOpen {
+    margin-top: clamp(4px, 2cqh, 9px);
+    font-size: 13px;
+  }
+  #enter #play {
+    font-size: 15px;
+  }
+  #title:has(#online:not([hidden])) {
+    left: 0;
+    inset-inline: 0;
+    width: 100%;
+    padding: 6px max(12px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+  }
+  #title:has(#online:not([hidden])) .brand {
+    display: none;
+  }
+  #title:has(#online:not([hidden])) ~ #edition {
+    display: none;
+  }
+  #title #enter:has(#online:not([hidden])) {
+    width: min(99%, 765px);
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 4px 15px;
+    padding: 8px 15px;
+    align-items: center;
+    margin: auto;
+  }
+  #enter #online {
+    grid-area: 1/1/6/2;
+  }
+  #enter:has(#online:not([hidden])) > :not(#online) {
+    grid-column: 2;
+    margin: 0;
+  }
+  #enter #online .row {
+    padding: 1px 0;
+  }
+  #enter #online #world {
+    margin-top: 2px;
+    padding: 4px 9px;
+  }
+  #online .keys14 {
+    margin: 1px 0;
+  }
+  #new14 small {
+    line-height: 1.3;
+  }
+  #online #issued14 {
+    font-size: 13px;
+    line-height: 1.27;
+    height: 49px;
+  }
+  #online #new14 label {
+    font-size: 12px;
+    padding: 3px 0;
+  }
+  #online #toggle,
+  #online .keys14 button {
+    padding: 4px 7px;
+  }
+}
+@container (max-height:269px) {
+  #title .brand .jp {
+    display: none;
+  }
+  #title #enter:has(#online[hidden]) #namelabel {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+  }
+  #title #enter #namelabel input {
+    min-width: 0;
+    margin: 0;
+  }
+}
+@container (max-height:213px) {
+  #title .brand {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-width: 650px) {
+  #title:has(#online[hidden]) {
+    width: 50vw;
+    left: var(--edge145);
+  }
+  #title #hint {
+    font-size: 10px;
+  }
+  #enter #collectionOpen {
+    font-size: 11px;
+  }
+  #title h1 {
+    font-size: min(6vw, 11cqh);
+  }
+}
+
+/* 星図と城を全面に配置。背景は端まで伸ばし、操作だけを安全領域の内側に置く。 */
+#shade:has(#panel[data-page="menu"]) {
+  padding: 0;
+  background: #041126;
+  isolation: isolate;
+  overflow: visible;
+}
+#shade:has(#panel[data-page="menu"])::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--paintH);
+  z-index: -1;
+  background:
+    linear-gradient(180deg, #020b20a6, transparent 34%, #030a191f 56%, #03102b7d 82%, #061632b0),
+    url(icons/palace144.png) 78% 17% / cover;
+}
+#shade #panel[data-page="menu"] {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  max-width: none;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  border-radius: 0;
+  padding: 0;
+  position: relative;
+}
+#shade #panel[data-page="menu"] header {
+  display: none;
+}
+#shade #panel[data-page="menu"] main {
+  display: grid;
+  place-items: center;
+  grid-template-columns: 100%;
+  grid-template-rows: 100%;
+  padding: max(0px, env(safe-area-inset-top)) max(6.2vw, env(safe-area-inset-left), env(safe-area-inset-right))
+    max(2px, env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+#panel[data-page="menu"] main .royal145 {
+  container-type: size;
+  width: 100%;
+  max-width: 1360px;
+  height: 100%;
+  max-height: min(65vw, 880px);
+  margin: auto;
+  display: grid;
+  grid-template-rows: 35% 47% 18%;
+  font-family: var(--mincho144);
+  color: #fff4cd;
+  text-shadow: 0 1px 5px #030719;
+}
+#panel .royal145 * {
+  box-sizing: border-box;
+}
+#panel .royal145 button {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  min-height: 0;
+  width: auto;
+  height: auto;
+  line-height: 1.2;
+  border: none;
+  box-shadow: none;
+  background: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  text-shadow: inherit;
+}
+#panel .royal145 button:active {
+  transform: scale(0.96);
+}
+#panel .royal145 button:focus-visible {
+  outline: 2px solid #ffe7ac;
+}
+#panel .royal145 svg {
+  display: block;
+  width: auto;
+  height: 100%;
+  filter: drop-shadow(0 1px 3px #170e0aab);
+  pointer-events: none;
+}
+.crown145 {
+  position: relative;
+  border-bottom: 1px solid #dcc28d99;
+}
+#panel .royal145 .dial145 {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 69cqh;
+  height: 69cqh;
+  opacity: 0.76;
+  transform: translate(-50%, -83%);
+}
+.rank145 {
+  position: absolute;
+  top: 6.6cqh;
+  bottom: 0;
+  left: 36%;
+  right: 36%;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.rank145 span,
+.name145 i {
+  font:
+    500 clamp(9px, 2.15cqh, 18px)/1.25 Georgia,
+    serif;
+  letter-spacing: 0.3em;
+  color: #ffdf9a;
+}
+.rank145 b {
+  font:
+    400 14cqh/1 Georgia,
+    "Times New Roman",
+    serif;
+  color: #fff8ea;
+}
+.rank145 div {
+  margin: 1cqh 0 1.15cqh;
+  border: 1px solid #d9b07183;
+  border-radius: 2px;
+  width: 68%;
+  height: max(4px, 0.93cqh);
+  background: #090e17;
+}
+.rank145 i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ae7744, #ffeeb2);
+  box-shadow: 0 0 6px #fbd398;
+}
+.rank145 small {
+  font:
+    clamp(10px, 2.85cqh, 20px)/1 Georgia,
+    serif;
+  letter-spacing: 0.06em;
+}
+.crest145,
+.purse145,
+.tools145,
+.name145 {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 1.55cqh;
+}
+.crest145 {
+  left: 1.35%;
+  top: 5.4cqh;
+  max-width: 32%;
+  line-height: 1.17;
+}
+.crest145 span {
+  width: 8cqh;
+  height: 8cqh;
+  display: grid;
+  place-items: center;
+  font-size: 5.2cqh;
+  transform: rotate(45deg);
+  color: #ffe097;
+  background: linear-gradient(145deg, #2f668c, #0d1739 52%, #274474);
+  border: 1px solid #f3d197;
+  outline: 1px solid #f7cd7f78;
+  outline-offset: 3px;
+  box-shadow:
+    0 0 10px #0a1739,
+    inset 0 0 0 3px #092345;
+}
+.crest145 div {
+  margin-left: 2cqh;
+  min-width: 0;
+}
+.crest145 b,
+.crest145 small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.crest145 b {
+  font-size: clamp(14px, 4.35cqh, 32px);
+  color: white;
+}
+.crest145 small {
+  font-size: clamp(10px, 2.9cqh, 21px);
+  margin-top: 0.8cqh;
+}
+.purse145 {
+  right: 0;
+  top: 5cqh;
+  padding: 1cqh 2cqh;
+  border-block: 1px solid #efbc715c;
+  background: linear-gradient(90deg, transparent, #020917c9 33%, #040918ba 85%, transparent);
+  font:
+    clamp(14px, 4.2cqh, 34px)/1 Georgia,
+    serif;
+  font-variant-numeric: tabular-nums;
+}
+#panel .purse145 .itile {
+  width: 5.2cqh;
+  height: 5.2cqh;
+}
+.purse145 small {
+  font-size: 0.75em;
+  color: #f6c994;
+}
+.name145 {
+  bottom: 1.1cqh;
+  left: 0;
+  line-height: 1;
+  align-items: baseline;
+  gap: 2cqh;
+  font:
+    small-caps 400 10.7cqh/0.9 Georgia,
+    serif;
+  letter-spacing: -0.06em;
+  color: #ffdb90;
+}
+.name145::first-letter {
+  font-size: 1.4em;
+}
+.name145 i {
+  font: 500 clamp(10px, 3cqh, 20px)/1.2 var(--mincho144);
+  letter-spacing: 0.15em;
+}
+.tools145 {
+  bottom: 0.7cqh;
+  right: 0;
+  gap: 1cqh;
+}
+#panel .tools145 button {
+  height: clamp(30px, 11cqh, 72px);
+  aspect-ratio: 1;
+  padding: 1.3cqh;
+  color: #ffe2a3;
+  background: radial-gradient(#0b1c3bea 18%, #09193396 53%, transparent 72%);
+  border-radius: 50%;
+}
+#panel .tools145 button:hover {
+  color: white;
+}
+.band145 {
+  position: relative;
+  margin-top: 1.45cqh;
+  isolation: isolate;
+}
+.band145:before {
+  content: "";
+  inset: 0 -1.25cqw 7.5cqh;
+  position: absolute;
+  z-index: -1;
+  border: 1px solid #f7d987;
+  outline: 1px solid #ab812ed4;
+  outline-offset: 3px;
+  border-radius: 1cqh;
+  box-shadow:
+    inset 0 2px #9a421d,
+    inset 0 0 22px #6c3207,
+    0 7px 26px #0509179c;
+  background:
+    linear-gradient(110deg, #8c562194, transparent 26%, #d8922880 45%, #ffe18c8c 64%, transparent 92%),
+    repeating-conic-gradient(from 45deg, #f1d58c28 0 25%, transparent 0 50%) 0 0/3cqh 3cqh,
+    linear-gradient(90deg, #6d4414ca, #a26b23f2 25%, #f0c061e8 54%, #a1691ea6 78%, #67431ccc),
+    url(icons/palace144.png) center 56% / cover;
+}
+.sigils145 {
+  display: grid;
+  height: 100%;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  grid-template-rows: 1fr 1fr;
+  gap: 1.5cqh 0.65cqw;
+  padding: 3cqh 0.95cqw 0;
+}
+#shade #panel .sigils145 button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1cqh;
+  color: #fff6df;
+  background:
+    radial-gradient(ellipse at 50% -15%, #73583250, transparent 80%),
+    linear-gradient(155deg, #281913bf 10%, #1b1310d9 62%, #06112aea);
+  border: 1px solid #f5cb788a;
+  box-shadow:
+    inset 0 0 0 2px #26170765,
+    0 2px 6px #0c091a77;
+  border-radius: 1.2cqh 0.4cqh;
+  font-size: clamp(10px, min(3.65cqh, 1.9cqw), 24px);
+  font-weight: 600;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+}
+#panel .sigils145 button:before,
+#panel .sigils145 button:after {
+  content: "";
+  position: absolute;
+  top: 0.7cqh;
+  left: 0.7cqh;
+  width: 2.5cqh;
+  height: 2.5cqh;
+  border-top: 1px solid #f5d19594;
+  border-left: 1px solid #f5d19594;
+  border-radius: 0.55cqh 0 0;
+}
+#panel .sigils145 button:after {
+  inset: auto 0.7cqh 0.7cqh auto;
+  transform: rotate(180deg);
+}
+#shade #panel .sigils145 button:is(:hover, :focus-visible, :active) {
+  border-color: #fff3c7;
+  background: linear-gradient(165deg, #9e6325, #382214 84%);
+  color: #fff;
+}
+#panel .sigils145 svg {
+  height: 48%;
+  max-width: 62%;
+  color: #fffcee;
+}
+.sigils145 em {
+  position: absolute;
+  right: 0;
+  top: 0;
+  min-width: 1.65em;
+  padding: 0.05em 0.36em;
+  color: #351e0d;
+  font: 700 0.84em/1.34 Georgia;
+  background: linear-gradient(#fff3c2, #e8ba6d);
+  text-shadow: none;
+  border-radius: 0 0.25cqh 0 1cqh;
+}
+.tail145 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1cqw;
+  font: clamp(10px, min(3.1cqh, 1.7cqw), 19px)/1.45 var(--mincho144);
+}
+.tail145 small {
+  display: block;
+  color: #d8e2f3;
+  font-size: 0.95em;
+}
+#shade #panel .tail145 button {
+  display: flex;
+  align-items: center;
+  gap: 1cqh;
+  padding: 1.6cqh 3cqh;
+  border-radius: 10cqh;
+  border: 1px solid #ebcb8d;
+  background: #071326ed;
+  color: #ffeac2;
+  white-space: nowrap;
+  font-size: 1.12em;
+}
+#panel .tail145 button svg {
+  height: 1.1em;
+}
+#shade #panel[data-page]:not([data-page="menu"]) {
+  --tint144: linear-gradient(114deg, #08152ee0, #051533b8);
+  border-radius: 12px 22px;
+}
+#shade #panel[data-page] header {
+  border-bottom: 1px solid #e1bc72aa;
+  background: linear-gradient(108deg, #62421f91, #192540b8 38%, #070e20b3);
+}
+#shade #panel .pack141 .repairs145 {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  gap: 6px;
+  padding: 5px 0 9px;
+}
+#shade #panel .repairs145 .cell141 {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  aspect-ratio: auto;
+  padding: 5px 1px;
+}
+#panel .repairs145 .cell141 .pic141 {
+  height: clamp(36px, 8.4vh, 74px);
+  width: clamp(36px, 8.4vh, 74px);
+  max-height: none;
+}
+#panel .repairs145 .cell141 :is(.label141, .sub141) {
+  font-size: clamp(10px, 1.25vw, 15px);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#panel .qty145 {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1fr 1.6fr;
+  gap: 3px;
+  text-align: center;
+  align-items: center;
+}
+#panel .qty145 button,
+#panel[data-page="counter145"] .bar141 button {
+  padding: 5px 7px;
+  border: 1px solid #a58b61;
+  font-size: inherit;
+}
+#panel .pack141 svg.elixir145 {
+  background: none;
+  display: block;
+}
+@media (max-width: 700px) {
+  .name145 i {
+    display: none;
+  }
+  .tail145 small {
+    font-size: 9px;
+  }
+  #shade #panel[data-page="menu"] main {
+    padding-inline: max(4vw, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+  #shade #panel .sigils145 button {
+    font-size: min(1.93cqw, 3.7cqh);
+    letter-spacing: 0;
+  }
+  #panel .repairs145 .cell141 .sub141 {
+    font-size: 9px;
+  }
+}
+
+/* タイトルは一枚絵を再利用し、待機中の3D描画を休ませる。 */
+body #scrim {
+  background:
+    linear-gradient(100deg, #04091994 1%, #040d206b 37%, transparent 70%),
+    url(icons/palace144.png) 81% 43% / cover no-repeat #031630;
+}
+body #enter {
+  background:
+    linear-gradient(130deg, #10213dec, #071328db) padding-box,
+    var(--rim144) border-box;
+  border: 1px solid transparent;
+  border-radius: 14px 5px;
+  box-shadow:
+    0 9px 39px #0006,
+    inset 0 0 0 3px #050e24,
+    inset 0 0 0 4px #b9965266;
+}
+body #title .brand h1 {
+  background: linear-gradient(#fffce0 18%, #f1d38c 75%, #c89346);
+  color: transparent;
+  background-clip: text;
+  -webkit-background-clip: text;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 4px #030a1d);
+}
+body #title .brand .jp {
+  color: #ffdf9b;
+}
+body #enter #collectionOpen {
+  border: 1px solid #d7b88083;
+  background: linear-gradient(105deg, #1c385563, #0b142675, #1a344f8f);
+  color: #ffebbb;
+}
+
+#shade #panel .sigils145 button {
+  padding-bottom: 0.8cqh;
+}
+#shade #panel .sigils145 button span {
+  display: block;
+  line-height: 1.25;
+}
+
+#panel .rank145 {
+  top: 8.2cqh;
+}
+#panel .royal145 .rank145 span {
+  background: #07163485;
+  padding: 0 0.7em;
+}

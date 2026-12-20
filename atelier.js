@@ -127,7 +127,7 @@ const Atelier14 = (() => {
     sound("coin");
   };
   // 魔石と同じく素材商の店頭価格は下取りの2倍。
-  const offer = (type, k) => (type === "mats" ? Math.max(3,Math.floor((6 + zones[k].lv)*.75)) : [4, 12, 30, 73, 160][k >> 2]);
+  const offer = (type, k) => (type === "mats" ? Math.max(3,Math.floor((6 + zones[k].lv)*.75)+(zones[k].lv<20?1:0)) : [5, 14, 33, 73, 160][k >> 2]);
   headings.supplies14 = "鍛冶師の素材商";
   townPages13.add("supplies14");
   pages.supplies14 = () => Bazaar144.draw('supplies14');

@@ -213,7 +213,7 @@ const Store142 = (() => {
     '<div class="switch141">' + [6, 10].map((n) => button("cols142:" + n, n + "列", cols === n ? "chosen" : "")).join("") + "</div>";
   function smith() {
     const tab = view2.smith || "weapon",
-      tabsHtml = smithTabs.map(([id, name]) => button("tab:smith:" + id, name, id === tab ? "chosen" : "")).join("");
+      tabsHtml = button("counter145","素材売却")+smithTabs.map(([id, name]) => button("tab:smith:" + id, name, id === tab ? "chosen" : "")).join("");
     if (tab === "mend") return frame(tabsHtml, "", null, Smith.list());
     const section = "smith." + tab;
     shown = smithItems(tab);

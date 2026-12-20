@@ -27,7 +27,7 @@ const Artwork = (() => {
       "</i>"
     );
   }
-  const item = (g) => tile(kinds.indexOf(g.id), false, g.color);
+  const item = (g) => g.id==="xp145" ? '<svg class="itile elixir145" viewBox="0 0 64 64" aria-hidden="true"><path fill="#95703b" stroke="#ffe1a1" stroke-width="2" d="M23 5h18v10H23z"/><path fill="#38224b" stroke="#ffeaa8" stroke-width="3" d="M24 15h16v9a19 19 0 1 1-16 0z"/><path fill="#e89229" d="M17 35q7 4 15 0t15 0a16 16 0 1 1-30 0"/><path fill="#fff7c6" d="m32 26 4 11 10 3-10 3-4 10-4-10-10-3 10-3zm18-15 2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path stroke="#fff8be" stroke-width="4" stroke-linecap="round" d="M21 16h22"/></svg>' : tile(kinds.indexOf(g.id), false, g.color);
   const gear = (g) =>
     g.sig!==undefined&&signatures[g.sig]?'<i aria-hidden="true" class="itile relic144" style="--edge7:#eac889;--ix:'+(g.sig%6*20)+'%;--iy:'+Math.floor(g.sig/6)*20+'%"></i>':
     (g.plain||g.initial9||g.set===1)&&!g.slot&&!g.wt?Forge.icon(6):g.eclipse?Forge.icon(7):g.axe?Forge.axeIcon():

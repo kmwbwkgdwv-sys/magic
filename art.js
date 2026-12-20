@@ -1601,24 +1601,24 @@ function resize() {
   if (!renderer) return;
   Screen144.measure();
   let w = Screen144.size.w,
-    h = Screen144.size.h,
+    h = Screen144.size.h, paint=Screen144.size.paint,
     dpi = Math.min(devicePixelRatio, 1.75);
   ink.width = w * dpi;
   ink.height = h * dpi;
   pen.setTransform(dpi, 0, 0, dpi, 0, 0);
   camera.aspect = w / h;
   camera.fov = w < h ? 70 : 56;
-  camera.updateProjectionMatrix();
+  Screen144.frame(camera);
   low = !!opt.low;
   let maxPixels = low ? 890000 : 3100000;
   renderer.setPixelRatio(
     Math.min(
-      Math.sqrt(maxPixels / (w * h)),
+      Math.sqrt(maxPixels / (w * paint)),
       low ? 1 : Math.min(1.65, devicePixelRatio),
     ),
   );
-  renderer.setSize(w, h, false);
-  sized = w + "x" + h;
+  renderer.setSize(w, paint, false);
+  sized = Screen144.key();
   let res = low ? 768 : 2048;
   if (sun.shadow.mapSize.width !== res) {
     sun.shadow.map?.dispose();
@@ -1702,7 +1702,7 @@ function project(p, dy = 0) {
   a.y += dy;
   a.project(camera);
   if (Math.abs(a.z) > 1 || Math.abs(a.x) > 1.15 || Math.abs(a.y) > 1.25) return;
-  return [(a.x + 1) * Screen144.size.w * 0.5, (1 - a.y) * Screen144.size.h * 0.5];
+  return [(a.x + 1) * Screen144.size.w * 0.5, (1 - a.y) * Screen144.size.paint * 0.5];
 }
 function tag(
   pos,

@@ -47,7 +47,7 @@ function choose(net) {
   $("nick").readOnly = !net && !!old;
   $("hint").textContent = net
     ? configured
-      ? "同じワールド ID で最大8人（半角英数字・_・-）"
+      ? "同じワールドIDで最大8人。作成者がいなくても、自分のコードで続きから参加できます。"
       : "オンラインは準備中です。Firebase 設定後に登録できます。"
     : old
       ? "Lv." + old.lv + "　端末に保存した冒険を再開します"
@@ -65,6 +65,11 @@ function choose(net) {
 $("multi").onclick = () => choose(true);
 $("solo").onclick = () => choose(false);
 $("toggle").onclick = () => Passport14.toggle();
+// 部屋名だけを記憶する。引き継ぎコードやパスワードは保存しない。
+try {
+  const id=localStorage.getItem("astraveil.lastWorld");
+  if(id&&/^[A-Z0-9_-]{1,18}$/.test(id))$("world").value=id;
+}catch{}
 choose(configured);
 function failed(e) {
   console.warn(e?.code || "connection failed");
@@ -84,7 +89,7 @@ function failed(e) {
       "network/timeout":
         "通信に時間がかかっています。電波の良い場所で再試行してください。",
       PERMISSION_DENIED:
-        "接続を拒否されました。Firebase のルールを v14.4のもの（同梱の database.rules.json）に更新してください。",
+        "接続を拒否されました。Firebase のルールを v14.5のもの（同梱の database.rules.json）に更新してください。",
       "auth/operation-not-allowed":
         "Firebase のメール認証を有効にしてください。",
     }[e?.code?.startsWith?.("PERMISSION") ? "PERMISSION_DENIED" : e?.code] ||
@@ -186,6 +191,7 @@ $("enter").onsubmit = async (ev) => {
       marketChanged();
     });
     start(profile);
+    try{localStorage.setItem("astraveil.lastWorld",room)}catch{}
     Passport14.clear();Community14.start();Exchange14.start();Transit14.start();
     sendPosition(true);
   } catch (e) {
@@ -402,8 +408,8 @@ async function leave() {
   }
   location.reload();
 }
-window.addEventListener("pagehide", () => {
+window.addEventListener("pagehide", (event) => {
   if(online&&Exchange14.busy())return;
   if (P && !exiting) saveNow();
-  if (online && playerRef && !exiting) Party.release().catch(() => {});
+  if (online && playerRef && !exiting && !event.persisted) Party.release().catch(() => {});
 });

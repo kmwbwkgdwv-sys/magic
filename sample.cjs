@@ -17,13 +17,13 @@ console.log(
 console.log("危険・安全地帯", map.spots.length, "か所");
 const player = init();
 for (let i = 0; i < 15; i++) drop(player, map.sample(50, 52, i));
-assert(sell(player, 0, 1)); // 微かな魔石1個を5 Gに
+assert(sell(player, 0, 1)); // 微かな魔石1個を6 Gに
 assert(fuse(player, 0)); // 4個で翠の小魔石1個
 const sword = craft(player, 0, "剣"); // 6個で作る
 assert(upgrade(player, 0, sword)); // 残り4個から2個を消費
 console.log(player, sword);
 
-assert.equal(player.gold, 5);
+assert.equal(player.gold, 6);
 assert.deepEqual(player.stones, [2, 1, 0, 0, 0, 0]);
 assert.equal(sword.bonusPct, 3);
 assert.equal(upgrade(player, 0, sword), false);

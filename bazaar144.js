@@ -12,113 +12,12 @@ const Bazaar144 = (() => {
       '%"></i>'
     );
   }
-  function menu() {
-    const cards = [
-      ["bag", "バッグ・装備", 0],
-      ["log", "依頼帳", 1, Object.keys(P.tasks).length],
-      ["map", "全体マップ", 2],
-      ["status", "ステータス", 3, P.ap ? "＋" + P.ap : ""],
-      ["skill", "スキル", 4, P.sp ? P.sp + " SP" : ""],
-      ["towns", "町と転移陣", 5],
-      ["book", "転職の書", 6, P.books.length],
-      ["tree", "職業図鑑", 16],
-      ["pets13", "仲間の魔物", 8, P.pets13.length],
-      ["craft14", "製法書・鍛造", 10],
-      ["forge", "魔石工房", 11],
-      ["anvil", "鍛冶屋・修理", 12],
-      ["trade", "交易所", 13],
-      ["outer", "外縁の探索", 14],
-      ["echoes", P.echo9.areas.length ? "星の残響" : "？？？", 15],
-      ["shop", "道具屋", 0],
-      ["smith", "装備店", 7],
-      ["tomes", "魔導書店", 18],
-      ...(online
-        ? [
-            ["auction", "競売所", 22],
-            ["crew13", "パーティー", 9],
-            ["social14", "交流・順位", 19],
-          ]
-        : []),
-      ["supplies14", "素材商", 21],
-      ["guide", "冒険の手引き", 23],
-      ["settings", "設定・感度", 17],
-    ];
-    const xp = P.lv === 100 ? "MAX" : P.xp + " / " + xpNeed() + " EXP";
-    const left = P.lv === 100 ? "" : "　同Lv あと約" + Math.ceil((xpNeed() - P.xp) / personalXp141(unitXp14(P.lv))) + "体";
-    return (
-      '<div class="stats144"><b>Lv.' +
-      P.lv +
-      "　" +
-      jobName() +
-      "</b><span>" +
-      xp +
-      left +
-      "</span><b>" +
-      money(P.gold) +
-      "</b></div>" +
-      '<div class="xp144"><i style="width:' +
-      (P.lv === 100 ? 100 : (P.xp * 100) / xpNeed()) +
-      '%"></i></div>' +
-      '<div class="menu144">' +
-      cards
-        .map(([id, label, k, badge]) =>
-          button(
-            ["shop", "smith", "tomes", "trade", "supplies14"].includes(id) ? "visit144:" + id : id,
-            icon(k) + "<span>" + label + "</span>" + (badge ? "<em>" + badge + "</em>" : "") + "<u>›</u>",
-          ),
-        )
-        .join("") +
-      "</div>" +
-      '<div class="footer144"><div><p class="safety144">' +
-      Smith.risk() +
-      "</p>" +
-      sub(
-        online
-          ? "ワールド " + safeText(room) + " ・ " + (activePeers().length + 1) + "/8人　オンライン中は時間が進みます。"
-          : "ソロ ・ 自動保存　メニュー中は時間が止まります。",
-      ) +
-      "</div>" +
-      '<button type="button" data-do="scroll144" class="more144" hidden>続きを見る ↓</button>' +
-      button("leave", "保存してタイトルに戻る") +
-      "</div>"
-    );
-  }
-  // 端末の安全領域とフッターを引いた残りの高さで、必ず行の区切りまで表示。
-  function fitMenu() {
-    const list = document.querySelector(".menu144");
-    if (!list || list.clientHeight <= 0) return;
-    const next = document.querySelector(".more144"),
-      gap = parseFloat(getComputedStyle(list).rowGap);
-    const h = list.clientHeight,
-      count = Math.ceil(list.childElementCount / 3),
-      compact = innerHeight <= 550;
-    const n = clamp(Math.floor((h + gap) / ((compact ? 43 : 59) + gap)), 1, count);
-    list.style.gridAutoRows = (h - (n - 1) * gap) / n + "px";
-    next.hidden = n >= count;
-    const sync = () => {
-      next.textContent = list.scrollTop + h >= list.scrollHeight - 2 ? "上に戻る ↑" : "続きを見る ↓";
-    };
-    sync();
-    list.onscroll = sync;
-  }
-  const sizing = window.ResizeObserver && new ResizeObserver(fitMenu);
-  function open() {
-    sizing?.disconnect();
-    const list = document.querySelector(".menu144");
-    if (!list) return;
-    sizing?.observe(list);
-    fitMenu();
-  }
-  deeds.scroll144 = () => {
-    const list = document.querySelector(".menu144");
-    if (list)
-      list.scrollTop = list.scrollTop + list.clientHeight >= list.scrollHeight - 2 ? 0 : list.scrollTop + list.clientHeight;
-    return true;
-  };
+  function menu(){return Aurora145.menu()}
+  function open(){}
   const views = {
     trade: [
       ["swap", "物々交換"],
-      ["sell", "地域素材を売る"],
+      ["counter145", "素材・魔石を売る"],
       ["supplies14", "素材商へ"],
     ],
     supplies14: [
@@ -208,7 +107,7 @@ const Bazaar144 = (() => {
     const head =
       '<div class="top141"><div class="tabs141">' +
       tabs
-        .map(([id, t]) => button(views[id] || id === "forge" ? id : "baz144:tab:" + id, t, tab === id ? "chosen" : ""))
+        .map(([id, t]) => button(views[id] || id === "forge" || id === "counter145" ? id : "baz144:tab:" + id, t, tab === id ? "chosen" : ""))
         .join("") +
       '</div><span class="gold141">' +
       Artwork.coin +
@@ -300,15 +199,6 @@ const Bazaar144 = (() => {
     if (act === "pick") chosen[page + "." + (current[page] ?? views[page][0][0])] = k;
     if (act === "tab") current[page] = k;
     show(page, act !== "tab");
-    return true;
-  };
-  deeds.visit144 = (p) => {
-    const t = Temper.town();
-    if (t) view2.town = t.id;
-    if (p === "shop") view2.shop = "all";
-    if (p === "tomes") view2.tome = "all";
-    if (p === "smith") view2.smith = "weapon";
-    show(p);
     return true;
   };
   return { icon, menu, draw, open };
