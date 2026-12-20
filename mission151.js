@@ -2,7 +2,7 @@
 // v15.1: 隠し職業の依頼と「職の試練」の見張り、画面中央のレティクル、装備の職業制限の見張り。
 const Mission151 = (() => {
   const trials = tales.filter((q) => q.type === "trial"),
-    hiddenSpots = quests151.filter((q) => q.at && q.at[0] === "zone");
+    hiddenSpots = quests151.filter((q) => !q.mentor && q.at && q.at[0] === "zone");
   let shown = [];
   const where = (q) => unitsOf({ x: hubs[q.at[1]].x + q.at[2], z: hubs[q.at[1]].z + q.at[3] });
   function tick() {
@@ -25,7 +25,7 @@ const Mission151 = (() => {
       // 裏の条件を満たしたら記録する。隠れた場所や依頼人は、記録のある本人にしか現れない。
       P.qual151 ??= {};
       for (const q of bookQuests151)
-        if (!P.qual151[q.id] && !P.done[q.id] && q.cond()) {
+        if (q.cond && !P.qual151[q.id] && !P.done[q.id] && q.cond()) {
           P.qual151[q.id] = 1;
           save();
         }

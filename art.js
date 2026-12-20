@@ -1675,6 +1675,7 @@ function aimQuest() {
 }
 function objective() {
   if (P.d < 0 && P.pin) return P.pin;
+  if(P.d<0&&P.quest<2&&P.tasks[P.track]&&Saga.find(P.track)?.mentor)return Saga.goal()||folkById.garudo;
   if (P.d >= 0)
     return P.chests[Z.id]
       ? crypt.chest
@@ -2010,6 +2011,7 @@ function render(t, dt, title = false) {
 
   shadow(p, 1.34);
   if (h.inv > 0 || h.shield > 0) ring(p, 0.82, "#6bfeff", 0.9);
+  Mentors155.draw(title?null:p,t);
   if (title) Town.hide();
   else Town.draw(p, t, dt);
   if (!title) {

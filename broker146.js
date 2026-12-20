@@ -125,15 +125,33 @@ const Broker146 = (() => {
       const l = lines[n],
         q = bookQuest(n),
         steps = (q?.steps || []).map((x, i) => i + 1 + ". " + safeText(x.t || "")).join("<br>　");
+      if(q?.mentor){
+        const m=q.mentor;
+        return [
+          '<b>伝承者　'+safeText(m.person)+'</b>',
+          '居場所　'+safeText(Mentors155.route(q.at))+'。地図の上が北。14m以内で姿が見え、約3m以内で話せる。',
+          '周辺の魔物の目安　Lv.'+zones[q.at[1]].lv+'。受注に必要なレベルはない。',
+          '<b>会話の条件</b>　'+safeText(m.rule),
+          '現在　'+safeText(m.progress())+'。条件は最初の会話だけで判定。受注後は依頼帳から追跡できる。',
+          '<b>依頼「'+q.name+'」</b>　受注後の手順',
+          ...q.steps.map((st,i)=>safeText(Mentors155.instruction(st,i))),
+          '報告すると'+bookName(l)+'を入手。転職の神殿で使用できる。'+(P.done[q.id]?'この依頼は達成済み。':''),
+          'ワールドに1冊。誰かが所持中・出品中・就職中なら開始できない。先を越した場合は補償金が出る。書が戻れば再挑戦できる。',
+          '職の段階　'+l.steps.map((j,t)=>jobs[j].name+"（Lv."+lineLevels[t]+"）").join(" → "),
+          'レベルは保持。前の職の技は引き継ぎ対象を除き忘れ、使ったSPは戻る。'
+        ].join("<br>");
+      }
       return [
         "職の段階　" + l.steps.map((i, t) => jobs[i].name + "（Lv." + lineLevels[t] + "）").join(" → "),
         "この職の転職の書は、魔物や宝箱からは出ない。隠し依頼「" + safeText(q?.name || "") + "」を終えた人だけが受け取れる。目安 Lv." + (q?.lv || 1) + " 以上。",
         "始まる条件　" + safeText(q?.hint || ""),
+        q?.npc?"依頼人　"+safeText(folkById[q.npc].town.name+" ・ "+folkById[q.npc].name):"",
+        q?.cond?"あなたの状況　"+(P.lv<q.lv?"Lv."+q.lv+"から受注可能":P.done[q.id]?"達成済み":P.tasks[q.id]?"進行中":P.qual151?.[q.id]||q.cond()?"条件達成":"条件未達成"):"",
         "やること<br>　" + steps,
         l.rank >= 2
           ? "・この書はワールドに1冊だけ。誰かが持っているあいだは依頼が始まらず、途中まで進めていても先に誰かが書を手にすれば受け取れない（そのときはお詫びのゴールドが出て、書が世界に還ればもう一度挑める）。"
           : "・この書は1人1冊ずつ受け取れる。依頼は1人1回だけ。",
-        l.rank === 3 ? "・条件は裏で数えられていて、どこにも表示されない。系統の職で倒した数などは、その系統の職に就いているあいだだけ数える。満たした本人にだけ、その地方のどこかに淡い光が灯る（近づくと分かる）。ほかの冒険者には見えず、調べることもできない。" : "",
+        q?.at ? "場所　"+safeText(Mentors155.route(q.at)) : "",
         "・書を使うと、レベルはそのまま今の職から切り替わる。前の職で覚えた技は忘れ、使ったSPは戻る。Lvが5上がるたびのレア度ぶんの能力値は、それまでのレベルのぶんもまとめてもらえる。",
         "・競売所で買うこともできる（相場 " + Market146.range(Market146.book(l)) + "）。",
         q && P.done[q.id] ? "・あなたはもう、この依頼を終えている。" : "",
@@ -191,7 +209,8 @@ const Broker146 = (() => {
         fmt(price) +
         " G</strong></div>";
     body += "</div>";
-    let act = "";
+    const target=id[0]==="l"&&have&&bookQuest(+id.slice(1));
+    let act=target?.at?button("mentorPin155:"+id,target.mentor?"伝承者の位置にピンを立てる":"隠し地点にピンを立てる","gold"):"";
     if (!have && !free)
       act =
         st.sure === id
@@ -304,6 +323,12 @@ const Broker146 = (() => {
       st.pick = id;
       st.sure = "";
       redraw();
+    }),
+    mentorPin155: guard((id)=>{
+      const q=id?.[0]==="l"&&bought(id)&&bookQuest(+id.slice(1));
+      if(!q?.at)return;
+      P.pin=Mentors155.pos(q.at);save();hide();
+      toast((q.mentor?.person||q.name)+"の位置にピンを立てました");
     }),
     buyinfo146: guard((id) => {
       buy(id);

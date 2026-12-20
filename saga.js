@@ -329,14 +329,23 @@ const Saga = (() => {
     if (clock - marksAt > 700 || clock < marksAt) survey();
     return marks[id] || "";
   };
+  let invitation155=null;
   function accept(id) {
     let q = find(id);
     if (!q || P.tasks[id] || P.boards?.includes(id)) return;
+    if(q.mentor){
+      // 煙幕などの短い効果は会話開始時だけ判定する。台帳と距離は承諾時にも確認。
+      const valid=invitation155?.p===P&&invitation155.id===id;
+      invitation155=null;
+      if(!valid||!offered(q)||!Mentors155.within(q.at))return toast("もう一度、依頼人のそばで話しかけてください");
+    }
     if (q.type === "guild") {
       if (Object.keys(P.tasks).filter((k) => /^b_/.test(k)).length >= 3) return toast("依頼は3つまで受けられます");
     }
     q.start?.();
     P.tasks[id] = { s: 0, n: 0, b: baseOf(q.steps[0]) };
+    if(q.mentor)P.tasks[id].mentor155=1;
+    if(q.steps[0].alt155)P.tasks[id].altBase=T151(q.steps[0].alt155[0]);
     P.track = id;
     marksAt = -1e9;
     sound("quest");
@@ -344,11 +353,17 @@ const Saga = (() => {
     save();
   }
   const baseOf = (st) => (st.tally ? P.tally[st.tally[0]] || 0 : st.raid ? P.tally.raid || 0 : 0);
-  function advance(id) {
+  function advance(id,answer) {
     let q = find(id),
       s = P.tasks[id];
     if (!q || !s) return;
     let st = q.steps[s.s];
+    if(!st)return;
+    if(q.mentor){
+      if(st.spot&&!Mentors155.within(st.spot))return toast("目的地の近くで調べてください");
+      if(st.riddle&&st.riddle.answer!==answer)return toast("響きが途切れた。もう一度調べよう");
+      if(st.kill&&s.n<st.n)return;
+    }
     if ((st.mats || st.goods) && !enough(st)) return;
     if (st.mats) P.mats[st.mats[0]] -= st.mats[1];
     if (st.goods) {
@@ -442,8 +457,9 @@ const Saga = (() => {
         continue;
       }
       if (!st.kill || e.boss) continue;
+      if((find(id)?.mentor||st.boss!==undefined)&&(e.raid||e.minion))continue;
       if(st.rim!==undefined&&e.rim!==st.rim)continue;
-      if(st.rim===undefined&&e.rim!==undefined&&find(id).type!=="guild"&&st.kill[0]!==null)continue;
+      if(st.rim===undefined&&e.rim!==undefined&&find(id).type!=="guild"&&st.kill[0]!==null&&!find(id)?.mentor&&st.boss===undefined)continue;
       let [zone, kind, role] = st.kill,
         home2 = e.zone > 8 ? realms[e.zone].gate : e.zone;
       if (zone !== null && home2 !== zone) continue;
@@ -469,6 +485,13 @@ const Saga = (() => {
         delete P.tasks[id];
         continue;
       }
+      // 旧版の討伐数が新しい目標値を超えていれば、追加討伐を要求しない。
+      if(find(id)?.book!==undefined&&st.kill&&P.tasks[id].n>=st.n){advance(id);continue}
+      if(st.alt155){
+        const [key,count]=st.alt155;
+        P.tasks[id].altBase??=T151(key);
+        if(T151(key)-P.tasks[id].altBase>=count){advance(id);continue}
+      }
       if (st.tally && (P.tally[st.tally[0]] || 0) - P.tasks[id].b >= st.tally[1]) advance(id);
     }
   }
@@ -477,25 +500,54 @@ const Saga = (() => {
     let out = [];
     for (let id in P.tasks) {
       let st = stepOf(id);
-      if (st?.spot) out.push({ ...place(st.spot), name: "調べる", act: "spot", spot: id, seen: true });
+      if(st?.spot&&!st.report155)out.push({ ...place(st.spot), name:"調べる", act:"spot",spot:id,seen:true });
     }
-    for (let q of tales) if (q.at && offered(q)) out.push({ ...place(q.at), name: q.found, act: "spot", spot: "?" + q.id });
+    for(let q of tales)if(q.at){
+      if(!q.mentor){
+        if(offered(q))out.push({...place(q.at),name:q.found,act:"spot",spot:"?"+q.id});
+      }else if(Mentors155.nearby(q)){
+        const st=stepOf(q.id);
+        out.push({...place(q.at),name:q.found,act:"spot",spot:(st?.report155?"":st?"!":"?")+q.id});
+      }
+    }
     return out;
   }
   function inspect(id) {
     if (id[0] === "?") return offer(id.slice(1));
+    if(id[0]==="!"){
+      const k=id.slice(1),q=find(k);
+      if(q?.mentor&&Mentors155.within(q.at)&&stepOf(k))scene("@"+k,["今、頼んでいるのはこのことだよ。",label(k)],[["q:no","依頼を続ける","gold"]]);
+      return;
+    }
     let q = find(id),
       st = stepOf(id);
     if (!st?.spot) return;
+    if(q.mentor&&!Mentors155.within(st.spot))return;
+    if(st.riddle){
+      const r=st.riddle;
+      return scene("",[r.prompt],r.answers.map((s,i)=>["q:answer:"+id+":"+i,s,""]));
+    }
+    if(st.report155)return scene("@"+id,st.say,[["q:next:"+id,"報告して書を受け取る","gold"]]);
     scene("", st.say, [["q:next:" + id, P.tasks[id].s === q.steps.length - 1 ? "手に取る" : "先へ進む", "gold"]]);
   }
   // ---- 会話 ----
   function scene(who, lines2, ends) {
+    invitation155=null;
     view2.scene = { who, lines: lines2, i: 0, ends };
     show("scene");
   }
   function offer(id) {
     let q = find(id);
+    if(q?.mentor){
+      if(!offered(q)||!Mentors155.within(q.at))return;
+      if(!Mentors155.approach(q)){
+        const known=P.hints146?.includes("l"+q.book);
+        return scene("",[q.mentor.hush,...(known?[q.mentor.rule+"　現在 "+q.mentor.progress()]:[])],[["q:no","立ち去る",""]]);
+      }
+      scene("@"+id,q.ask,[["q:yes:"+id,q.yes,"gold"],["q:no","今はやめておく",""]]);
+      invitation155={p:P,id};
+      return;
+    }
     scene(q.npc || "", q.ask, [
       ["q:yes:" + id, q.yes || "引き受ける", "gold"],
       ["q:no", "今はやめておく", ""],
@@ -505,7 +557,7 @@ const Saga = (() => {
     let st = stepOf(id);
     scene(st.talk || st.to, st.say, [["q:next:" + id, st.to ? "渡す" : "わかった", "gold"]]);
   }
-  const deeds2 = (k, id) => {
+  const deeds2 = (k, id,choice) => {
     if (k === "offer") offer(id);
     else if (k === "talk") talk(id);
     else if (k === "yes") {
@@ -514,7 +566,11 @@ const Saga = (() => {
     } else if (k === "next") {
       hide();
       advance(id);
-    } else if (k === "no") hide();
+    } else if(k==="answer"){
+      const st=stepOf(id);
+      if(!st?.riddle||!Mentors155.within(st.spot))return true;
+      hide();advance(id,+choice);
+    } else if (k === "no") {invitation155=null;hide();}
     else if (k === "track") {
       P.track = P.track === id ? null : id;
       save();
@@ -551,6 +607,10 @@ const Saga = (() => {
     if (st.kill) return s.n + " / " + st.n;
     if (st.mats) return Math.min(P.mats[st.mats[0]], st.mats[1]) + " / " + st.mats[1];
     if (st.goods) return Math.min(P.goods[st.goods[0]] || 0, st.goods[1]) + " / " + st.goods[1];
+    if(st.alt155){
+      const [key,count]=st.alt155;
+      return "見切り "+Math.min(st.tally[1],T151(st.tally[0])-s.b)+"/"+st.tally[1]+"　回避 "+Math.min(count,T151(key)-(s.altBase??T151(key)))+"/"+count;
+    }
     if (st.tally) return Math.min(st.tally[1], (P.tally[st.tally[0]] || 0) - s.b) + " / " + st.tally[1];
     return "";
   }
@@ -577,18 +637,25 @@ const Saga = (() => {
     }
     if (st.talk || st.to) return folkById[st.talk || st.to];
     if (st.spot) return place(st.spot);
-    if (st.boss !== undefined) return gateOf(realms[st.boss]);
+    if (st.boss !== undefined && !st.kill) return gateOf(realms[st.boss]);
     if (st.raid) return Raid.place() || folkById.albert;
     if (st.mats && find(id).type === "guild" && enough(st)) return folkById.misha;
     let zone = st.kill ? st.kill[0] : st.mats ? st.mats[0] : null;
-    if (zone === null) return null;
+    if(zone===null&&!(st.kill&&find(id)?.book!==undefined))return null;
     if(st.rim!==undefined){
       let r=rims12[st.rim];
       if(Z.id!==zone||P.d>=0)return r;
       return enemies.filter(e=>e.rim===r.id&&e.kind===st.kill[1]&&alive(e)).sort((a,b)=>distance(P,a)-distance(P,b))[0]||r;
     }
+    if(zone===null)zone=P.d<0?Z.id:4;
     if (Z.id !== zone || P.d >= 0) return { x: zones[zone].x + home.x, y: zones[zone].y + home.y };
     let fits = enemies.filter((e) => !e.raid && e.rim===undefined && alive(e) && (!st.kill || ((st.kill[1] ?? e.kind) === e.kind && (!st.kill[2] || st.kill[2] === e.role))));
+    // 転職依頼は一撃が1ダメージになる相手を避け、倒せる相手へ道案内する。
+    if(st.kill&&find(id)?.book!==undefined){
+      fits=fits.filter(e=>!e.minion&&!e.boss);
+      const band=e=>e.lv<=P.lv+4?0:e.lv<P.lv+10?1:2;
+      return fits.sort((a,b)=>band(a)-band(b)||distance(P,a)-distance(P,b))[0]||null;
+    }
     return fits.sort((a, b) => distance(P, a) - distance(P, b))[0] || null;
   }
   return {

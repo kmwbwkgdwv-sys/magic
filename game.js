@@ -228,6 +228,7 @@ function migrate(p) {
   p.hold14 ??= {};
   p.ground14 ??= {};
   Temper.init(p);
+  Mentors155.migrate(p);
 
   return p;
 }
@@ -433,6 +434,7 @@ function visitTown() {
   if (first) save();
 }
 function findNear() {
+  Mentors155.wait();
   let objects =
     P.d >= 0
       ? [

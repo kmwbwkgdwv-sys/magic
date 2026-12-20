@@ -27,7 +27,7 @@ const Vendors145 = (() => {
   allow("shop smith trade kitchen tavern", "counter145 sale145 mats13");
   allow("trade", "mat");
   allow("tome", "tomes buytome selltome");
-  allow("info", "info146 info146tab info146pick buyinfo146"); // v14.6: 王都の情報屋
+  allow("info", "info146 info146tab info146pick buyinfo146 mentorPin155"); // v14.6: 王都の情報屋
   // v14.7: 競売所（market146・listbook）はマルチならどこからでも使える。
   allow("auction", "sales14 sellbook list14 dumpbook bid sellbook!");
   function begin(id) {

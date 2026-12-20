@@ -394,7 +394,7 @@ Object.assign(pages, {
   },
   scene: () => {
     let { who, lines: l, i, ends } = view2.scene,
-      name = folkById[who]?.name || "",
+      name = folkById[who]?.name || (who?.startsWith("@") ? Saga.find(who.slice(1))?.mentor?.person : "") || "",
       end = i >= l.length - 1;
     return (
       '<div class="say8 big8"><b>' +
@@ -868,7 +868,7 @@ Object.assign(deeds, {
     show("scene", true);
     return true;
   },
-  q: (k, id) => Saga.act(k, id),
+  q: (k, id, choice) => Saga.act(k, id, choice),
   goto: (id) => {
     let n = folkById[id];
     P.pin = { x: n.x, y: n.y };
