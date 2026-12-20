@@ -4021,7 +4021,11 @@ $("unlock").onsubmit=async e=>{
    $("gate").hidden=true;$("app").hidden=false;
    state("通信設定を確認中…");
    if(!Post150.configured())return state("図鑑は利用できます。上の「通信設定」でゲームの設定を取り込んでください。");
-   try{let c=await Post150.login("admin",pass);if(await c.read("admin150")!==c.who)throw Error("管理者の権限がありません。");
+   try{let c;
+    // v15.1: 管理者の準備が足りないときは、何をすればよいかを書く。
+    try{c=await Post150.login("admin",pass)}catch(err){if(String(err?.code||"").includes("auth/"))throw Error("管理者アカウントで入れませんでした。Firebase の Authentication で「メール/パスワード」を有効にし、ユーザー「desk@admin.astraveil.invalid」（パスワードはこの書庫と同じ）を作ってください。作ったら施錠して開き直します。");throw err}
+    let owner=null;try{owner=await c.read("admin150")}catch{}
+    if(owner!==c.who)throw Error("管理者の登録がまだです。Realtime Database の「データ」のいちばん上に、キー admin150・値「"+c.who+"」を追加してから、施錠して開き直してください。");
     admin=c;state("");await binding();await inbox()
    }catch(err){state(Post150.error(err))}
  }catch(err){$("warning").textContent=err.name==="OperationError"?"パスワードが違います。":"開けませんでした。HTTPSで開き、ブラウザの対応状況を確認してください。";if(err.name!=="OperationError")console.error(err)}
