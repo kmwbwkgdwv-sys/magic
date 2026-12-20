@@ -123,6 +123,7 @@ const Atelier14 = (() => {
     }
     P.items.push(g);
     P.echo9.made++;
+    bump151("craft");
     toast("鍛造完了　" + g.name);
     sound("coin");
   };

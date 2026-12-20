@@ -173,13 +173,13 @@ const Raid = (() => {
     if (!mine || !near2 || P.raid === q.key) return;
     P.raid = q.key;
     P.tally.raid = (P.tally.raid || 0) + 1;
+    bump151("raid", 1, true);
     let gold2 = Math.round((320 + q.lv * 72) * (1 + (A.gold || 0))),
       xp = Math.ceil(xpNeed(Math.min(P.lv, q.lv + 6)) * 0.34),
       out = [];
     P.gold += gold2;
     if (Math.random() < 0.34 * luck()) out.push(giveTome(pickTome(q.lv >= 42 && Math.random() < 0.4 ? 2 : q.lv >= 14 ? 1 : 0)));
     if (Math.random() < 0.15) out.push(obtain(randomGear(setFrom("field", q.town.zone), Math.random() < 0.3 ? 3 : 2), true));
-    if (q.lv >= 50 && Math.random() < 0.03 * luck()) out.push(findSignature(q.lv));
     let up = gain(xp);
     sound("clear");
     burst(P, "#ffe79a", 80, 4);

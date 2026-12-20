@@ -42,7 +42,7 @@ footer{margin-top:15px;font-size:12px;color:#8aa5bb}
 <div class=tools><button id=sell>売却</button><button id=fuse>合成</button><button id=make>剣を作る</button><button id=up>強化</button></div>
 <div id=item></div>
 <div id=event aria-live=polite>地図を選んで、魔石を集めてみましょう。</div>
-<small>魔石4個で次のランク1個、6個で剣1本。強化は2個から始まり最大5回です。試作では地方素材を省き、剣を作ると試作品を持ち替えます。</small>
+<small>同じ魔石5個で次のランク1個、6個で剣1本。強化は2個から始まり最大5回です。試作では地方素材を省き、剣を作ると試作品を持ち替えます。</small>
 </section></div><footer>このページは単独の動作サンプルです。各表示は同じ地点の計算過程を示します。討伐は常に個体差込みで計算し、本編のセーブには影響しません。</footer></main>
 <script>
 "use strict";
@@ -162,8 +162,8 @@ const FieldCore = (() => {
     return true;
   }
   function fuse(b, t) {
-    if (!tiers[t + 1] || !enough(b, t, 4)) return false;
-    b.stones[t] -= 4;
+    if (!tiers[t + 1] || !enough(b, t, 5)) return false;
+    b.stones[t] -= 5;
     b.stones[t + 1]++;
     return true;
   }
@@ -214,7 +214,7 @@ function ui(){
  const a=FieldCore.tiers[t];
  by("gold").textContent=bag.gold+" G";by("where").textContent="("+x+", "+y+")　Lv."+lv()+"　"+FieldCore.tiers[FieldCore.tier(lv())].name;
  by("buttons").innerHTML=FieldCore.tiers.map((s,i)=>'<button data-n="'+i+'" class="'+(i===t?'on':'')+'"><i style="background-position:'+(([212,627,1044][i%3]-195)/8.64)+'% '+(([193,578][Math.floor(i/3)]-195)/8.64)+'%"></i>'+s.name+'<strong>×'+bag.stones[i]+'</strong><small>Lv.'+s.min+'〜'+s.max+'</small></button>').join("");
- by("sell").textContent="1個 "+a.price+" G";by("sell").disabled=!bag.stones[t];by("fuse").disabled=t===5||bag.stones[t]<4;by("make").disabled=bag.stones[t]<6;
+ by("sell").textContent="1個 "+a.price+" G";by("sell").disabled=!bag.stones[t];by("fuse").disabled=t===5||bag.stones[t]<5;by("make").disabled=bag.stones[t]<6;
  const q=blade&&FieldCore.need(blade);
  by("up").disabled=!q||bag.stones[q.t]<q.n;
  by("item").textContent=(blade?"試作剣 ＋"+blade.plus+"　基礎性能 ＋"+blade.bonusPct+"%"+(q?"　次の強化 "+FieldCore.tiers[q.t].name+" ×"+q.n:"　強化は最大"):"剣は未作成")+"　｜　"+a.name+" の補正 ＋"+a.bonus+"%"

@@ -558,6 +558,7 @@ const open = (e) => e.pvp14||!e.asleep14&&alive(e) && (!e.boss || e.awake);
 const personalXp141 = (n) => P.buffs.xp145 > now() ? Math.round(1.5*n) : n;
 function gain(n) {
   let old = P.lv;
+  P.rankAp151 ??= jobRank() * Math.floor(old / 5);
   P.xp += personalXp141(n);
   while (P.lv < 100 && P.xp >= xpNeed()) {
     P.xp -= xpNeed();
@@ -566,6 +567,7 @@ function gain(n) {
     P.sp += 1;
     if (P.lv % 5 === 0) {
       P.ap += jobRank();
+      P.rankAp151 += jobRank();
       P.sp += 1;
     }
   }
@@ -621,7 +623,7 @@ function loot(e) {
   if (q < 0.00035 && e.lv >= 40) out.push(giveTome(pickTome(2)));
   else if (q < 0.0022 && e.lv >= 14) out.push(giveTome(pickTome(1)));
   else if (q < 0.0052) out.push(giveTome(pickTome(0)));
-  if (e.lv >= 50 && Math.random() < 0.00012 * m) out.push(findSignature(e.lv));
+  // v15.1: 専用武器は職の試練の報酬だけ。魔物からは出ない。
   let food = ["wolf", "alpha"].includes(e.role) ? 0.3 : 0.06;
   if (Math.random() < food) {
     giveGood("meat");
@@ -655,7 +657,6 @@ function bossTreasure(e) {
     out.push(giveTome(key));
     announce("秘奥の書を発見！", tomeName(tomes[key]), tomeRanks[3].color);
   }
-  if (e.lv >= 55 && Math.random() < (deep ? 0.08 : 0.025) * k) out.push(findSignature(e.lv));
   let own = myScroll();
   if (own && e.lv >= 60 && Math.random() < (deep ? 0.12 : 0.04) * k) {
     out.push(giveTome(own.key));
@@ -674,6 +675,7 @@ function reward(e, r) {
     P.kills = Math.min(3, P.kills + 1);
   P.tally.kill = (P.tally.kill || 0) + 1;
   if (e.boss) P.tally.boss = (P.tally.boss || 0) + 1;
+  kill151(e);
   let big = e.boss
     ? Z.abyss
       ? 60
@@ -711,13 +713,11 @@ function reward(e, r) {
     // 聖堂のシリーズ抽選は宝箱を開いた時の1回だけ。
     let rare = bossTreasure(e);
     if (rare.length) msg += "　" + rare.join("　");
-    if (!Z.abyss && Math.random() < 0.012 * luck()) findBook("boss");
+    // v15.1: 転職の書は隠し依頼の報酬だけ。ボスからは出ない。
     sound("clear");
   } else if (!e.minion) {
     let drops = e.rim!==undefined||e.crystal144?[]:loot(e);
     if (drops.length) msg += "　" + drops.join("　");
-    let p = { chief: 0.003, giant: 0.004, alpha: 0.001 }[e.role] || 0.0002;
-    if (Math.random() < p * luck()) findBook("field");
   }
   if (P.quest === 1 && P.kills === 3) msg += "　村長に報告しよう";
   msg += Saga.kill(e);
@@ -835,6 +835,7 @@ function healBy(n) {
   if (v <= 0) return 0;
   P.hp += v;
   dirty = true;
+  bump151("heal", v);
   return v;
 }
 // 弱点、耐性、会心、固有特性をまとめて計算する。
@@ -915,6 +916,7 @@ function hitEnemy(e, power, { el = 0, magic = false, skill = null } = {}) {
   if (Math.random() < A.crit) {
     n *= 1.6 + (A.critDmg || 0);
     tag += "会心 ";
+    bump151("crit");
     size += 2;
     col = "#ffd24a";
   }
@@ -933,6 +935,11 @@ function hitEnemy(e, power, { el = 0, magic = false, skill = null } = {}) {
     }
   }
   hurtEnemy(e, n);
+  // v15.1: 1振り・1回の技で、何体に当たっても耐久が減るのは1回だけ。矢や魔法は3秒以内に当たれば数える。
+  if (hero.wear151 && clock - hero.wear151.t < 3000) {
+    if (P.equip[0] === hero.wear151.w) Temper.wear([hero.wear151.w]);
+    hero.wear151 = null;
+  }
   fly(e, tag + n, col, size);
   burst(e, elementColors[el], skill ? 13 : 6, 1);
   e.provoked = true;
@@ -1009,8 +1016,9 @@ function basic() {
     () => {
       if (hero.dodge || P.hp <= 0 || !ready()) return;
       if(P.equip[0]===weapon && !!active.bareHands===Temper.broken(weapon)){
+        // v15.1: 耐久は、攻撃が敵に当たったときだけ減る。
+        if(!active.bareHands)hero.wear151={w:weapon,t:clock};
         Combat.attack(spec,angle,el,magic);
-        if(!active.bareHands)Temper.wear([weapon]);
       }
     },
   );
@@ -1061,8 +1069,10 @@ function cast(id) {
 function unleash(id, echo = 0) {
   if(P.hp<=0)return;
   const weapon=P.equip[0];
+  if(!echo){bump151("cast");if(skills[id].type==="ult")bump151("ult");}
+  // v15.1: 技の耐久も、敵に当たったときだけ1回減る。
+  if(!echo && ![5,17,18,19].includes(skills[id].kind))hero.wear151={w:weapon,t:clock};
   releaseSkill11(id,echo);
-  if(!echo && ![5,17,18,19].includes(skills[id].kind))Temper.wear([weapon]);
 }
 function releaseSkill11(id, echo) {
   let s = skills[id];
@@ -1212,6 +1222,8 @@ function act(k) {
     hero.inv = 0.4;
     hero.perfect = false;
     hero.dodge = 0.23;
+    // v15.1: 魔物が近くにいるときの回避だけを数える。
+    if (enemies.some((e) => open(e) && distance(e, P) < 12 * U)) bump151("dodge");
     Magic.spawn(P, 0.93, "#96eeff", "echo");
     let [x, y] = motion();
     hero.dx = x || y ? x : Math.cos(cameraYaw);
@@ -1308,6 +1320,7 @@ function useGood(id, commit = false) {
       toast("近くに敵がいません");
       return false;
     }
+    bump151("tool");
     fx(P.x, P.y, 210, g.color);
     burst(P, g.color, 50, 3);
     if (g.v === "smoke") hero.smoke = 5;
@@ -1336,6 +1349,7 @@ function useGood(id, commit = false) {
   } else if (g.type === "food") {
     P.food = Math.min(100, P.food + g.v * (myLine()?.perk.food ? 1.5 : 1));
     if (id === "stew") P.buffs.feast = now() + 120000;
+    bump151("eat");
     fly(P, "満腹 " + Math.round(P.food), "#ffd08a");
   } else {
     P.buffs[g.v] = (g.v==="xp145" ? Math.max(now(),P.buffs.xp145 || 0) : now()) + buffTime[g.v] * 1000;
@@ -1363,6 +1377,8 @@ function walk(dx, dy) {
     if (ok(P.x, P.y + dy)) P.y += dy;
     return;
   }
+  // v15.1: フィールドを歩いた距離（m）。隠し職業の条件に使う。
+  if (P.tally) P.tally.walk = (P.tally.walk || 0) + Math.min(2, Math.hypot(dx, dy) / U);
   Hills145.slide(P,dx,dy);
   avoidObjects();
   keepAshore(P);
@@ -1565,6 +1581,8 @@ function enterJob(id) {
     P.equip[0] = g;
     if (!old.plain) obtain(old, true);
   } else obtain(g, true);
+  // v15.1: 新しい職で身につけられない防具は鞄へ。
+  if (strip151()) setTimeout(() => toast("今の職で着られない装備を外して鞄に入れました"), 1200);
   // 職の技は、SPを使って自分で覚え、自分で枠にセットする。
   settleLoadout();
   refresh(true);
@@ -1572,26 +1590,19 @@ function enterJob(id) {
 }
 function applyBook(line) {
   let old = myLine();
-  // v14.3: 書で別の役職に移ると、前の役職で覚えた技を忘れる（使ったSPは戻る）。レベルはそのまま。
-  // レジェンダリーはLv.1から。Lv.100で使えば今までの役職の技を残し、途中なら残した技以外をすべて忘れる。
-  // 魔導書で覚えた技は残り、レジェンダリーで別の系譜に移るときだけ前の職専用の書の技も失う。
-  let lost = { ids: [], sp: 0 };
-  if (line.rank === 3 && P.lv >= 100) keepSkills();
-  else if (job() || lineSkills().length) lost = forgetLine();
-  if (line.rank === 3 && old?.id !== line.id) forgetLineTomes();
+  // v15.1: どの書でも、レベルはそのまま。前の役職で覚えた技を忘れ、使ったSPは戻る。
+  // レジェンダリーもLv.1には戻らない。魔導書で覚えた技は残る。
+  // これまでに「Lvが5上がるたびのレア度ぶんの能力値」を新しい職より少なく受け取っていたら、差を今もらう。
+  P.rankAp151 ??= jobRank() * Math.floor(P.lv / 5);
+  let lost = { ids: [], sp: 0, ap: 0 };
+  if (job() || lineSkills().length) lost = { ...forgetLine(), ap: 0 };
   P.sp += lost.sp;
   P.jobs = [];
-  if (line.rank === 3) {
-    P.lv = 1;
-    P.xp = P.ap = P.sp = 0;
-    P.stats = [0, 0, 0, 0, 0];
-    // 装備はなくならない。レベルが足りなくなったものを鞄へ移す。
-    let base = starter(line.type);
-    P.equip = P.equip.map((g, i) => {
-      if (g.plain || P.lv >= needLv(g)) return g;
-      obtain(g, true);
-      return Temper.base(base[i]);
-    });
+  const owed = line.rank * Math.floor(P.lv / 5) - P.rankAp151;
+  if (owed > 0) {
+    P.ap += owed;
+    P.rankAp151 += owed;
+    lost.ap = owed;
   }
   if (!P.known.includes(line.id)) P.known.push(line.id);
   let g = enterJob(line.steps[0]);

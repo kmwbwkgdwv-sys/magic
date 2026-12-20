@@ -324,7 +324,7 @@ const Pack141 = (() => {
         title("魔石　／　Lv." + s.min + "〜" + s.max) +
           desc(
             "鍛造や強化、耐久の修理、転移陣に使えます。" +
-              (key < 5 ? "4個で「" + FieldCore.tiers[key + 1].name + "」1個に合成できます。" : "最高等級の魔石です。"),
+              (key < 5 ? "5個で「" + FieldCore.tiers[key + 1].name + "」1個に合成できます。" : "最高等級の魔石です。"),
           ) +
           line("強化時の補正", "＋" + s.bonus + "%") +
           line("売値", s.price + " G") +

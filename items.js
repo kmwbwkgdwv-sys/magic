@@ -787,14 +787,51 @@ function worth146(g) {
 const sellPrice = (g) => (g.plain ? 1 : Math.ceil(8 + worth146(g) * (g.sig !== undefined || g.grow ? 0.01 : 0.05)));
 // 装備に必要なレベル。強い装備ほど、本来のレベルに届くまで身につけられない。
 const needLv = (g) => (g.grow ? 1 : Math.max(1, g.lv - [5, 3, 1, 0, 0][g.rank]));
+// v15.1: 装備の職業制限。無職のあいだは何でも身につけられる。
+// 武器はその職の武器種だけ（初期装備の木の武器は誰でも使える）。
+// 防具は魔物・ボス・深淵・外縁のシリーズごとに「重装・軽装・法衣」が決まっている。
+// 店売りのシリーズ・一点物・鍛造品・護符・初期装備は職業制限なし。
+const styles151 = ["重装", "軽装", "法衣"],
+  jobStyle151 = [0, 2, 1, 1, 2, 1, 0, 2, 0, 1];
+function styleOf151(g) {
+  if (!g || !g.slot || g.slot > 4 || g.plain || g.initial9 || g.set === undefined) return -1;
+  return setStyle151(setList[g.set]);
+}
+// シリーズの防具の型。-1 は職業制限なし。
+function setStyle151(s) {
+  if (!s) return -1;
+  if (s.from === "field") return [1, 0, 2, 1, 0, 1, 2, 0, 2][s.zone] ?? -1;
+  if (s.from === "boss") return [0, 0, 2, 1, 0, 2, 1, 0, 2][s.zone] ?? -1;
+  if (s.from === "abyss") return [0, 2, 1][s.zone - 9] ?? -1;
+  if (s.from === "outer") return [1, 0, 2][s.path] ?? -1;
+  return -1;
+}
+// その型を着られる職の系統（基本職の名前）。
+const styleJobs151 = (st) => paths.filter((_, t) => jobStyle151[t] === st).map((p) => p[0]);
+// 今の職で身につけられない理由。なければ ""。
+function jobBar151(g, j = typeof job === "function" ? job() : null) {
+  if (!j || !g || g.plain || g.initial9) return "";
+  if (!g.slot) return g.sig === undefined && g.wt !== undefined && g.wt !== j.type ? paths[g.wt][0] + "系の武器" : "";
+  const st = styleOf151(g);
+  return st >= 0 && jobStyle151[j.type] !== st ? styles151[st] + "は着られない職" : "";
+}
+// 装備の説明に出す「装備できる職」。
+function fitNote151(g) {
+  if (!g || g.plain || g.initial9) return "誰でも";
+  if (!g.slot) return g.sig !== undefined ? signatures[g.sig].who + "専用" : g.wt !== undefined ? paths[g.wt][0] + "系の職" : "誰でも";
+  const st = styleOf151(g);
+  return st < 0 ? "職業制限なし" : styles151[st] + "（" + styleJobs151(st).join("・") + "系）";
+}
 const barred = (g) =>
   Temper.broken(g)
     ? "破損・要修理"
     : g.sig !== undefined && !signatureFits(g)
       ? "「" + signatures[g.sig].who + "」専用"
-      : P.lv < needLv(g)
-        ? "Lv." + needLv(g) + " から"
-        : "";
+      : jobBar151(g)
+        ? jobBar151(g)
+        : P.lv < needLv(g)
+          ? "Lv." + needLv(g) + " から"
+          : "";
 const wearable = (g) => !barred(g);
 
 // 道具。price はレベルに応じて少しずつ上がる。

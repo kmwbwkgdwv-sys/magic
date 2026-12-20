@@ -97,10 +97,11 @@ const FieldCore = (() => {
     bonus,
     color,
   }));
-  // 修理・転移は最低ランクの合計を一度だけ換算。無料の場合以外は1個が下限。
+  // 修理・転移は最低ランクの合計を一度だけ換算。1ランク上の魔石1個が下のランク4個ぶん。
+  // v15.1: 端数は切り上げ（微かな魔石4個 → 翠1個、16個 → 翠4個・蒼1個）。無料の場合以外は1個が下限。
   function stoneCost(base, rank) {
     if (!Number.isSafeInteger(base) || base < 0 || !Number.isInteger(rank) || !tiers[rank]) return Infinity;
-    return base ? Math.max(1, Math.floor(base / 4 ** rank)) : 0;
+    return base ? Math.max(1, Math.ceil(base / 4 ** rank)) : 0;
   }
   const tier = (lv) => tiers.findIndex((t) => lv >= t.min && lv <= t.max);
   const init = () => ({ stones: tiers.map(() => 0), gold: 0 });
@@ -120,9 +121,11 @@ const FieldCore = (() => {
     b.gold += tiers[t].price * n;
     return true;
   }
+  // v15.1: 同じ魔石5個で1つ上の魔石1個（買い値は売り値の2倍なので、合成して売っても儲からない）。
+  const FUSE = 5;
   function fuse(b, t) {
-    if (!tiers[t + 1] || !enough(b, t, 4)) return false;
-    b.stones[t] -= 4;
+    if (!tiers[t + 1] || !enough(b, t, FUSE)) return false;
+    b.stones[t] -= FUSE;
     b.stones[t + 1]++;
     return true;
   }
@@ -148,6 +151,6 @@ const FieldCore = (() => {
     item.bonusPct = (item.bonusPct || 0) + q.bonus;
     return true;
   }
-  return { field, tiers, tier, stoneCost, init, drop, sell, fuse, craft, need, upgrade };
+  return { field, tiers, tier, stoneCost, init, drop, sell, fuse, craft, need, upgrade, FUSE };
 })();
 if (typeof module !== "undefined") module.exports = FieldCore;

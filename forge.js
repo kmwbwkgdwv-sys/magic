@@ -245,6 +245,7 @@ const Forge = (() => {
     P.mats[z] -= 2;
     P.items.push(g);
     P.echo9.made++;
+    bump151("craft");
     return g;
   }
   function design() {
@@ -269,8 +270,8 @@ const Forge = (() => {
         (t === 5
           ? "<p>最高級の魔石です。</p>"
           : row(
-              "4個 → " + icon(t + 1) + tiers[t + 1].name + " ×1",
-              button("f9:fuse", "合成", "gold", n < 4),
+              "5個 → " + icon(t + 1) + tiers[t + 1].name + " ×1",
+              button("f9:fuse", "合成", "gold", n < 5),
             )) +
         "</div><p>魔物は1個、群れの長と巨獣は2個、ボスは5個落とします。素材は自動で鞄に入ります。</p>"
       );
@@ -458,14 +459,14 @@ const Forge = (() => {
       fact("使うレベル帯", "Lv." + x.min + "〜" + x.max) +
       fact("売値 ／ 買値", x.price + " G ／ " + x.price * 2 + " G") +
       fact("強化の補正", "＋" + x.bonus + "%") +
-      (t < 5 ? fact("合成", "4個 → " + tiers[t + 1].name + " ×1") : fact("合成", "最高級の魔石です")) +
-      '<p class="story141">魔物は1個、群れの長と巨獣は2個、ボスは5個落とします。下位の魔石は4個で1つ上の魔石になります。</p></div>' +
+      (t < 5 ? fact("合成", "5個 → " + tiers[t + 1].name + " ×1") : fact("合成", "最高級の魔石です")) +
+      '<p class="story141">魔物は1個、群れの長と巨獣は2個、ボスは5個落とします。同じ魔石5個で1つ上の魔石になります。修理と転移では、1つ上の魔石1個が下の魔石4個ぶんとして使えます。</p></div>' +
       '<div class="act141">' +
       button("f9:buy:1", "1個買う " + x.price * 2 + " G", "gold", P.gold < x.price * 2) +
       button("f9:buy:10", "10個買う " + x.price * 20 + " G", "", P.gold < x.price * 20) +
       button("f9:sell:1", "1個売る +" + x.price + " G", "", !n) +
       button("f9:bulk", confirmSale ? "確定 +" + x.price * n + " G" : "全部売る", "", n < 2) +
-      (t < 5 ? button("f9:fuse", "合成（4→1）", "gold", n < 4) + button("f9:fuseall", "合成できるだけ", "", n < 4) : "") +
+      (t < 5 ? button("f9:fuse", "合成（5→1）", "gold", n < 5) + button("f9:fuseall", "合成できるだけ", "", n < 5) : "") +
       "</div>";
     return { cells, side, bar: "<b>魔石 " + total() + " 個</b><span class=\"tip141\">押して選ぶ → 右で売買・合成</span>" };
   }
@@ -600,9 +601,9 @@ const Forge = (() => {
       "</div></div>" +
       forgeGrid(v.cells, tab === "trade" ?
         '<div class="chain146"><b>魔石の合成</b>' +
-        (t < 5 ? "<div>" + icon(t) + tiers[t].name + " ×4　→　" + icon(t+1) + tiers[t+1].name + " ×1</div>" :
+        (t < 5 ? "<div>" + icon(t) + tiers[t].name + " ×5　→　" + icon(t+1) + tiers[t+1].name + " ×1</div>" :
           "<div>天星の魔石は最高ランクです。</div>") +
-        "<small>修理・転移では、1ランク上の魔石なら必要数は4分の1になります（端数切り捨て、最低1個）。</small></div>" : "") +
+        "<small>修理・転移では、1ランク上の魔石なら必要数は4分の1になります（端数切り上げ。微かな魔石4個 → 翠1個、16個 → 翠4個・蒼1個）。</small></div>" : "") +
       '</div><section class="side141" aria-live="polite">' +
       v.side +
       "</section></div></div>"
@@ -661,6 +662,7 @@ const Forge = (() => {
     if (k === "fuseall" && t < 5) {
       let n = 0;
       while (FieldCore.fuse(P, t)) n++;
+      bump151("fuse", n);
       if (n) note = tiers[t + 1].name + " を" + n + "個合成しました";
     }
     if (k === "bulk" && !confirm) {
@@ -673,7 +675,7 @@ const Forge = (() => {
       if (FieldCore.sell(P, t, n))
         note = tiers[t].name + " ×" + n + " を売却　＋" + n * tiers[t].price + " G";
     }
-    if (k === "fuse" && FieldCore.fuse(P, t)) note = tiers[t + 1].name + " を合成しました";
+    if (k === "fuse" && FieldCore.fuse(P, t)) { note = tiers[t + 1].name + " を合成しました"; bump151("fuse"); }
     if (k === "make") {
       let g = smith();
       if (g) note = g.name + " を鍛造しました";
@@ -681,6 +683,7 @@ const Forge = (() => {
     const tg = target();
     let q = k === "up" ? upNeed(tg) : null;
     if (k === "up" && q && !Temper.broken(tg) && FieldCore.upgrade(P, q.t, tg, upLevel(tg))) {
+      bump151("enh");
       // 通常は着替え時に捨てる初期装備も強化したら保管する。
       if (tg.plain) {
         delete tg.plain;

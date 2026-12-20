@@ -656,6 +656,7 @@ function gearCard(g, compare) {
       grades[g.rank] +
         " ・ " +
         (g.axe?"戦斧（剣士系）":g.slot ? slotNames[g.slot] : weaponNames[g.wt]) +
+        (g.slot < 5 && g.sig === undefined ? " ・ 装備できる職：" + (jobBar151(g) ? "<span class=down>" + fitNote151(g) + "</span>" : fitNote151(g)) : "") +
         " ・ Lv." +
         (g.grow ? P.lv + "（成長）" : g.lv) +
         (fit ? "" : " ・ <span class=down>適性外で7割</span>") +
@@ -951,7 +952,7 @@ const pages = {
           "ノーマルにも隠し役職と英雄職があります。",
           "派生のレアとは別の、隠れたレア役職です。",
           "1つのワールドに1人だけ。Lvが5上がるごとに +2 ポイント。",
-          "1つのワールドに1人だけ。使うとLv.1からやり直す代わりに、レベルごとの成長が3倍以上。Lvが5上がるごとに +3 ポイント。",
+          "1つのワールドに1人だけ。レベルはそのままで、レベルごとの成長が3倍以上。Lvが5上がるごとに +3 ポイント（それまでのレベルのぶんも転職したときにもらえる）。",
         ][r] +
         "</p>" +
         lines
@@ -1032,7 +1033,7 @@ const pages = {
           : sub(
               "競売所はワールドの冒険者どうしの仕組みなので、マルチプレイで使えます。",
             ))
-      : "<p>転職の書はまだ持っていません。</p><p>魔物がごくまれに落とすほか、超高難度の迷宮を踏破すると必ず手に入ります。迷宮の場所は、各地を歩いて探してください。</p>",
+      : "<p>転職の書はまだ持っていません。</p><p>転職の書は魔物からは出ません。隠し職業ごとに、その職にふさわしい隠し依頼があり、それを終えた人だけが受け取れます。ユニークとレジェンダリーの書はワールドに1冊ずつ。レジェンダリーの条件は、ふつうに遊んでいるだけではまず満たせないほど厳しいものです。</p>",
 
   usebook: () => {
     let b = P.books.find((b) => b.k === view2.book),
@@ -1057,19 +1058,7 @@ const pages = {
       "</p><p>固有特性　" +
       l.trait +
       "</p>" +
-      (l.rank === 3
-        ? '<div class="warn"><b>レベルが Lv.' +
-          P.lv +
-          " から Lv.1 に戻ります</b><br>振ったステータスポイント、残りのポイント、SPはすべて失われます。元には戻せません。<br><br>" +
-          (P.lv >= 100
-            ? "<b>Lv.100 なので、今までの役職で覚えた技は忘れずに始められます。</b>技の画面の「これまでの職で覚えた技」から枠にセットできます。"
-            : "<b>Lv.100 に届いていないので、役職で覚えた技 " +
-              lineSkills().length +
-              " 個を忘れます。</b>" +
-              ((P.kept142 || []).length ? "以前 Lv.100 まで育てて残した技 " + P.kept142.length + " 個は残ります。" : "") +
-              "技を残したいときは、Lv.100 まで育ててから使ってください。") +
-          "<br><br><b>残るもの</b>　魔導書で覚えた技と心得（今の職専用の書の技だけは失われます）、すべての装備。専用武器と、必要レベルに届かない装備は外れて鞄に入ります。<br><br>代わりに、レベルが上がるごとの成長が3倍以上になり、Lvが5上がるたびに +3 ポイント、持ち主と一緒に育つ武器を授かります。</div>"
-        : '<div class="warn">' +
+      '<div class="warn">' +
           (!job()
             ? "無職から転職します。"
             : "今の役職「" + jobName() + "」から切り替わり、元には戻せません。") +
@@ -1082,18 +1071,13 @@ const pages = {
               " は戻ります）。"
             : "") +
           ((P.kept142 || []).length ? "以前 Lv.100 まで育てて残した技 " + P.kept142.length + " 個は残ります。" : "") +
-          "</div>") +
+          ((() => { P.rankAp151 ??= jobRank() * Math.floor(P.lv / 5); const owe = l.rank * Math.floor(P.lv / 5) - P.rankAp151; return owe > 0 ? "<br><br><b>これまでのレベルのぶんの能力値 +" + owe + "</b>（Lvが5上がるたびのレア度ぶん。この職で Lv." + P.lv + " まで育てた場合と同じになります）。" : ""; })()) +
+          "</div>" +
       (old?.rank >= 2
         ? "<p>今の役職の書は世界に還り、また誰かが見つけられるようになります。</p>"
         : "") +
       "<p>書は1度使うと無くなります。</p>" +
-      (l.rank === 3 && !view2.sure
-        ? button("sure", "警告を読みました。次へ", "wide")
-        : button(
-            "usebook!",
-            l.rank === 3 ? "Lv.1 からやり直して転職する" : "書を使って転職する",
-            "wide gold",
-          )) +
+      button("usebook!", "書を使って転職する", "wide gold") +
       button("book", "やめる", "wide")
     );
   },
@@ -1275,7 +1259,7 @@ const pages = {
       row("推奨", "Lv." + (Math.min(100, a.lv + 10) - 2) + " 以上と回復薬") +
       row("ボスの弱点", elChip(a.weak[4])) +
       bossWait13(a.id) +
-      "<p><b>踏破の宝箱から、必ず転職の書が手に入ります。限定シリーズ1部位の抽選は22%。ほかは魔石4個。</b><br>レア 75%　ユニーク 20%　レジェンダリー 5%</p>" +
+      "<p><b>踏破の宝箱から、必ず上級以上の魔導書が手に入ります（秘奥は25%）。限定シリーズ1部位の抽選は22%。ほかは魔石4個。</b><br>転職の書は魔物や宝箱からは出ません。</p>" +
       gapWarn13(Math.min(100, a.lv + 10)) +
       button("dive:" + a.id, "挑戦する", "wide gold")
     );
@@ -1595,7 +1579,8 @@ const deeds = {
       const k=FieldCore.tier(Z.lv),n=Z.abyss?4:2;
       P.stones[k]+=n;toast("宝箱　"+FieldCore.tiers[k].name+" ×"+n,Forge.icon(k))
     }
-    if(Z.abyss)findBook("abyss").catch(console.warn);
+    // v15.1: 転職の書の代わりに、深淵の宝箱からは上級以上の魔導書が出る。
+    if(Z.abyss)toast("宝箱　"+giveTome(pickTome(Math.random()<.25?3:2)));
   },
   promote: () => {
     let j = jobs[selected];
@@ -1692,6 +1677,7 @@ const deeds = {
       sum = out.reduce((n, g) => n + sellPrice(g), 0);
     P.items = P.items.filter((g) => !out.includes(g));
     P.gold += sum;
+    bump151("sold", out.length);
     toast(out.length + "個を " + sum + " G で売却");
     if (sum) sound("coin");
   },
@@ -1736,7 +1722,7 @@ const deeds = {
     sound("level");
   },
   copyErrors: () => {
-    let text = "ASTRAVEIL v15.0 不具合の記録\n" + navigator.userAgent + "\n\n" + Guard.report();
+    let text = "ASTRAVEIL v15.1 不具合の記録\n" + navigator.userAgent + "\n\n" + Guard.report();
     const done = () => toast("記録をコピーしました");
     const fallback = () => {
       let t = document.createElement("textarea");

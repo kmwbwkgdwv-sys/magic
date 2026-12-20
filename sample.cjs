@@ -3,14 +3,16 @@ const { field, init, drop, sell, fuse, craft, need, upgrade, tiers, stoneCost } 
 const assert = require("node:assert/strict");
 assert.deepEqual(
   tiers.map((_, t) => stoneCost(20, t)),
-  [20, 5, 1, 1, 1, 1],
+  [20, 5, 2, 1, 1, 1],
 );
 for (const [n, t, k] of [
   [0, 5, 0],
   [3, 1, 1],
   [4, 1, 1],
-  [15, 1, 3],
-  [31, 2, 1],
+  [15, 1, 4],
+  [16, 1, 4],
+  [16, 2, 1],
+  [31, 2, 2],
   [32, 2, 2],
   [48, 2, 3],
   [2048, 5, 2],
@@ -34,13 +36,13 @@ console.log("危険・安全地帯", map.spots.length, "か所");
 const player = init();
 for (let i = 0; i < 15; i++) drop(player, map.sample(50, 52, i));
 assert(sell(player, 0, 1)); // 微かな魔石1個を6 Gに
-assert(fuse(player, 0)); // 4個で翠の小魔石1個
+assert(fuse(player, 0)); // 5個で翠の小魔石1個
 const sword = craft(player, 0, "剣"); // 6個で作る
-assert(upgrade(player, 0, sword)); // 残り4個から2個を消費
+assert(upgrade(player, 0, sword)); // 残り3個から2個を消費
 console.log(player, sword);
 
 assert.equal(player.gold, 6);
-assert.deepEqual(player.stones, [2, 1, 0, 0, 0, 0]);
+assert.deepEqual(player.stones, [1, 1, 0, 0, 0, 0]);
 assert.equal(sword.bonusPct, 3);
 assert.equal(upgrade(player, 0, sword), false);
 assert.equal(sell(player, 0, -1), false);

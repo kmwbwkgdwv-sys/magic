@@ -216,8 +216,7 @@ function shedSkills(forget) {
 }
 // ---- v14.3: 役職で覚えた技の行方 ----
 // 転職の書で別の役職に移る … レベルはそのまま、前の役職で覚えた技を忘れる（使ったSPは戻る）。
-// レジェンダリーの書 … Lv.1に戻る。Lv.100で使えば、それまでの役職の技を残したまま始める。
-//   途中で使うと、Lv.100まで育てて残した技以外をすべて忘れる。
+// v15.1: レジェンダリーの書もほかの書と同じ。レベルはそのままで、残した技以外の役職の技を忘れ、SPが戻る。
 // 残した技（kept142）は、その後どの書を使っても忘れない。
 // 同じ系譜の中での昇格（神殿の転職）では、技はそのまま。
 const treeSkill = (id) => skills[id]?.tome === undefined && skills[id]?.job >= 0;
@@ -305,6 +304,7 @@ const Arcana = (() => {
     if (hero.stride.clip === "chant") hero.stride.clip = "idle";
     if (P.mp < skillMp(s)) return toast("魔力が足りません");
     P.tally.chant = (P.tally.chant || 0) + 1;
+    bump151("chant", 1, true);
     unleash(c.id);
     if (A.twin && Math.random() < A.twin)
       later(650, () => {
@@ -750,6 +750,7 @@ const Duel = (() => {
     hero.perfect = true;
     P.mp = Math.min(A.mp, P.mp + A.mp * 0.05);
     P.tally.parry = (P.tally.parry || 0) + 1;
+    bump151("parry", 1, true);
     fly(P, "見切り！", "#fff3b0", 27);
     Magic.spawn(e, 1.5, "#fff0b8", "area", 7);
     burst(e, "#fff6d0", 44, 3.6);

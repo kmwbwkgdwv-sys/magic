@@ -142,6 +142,7 @@ const Tamer = (() => {
     list().push(d);
     // 倒したことにして群れから外す（自分には報酬なし）。
     tamedAt[e.id] = clock;
+    bump151("tame");
     hurtEnemy(e, Math.max(1, infoHP(e) - (e.pending || 0)));
     burst(e, "#9dffb8", 40, 3);
     sound("clear");

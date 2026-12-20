@@ -259,6 +259,7 @@ const Forge146 = (() => {
     P.gold -= c.gold;
     g.lv = c.to;
     g.value = valueAt(g, c.to);
+    bump151("enh");
     return true;
   }
   // まとめて上げたときの合計（魔石は等級ごと）。

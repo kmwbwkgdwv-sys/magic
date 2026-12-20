@@ -44,10 +44,10 @@ const Market146 = (() => {
 
 const Broker146 = (() => {
   const fmt = Market146.fmt;
-  const st = { tab: "sig", pick: "", sure: "" };
+  const st = { tab: "line", pick: "", sure: "" };
+  // v15.1: 専用武器の話はしない（職の試練は、その職に就いた人にだけ知らされる）。
   const tabs = [
-    ["sig", "専用武器"],
-    ["line", "転職の書の職業"],
+    ["line", "隠し職業の書"],
     ["path", "職業の道"],
     ["quest", "隠し依頼"],
   ];
@@ -72,32 +72,30 @@ const Broker146 = (() => {
       out = [];
     if (g.g) out.push(fmt(g.g) + " G");
     for (const k of [].concat(g.tome ?? [])) out.push(tomeLabel(k));
-    if (g.sig) out.push("専用武器（今の職に専用武器があれば必ずそれ。なければどれか1本）");
+    if (g.book !== undefined) out.push(bookName(lines[g.book]));
     if (g.gear) out.push(grades[g.gear[1]] + "の" + slotNames[g.gear[0]]);
     if (g.seals) out.push("外縁の印 ×" + g.seals);
     if (g.signature12) out.push("外縁シリーズの伝説の護符");
     return out.join("・");
   }
-  const sigRank = (s) => (s.job !== undefined ? jobs[s.job].rank : lines[s.line].rank);
-  const sigTier = (s) => (s.job !== undefined ? jobs[s.job].tier : 2);
   // 情報料。ノーマルの基本職業で5000 G、レジェンダリーなどは最大5万 G。
   function cost(id) {
     const k = id[0],
       n = +id.slice(1);
-    if (k === "s") return clamp(5000 + sigRank(signatures[n]) * 12000 + sigTier(signatures[n]) * 3000, 5000, 50000);
     if (k === "l") return [5000, 12000, 25000, 50000][lines[n].rank];
     if (k === "p") return 5000;
     if (k === "q") return clamp(5000 + (Saga.find(id.slice(1))?.lv || 20) * 200, 5000, 50000);
     return 50000;
   }
-  const hidden = () => tales.filter((q) => q.type === "hidden");
+  // 書の依頼（j0〜j31）は「隠し職業の書」のほうで話す。
+  const hidden = () => tales.filter((q) => q.type === "hidden" && q.book === undefined);
+  const bookQuest = (id) => bookQuests151.find((q) => q.book === id);
   function topics(tab) {
-    if (tab === "sig") return signatures.map((s) => ({ id: "s" + s.id, name: s.name, rank: sigRank(s), sub: s.who + "専用" }));
     if (tab === "line") return lines.map((l) => ({ id: "l" + l.id, name: bookName(l), rank: l.rank, sub: rankName(l.rank) }));
     if (tab === "path") return paths.map((p, t) => ({ id: "p" + t, name: p[0] + "の道", rank: 0, sub: weaponNames[t] || "" }));
     return hidden().map((q) => ({ id: "q" + q.id, name: q.name, rank: 0, sub: "Lv." + q.lv + "〜" }));
   }
-  // 誰かが持っていて今は手に入らない書は、無料で「誰が持っているか」を教える。
+  // ワールドに1冊しかない書を誰かが持っているときは、隠し依頼はもう誰かがクリアしている。無料で教える。
   function freeNote(id) {
     if (id[0] !== "l") return "";
     const l = lines[+id.slice(1)],
@@ -105,19 +103,15 @@ const Broker146 = (() => {
     if (!o) return "";
     const who = o.uid === uid ? "あなた" : safeText(o.name || "だれか");
     const what = { held: "手元に持っている", listed: "競売所に出品している", sale: "競売所に出品している", used: "その職に就いている" }[o.s] || "持っている";
-    return "この書はワールドに1冊だけ。いまは " + who + " が" + what + "。ほかの者が手に入れることはできない。" + (o.s === "listed" || o.s === "sale" ? "競売所で買えば手に入る。" : o.uid === uid ? "" : "持ち主が転職して手放せば、また誰かの手に渡る。");
+    return "この書の隠し依頼は、もう誰かがクリアしている。書はワールドに1冊だけで、いまは " + who + " が" + what + "。そのあいだは依頼も始まらない。" + (o.s === "listed" || o.s === "sale" ? "競売所で買えば手に入る。" : o.uid === uid ? "" : "持ち主が転職して書を手放せば、また依頼が始められるようになる。") + "（この話はただで教えよう）";
   }
   // 公開されている概要（払う前でも見える）。
   function brief(id) {
     const k = id[0],
       n = +id.slice(1);
-    if (k === "s") {
-      const s = signatures[n];
-      return safeText(s.text || "") + "<br>" + weaponNames[s.wt] + " ・ " + (elements[s.el] || "無") + "属性 ・ 装備できるのは「" + safeText(s.who) + "」";
-    }
     if (k === "l") {
       const l = lines[n];
-      return rankName(l.rank) + "の職業 ・ " + weaponNames[l.type] + "<br>固有特性　" + safeText(l.trait);
+      return rankName(l.rank) + "の職業 ・ " + weaponNames[l.type] + "<br>固有特性　" + safeText(l.trait) + "<br>書は魔物からは出ない。この職だけの隠し依頼で手に入る。";
     }
     if (k === "p") return "基本職「" + paths[n][0] + "」から始まる職業の道。";
     const q = Saga.find(id.slice(1));
@@ -127,36 +121,25 @@ const Broker146 = (() => {
   function detail(id) {
     const k = id[0],
       n = +id.slice(1);
-    if (k === "s") {
-      const s = signatures[n],
-        line = s.job === undefined;
-      return [
-        "装備できるのは「" + s.who + "」" + (line ? "の系統の職すべて" : "と、そこから続く職") + "。性能は持ち主の職に合わせて最大限に引き出される。",
-        "入手方法は次のとおり。専用武器が見つかるとき、今の職（またはその系統）に専用武器があれば、半分の確率でその武器になる。だから「" + s.who + "」に就いてから探すのが近道。",
-        "・Lv.50 以上の魔物：ごくまれ（1体あたり約0.012%。幸運の効果で上がる）",
-        "・Lv.55 以上の聖堂のボス：宝箱とは別に 2.5%（深淵のボスは 8%）",
-        "・Lv.50 以上の町を襲撃から守ったときの報酬：3%",
-        "・隠し依頼「八つの灯」「千の顔」「三代先の炎」の報酬：今の職に専用武器があれば必ずそれ",
-        line && lines[s.line].rank > 1 ? "・この武器は持ち主と一緒にレベルが上がる。" : "・拾ったときのレベルは Lv.30〜80（魔物のレベルに合わせる）。",
-        "・競売や冒険者どうしの交換で譲ってもらうこともできる（相場 " + Market146.range(Market146.gear(signature(n, 60))) + "）。",
-      ].join("<br>");
-    }
     if (k === "l") {
       const l = lines[n],
-        p = [32, 50, 15, 3][l.rank],
-        pa = [0, 75, 20, 5][l.rank],
-        count = lines.filter((x) => x.rank === l.rank).length;
+        q = bookQuest(n),
+        steps = (q?.steps || []).map((x, i) => i + 1 + ". " + safeText(x.t || "")).join("<br>　");
       return [
         "職の段階　" + l.steps.map((i, t) => jobs[i].name + "（Lv." + lineLevels[t] + "）").join(" → "),
-        "この職には「" + rankName(l.rank) + "」の転職の書で就く。書を使うと今の職から切り替わる" + (l.rank === 3 ? "（レジェンダリーは Lv.1 からやり直し）" : "") + "。",
-        "転職の書が手に入る場所：",
-        "・フィールドの魔物：群れの長 0.3%・巨体 0.4%・狼の長 0.1%・ほかの魔物 0.02%（幸運で上がる）。出た書のうち" + rankName(l.rank) + "は " + p + "%。",
-        "・聖堂のボスの宝箱（深淵以外）：1.2% で書。" + rankName(l.rank) + "は " + p + "%。",
-        pa ? "・深淵のボスの宝箱：必ず書が出る。" + rankName(l.rank) + "は " + pa + "%。" : "・深淵のボスの宝箱からは出ない。",
-        "・同じ「" + rankName(l.rank) + "」の書は " + count + " 種類あり、" + (l.rank >= 2 ? "まだ誰も持っていないものの中から" : "その中から") + "選ばれる。",
-        l.rank >= 2 ? "・ユニーク以上の書はワールドに1冊だけ。持ち主が転職して手放すと、また見つかるようになる。" : "・何度でも見つかる。",
+        "この職の転職の書は、魔物や宝箱からは出ない。隠し依頼「" + safeText(q?.name || "") + "」を終えた人だけが受け取れる。目安 Lv." + (q?.lv || 1) + " 以上。",
+        "始まる条件　" + safeText(q?.hint || ""),
+        "やること<br>　" + steps,
+        l.rank >= 2
+          ? "・この書はワールドに1冊だけ。誰かが持っているあいだは依頼が始まらず、途中まで進めていても先に誰かが書を手にすれば受け取れない（そのときはお詫びのゴールドが出て、書が世界に還ればもう一度挑める）。"
+          : "・この書は1人1冊ずつ受け取れる。依頼は1人1回だけ。",
+        l.rank === 3 ? "・条件は裏で数えられていて、どこにも表示されない。系統の職で倒した数などは、その系統の職に就いているあいだだけ数える。満たすと、その地方のどこかに淡い光が灯る（近づくと分かる）。" : "",
+        "・書を使うと、レベルはそのまま今の職から切り替わる。前の職で覚えた技は忘れ、使ったSPは戻る。Lvが5上がるたびのレア度ぶんの能力値は、それまでのレベルのぶんもまとめてもらえる。",
         "・競売所で買うこともできる（相場 " + Market146.range(Market146.book(l)) + "）。",
-      ].join("<br>");
+        q && P.done[q.id] ? "・あなたはもう、この依頼を終えている。" : "",
+      ]
+        .filter(Boolean)
+        .join("<br>");
     }
     if (k === "p") {
       const t = n,
@@ -268,7 +251,7 @@ const Broker146 = (() => {
   }
   let paying = false;
   async function buy(id) {
-    const t = topics(id[0] === "s" ? "sig" : id[0] === "l" ? "line" : id[0] === "p" ? "path" : "quest").find((v) => v.id === id);
+    const t = topics(id[0] === "l" ? "line" : id[0] === "p" ? "path" : "quest").find((v) => v.id === id);
     if (!t || bought(id) || freeNote(id) || paying) return;
     const price = cost(id);
     if (st.sure !== id) {

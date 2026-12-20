@@ -219,7 +219,7 @@ const tales = [
     gain: { g: 3000, x: 1, tome: ["sanctuary", "skydive"] } },
   { id: "h3", type: "hidden", name: "八つの灯", lv: 40, when: () => P.beacons.length >= 8, at: ["astria", 0, -7.4], found: "噴水の星に触れる", ask: ["八つの星灯台をすべて灯したとき、噴水の星が震えはじめた。", "星の中に、九つ目の灯の場所が映っている。天空の果て、巨像たちの足元だ。"], yes: "星に手を伸ばす",
     steps: [{ kill: [2, 3], n: 3, t: "天空の果ての守護像を3体倒し、最後の火種を集める" }, { spot: ["astria", 0, -7.4], t: "噴水の星に火種を返す", say: ["九つの灯がひとつにつながり、夜空に線を描いた。", "星の中から、ひとふりの武器がゆっくりと降りてくる。まるで、ずっと待っていたように。"] }],
-    gain: { g: 12000, x: 1, sig: 1 } },
+    gain: { g: 12000, x: 1, gear: [0, 4] } },
   { id: "h4", type: "hidden", name: "刃の前に立つ者", npc: "gare", lv: 30, when: () => P.equip.slice(1, 5).every((g) => g.plain), ask: ["……ほう。その姿で、ここまで来たか。", "鎧に頼らず、刃の前に立てる者を待っておった。その薄着のまま、族長を3体倒してみせよ。"], yes: "受けて立つ",
     steps: [{ kill: [null, 0, "chief"], n: 3, bare: 1, t: "薄着のまま（頭・胴・膝・靴は初期装備）、部族の長を倒す" }, { talk: "gare", t: "老剣士ガレに会う", say: ["うむ。傷だらけじゃが、良い目をしておる。", "わしが若いころに書いたものじゃ。笑うなよ。題は、気に入っとる。"] }],
     gain: { g: 5000, x: 1, tome: "bare" } },
@@ -231,17 +231,19 @@ const tales = [
     gain: { g: 7000, x: 1, tome: "swift" } },
   { id: "h7", type: "hidden", name: "千の顔", npc: "bishop", lv: 30, when: () => careerPoints() >= 20, ask: ["あなたの魂には、いくつもの刻印が見えます。剣であり、杖であり、弓であった者よ。", "三人の神官に、その刻印を見せておいでなさい。星があなたを、ほんとうの名で呼ぶでしょう。"], yes: "巡礼に出る",
     steps: [{ talk: "selene", t: "ミルテの巫女セレネに刻印を見せる", say: ["まあ……。最初に転職を見届けたのは、わたくしでしたのに。もう、こんなに。"] }, { talk: "mikael", t: "セレスティアの神官ミカエルに刻印を見せる", say: ["天に近いこの場所でも、これほどの輝きは初めてです。"] }, { talk: "shion", t: "ルナリアの神職シオンに刻印を見せる", say: ["欠けて、満ちて、また欠けて。……よくぞ、ここまで。"] }, { talk: "bishop", t: "司教オルドに報告する", say: ["星が、あなたの名を呼びました。お聞きなさい。……そして、お取りなさい。それはあなたのために打たれたものです。"] }],
-    gain: { g: 20000, x: 1, sig: 1 } },
+    gain: { g: 20000, x: 1, tome: 3, gear: [5, 4] } },
   { id: "h8", type: "hidden", name: "名のない墓標", lv: 73, after: ["s20"], at: ["stella", 17.6, 15.4], found: "名のない墓標を調べる", ask: ["ひとつだけ、名前の刻まれていない墓がある。", "石に触れると、声が聞こえた。「わが主は、まだ巨人の腹の中に」"], yes: "主の剣を探す",
     steps: [{ boss: 1, t: "星骸の地下牢で星喰いの巨人を倒し、折れた剣を取り戻す" }, { spot: ["stella", 17.6, 15.4], t: "墓標に剣を返す", say: ["折れた剣を墓の前に置く。風がやみ、荒野がしんと静まった。", "石の裏に、書が一冊。「これを読む者へ。星を、頼む」"] }],
     gain: { g: 15000, x: 1, tome: 3 } },
   { id: "h9", type: "hidden", name: "三代先の炎", npc: "dolgan", lv: 60, when: () => P.equip[0].rank === 4, ask: ["おい、その武器……！ 見せてみい。", "むう、伝説の業物じゃ。血が騒ぐわい。わしにも、これに並ぶ一本を打たせてくれんか。"], yes: "材料を集める",
     steps: [{ mats: [7, 12], to: "dolgan", t: "溶岩石を12個ドルガンに届ける", say: ["よし。あとは、溶岩ゴーレムの心石じゃ。3つあれば、三代先まで消えん火になる。"] }, { kill: [7, 3], n: 3, t: "溶岩ゴーレムから心石を集める" }, { talk: "dolgan", t: "鍛冶頭ドルガンに心石を渡す", say: ["かーん、かーん。……どうじゃ。お前さんの手にしか、なじまんように打った。", "わしの最高傑作じゃ。明日、もっといいのを打つがの。"] }],
-    gain: { g: 5000, x: 1, sig: 1 } },
+    gain: { g: 5000, x: 1, gear: [0, 4] } },
   { id: "h10", type: "hidden", name: "城壁の英雄", npc: "albert", lv: 20, when: () => (P.tally.raid || 0) >= 5, ask: ["お前が退けた襲撃は、もう5度になる。騎士団の誰よりも多い。", "陛下からの預かりものがある。受け取る前に、もう一度だけ力を見せてくれ。"], yes: "引き受ける",
     steps: [{ raid: 1, t: "町への襲撃をもう1度退ける" }, { talk: "albert", t: "騎士団長アルベルトに会う", say: ["やはり、お前に渡すべきだった。城の宝物庫でいちばん古い書だ。", "……それと、あの路地の黒いのが、お前になついていてな。妬けるぞ。"] }],
     gain: { g: 15000, x: 1, tome: 3 } },
   ...routes12,
+  // v15.1: 隠し職業の転職の書の依頼と、専用武器の「職の試練」（quest151.js）。
+  ...(typeof quests151 !== "undefined" ? quests151 : []),
 ];
 const Saga = (() => {
   const book = Object.fromEntries(tales.map((q) => [q.id, q]));
@@ -296,7 +298,8 @@ const Saga = (() => {
       s = P.tasks[id];
     return q && s ? q.steps[s.s] : null;
   };
-  const place = (v) => (typeof v[0] === "string" ? unitsOf(townAt(townOf(v[0]), v[1], v[2])) : unitsOf({ x: v[0], z: v[1] }));
+  // ["町", u, v] は町の中、["zone", 地方, x, z] は地方の中心からの位置（m）、[x, z] はワールドの位置。
+  const place = (v) => (v[0] === "zone" ? unitsOf({ x: hubs[v[1]].x + v[2], z: hubs[v[1]].z + v[3] }) : typeof v[0] === "string" ? unitsOf(townAt(townOf(v[0]), v[1], v[2])) : unitsOf({ x: v[0], z: v[1] }));
   const enough = (st) =>
     st.mats ? P.mats[st.mats[0]] >= st.mats[1] : st.goods ? (P.goods[st.goods[0]] || 0) >= st.goods[1] : true;
   function offered(q) {
@@ -401,10 +404,10 @@ const Saga = (() => {
         it = gear(slot, setList[bandOf(lv)], rank, job()?.type ?? 0, slot ? 0 : job()?.el || 0);
       out.push(obtain(it, true));
     }
-    if (g.sig) {
-      let s = mySignature() || pick(signatures);
-      out.push(obtain(signature(s.id, Math.max(60, P.lv)), true));
-    }
+    // v15.1: 専用武器は、その職の「職の試練」を終えたときだけ授かる。
+    if (g.sig151 !== undefined) out.push(obtain(signature(g.sig151, Math.max(60, P.lv)), true));
+    // 転職の書は、ワールドの台帳を確かめてから渡す（quest151.js）。
+    if (g.book !== undefined) owe151(q);
     for (let [k, n] of Object.entries(g.goods || {})) {
       giveGood(k, n);
       out.push(goods[k].name + " ×" + n);
@@ -414,9 +417,9 @@ const Saga = (() => {
     marksAt = -1e9;
     sound("clear");
     announce(
-      (q.type === "main" ? "" : q.type === "hidden" ? "隠しクエスト　" : "依頼達成　") + q.name,
+      (q.type === "main" ? "" : q.type === "hidden" ? "隠しクエスト　" : q.type === "trial" ? "試練達成　" : "依頼達成　") + q.name.replace(/^職の試練　/, ""),
       "＋" + personalXp141(xp) + " EXP　" + out.join("　") + up,
-      q.type === "hidden" ? "#e0b0ff" : "#ffe3a0",
+      q.type === "hidden" ? "#e0b0ff" : q.type === "trial" ? "#ffc94d" : "#ffe3a0",
     );
     save();
   }
