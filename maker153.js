@@ -85,7 +85,8 @@ const Maker153=(()=>{
  }
  function close(ok){
    if(!resolveOpen)return;
-   const done=resolveOpen,result=current()&&mode==='return'&&profile.face?.length===3?profile.face.slice():draft.slice();
+   // 旧版の3項目をそのまま確定した場合も、次回から作成済みと認識する。
+   const done=resolveOpen,result=draft.slice();
    resolveOpen=null;profile=null;drag=null;dialog.close();done(ok?result:null);
  }
  dialog.addEventListener('cancel',e=>{e.preventDefault();close(false)});
@@ -192,5 +193,11 @@ const Maker153=(()=>{
    render();dialog.showModal();
    return new Promise(done=>{resolveOpen=done});
  }
- return {open,active:()=>!!resolveOpen,draw,cancel:()=>close(false)};
+ // ワールドのセーブにある確定済みの外見を使う。端末の記録や設定値が0かどうかに依存しない。
+ function completed(p){
+   const face=p?.face;
+   return Array.isArray(face)&&face.length>=limits.length&&
+     limits.every((count,i)=>Number.isInteger(face[i])&&face[i]>=0&&face[i]<count);
+ }
+ return {open,completed,active:()=>!!resolveOpen,draw,cancel:()=>close(false)};
 })();

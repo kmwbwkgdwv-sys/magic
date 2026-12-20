@@ -97,7 +97,7 @@ const Resume151 = (() => {
     if (!on) return;
     render();
     pick = 0;
-    $("hint").textContent = "キャラメイクで前の姿を確認してから、同じワールドに戻れます。";
+    $("hint").textContent = "保存した冒険者で、前回の続きから参加できます。";
     $("play").textContent = list[0].world + " に戻る";
   }
   return {
@@ -263,19 +263,15 @@ $("enter").onsubmit = async (ev) => {
       }else profile=fresh(name||old?.name||user.displayName||"旅人");
     }
     profile=migrate(profile);
-    const original=JSON.stringify(profile.face);
-    if(!face){
+    // 通常の再参加・コードでの引き継ぎの両方で、作成済みなら直接入室する。
+    if(Maker153.completed(profile)){
+      face=null;
+    }else if(!face){
       face=await Maker153.open(profile,room,data||legacy?"return":"join");
       if(!face)return back();
-      $("hint").textContent="ワールドに参加中…";
     }
-    // 編集中の別端末の進行を巻き戻さない。席を確保した後、外見だけを最新データに反映。
-    const changed=JSON.stringify(face)!==original;
-    if(data){
-      const latest=(await patience(fb.get(saveRef))).val();
-      if(latest&&latest!==data)profile=migrate(JSON.parse(latest));
-    }
-    if(changed)profile.face=face;
+    $("hint").textContent="ワールドに参加中…";
+    if(face)profile.face=face;
     const watch = (path, fn) =>
       unsubscribe.push(
         fb.onValue(
@@ -286,11 +282,13 @@ $("enter").onsubmit = async (ev) => {
       );
     watch(".info/serverTimeOffset", (x) => (origin = x || 0));
     await Party.claim(profile);
-    if(!data||changed){
+    // 入室できた後だけ初回の姿を保存する。編集中にほかの端末が作成を完了していればそちらを優先。
+    if(!data||face){
       const result=await patience(fb.runTransaction(saveRef,current=>{
         if(!current)return JSON.stringify(profile);
-        if(!changed)return current;
-        return JSON.stringify({...JSON.parse(current),face});
+        const saved=JSON.parse(current);
+        if(!face||Maker153.completed(saved))return current;
+        return JSON.stringify({...saved,face});
       },{applyLocally:false}));
       if(!result.committed)throw {code:"network/timeout"};
       profile=migrate(JSON.parse(result.snapshot.val()));

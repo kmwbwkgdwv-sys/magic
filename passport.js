@@ -31,7 +31,7 @@ const Passport14 = (() => {
     $("legacy14").textContent = legacy ? "コードで入る" : "旧版のログイン";
     $("pass").autocomplete = "current-password";
     if (fresh && net && !issued) issue();
-    if (net) $("play").textContent = fresh ? "キャラメイクへ　✦" : "同期してキャラメイクへ";
+    if (net) $("play").textContent = fresh ? "キャラメイクへ　✦" : "同期して参加";
   }
   function change(next) {
     mode = next;
