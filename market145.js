@@ -8,18 +8,39 @@ const Counter145 = (() => {
     basket = new Map(),
     message = "";
   const gold = (n) => n.toLocaleString("ja-JP") + " G";
-  const options = [
+  const allOptions = [
     ["all", "すべて"],
     ["mats", "地域素材"],
     ["ore14", "鍛造素材"],
     ["stones", "魔石"],
+    ["goods", "道具・食べ物"],
   ];
-  const rows = () =>
-    Pack141.saleItems().map((v) => ({
-      ...v,
-      id: v.kind + "-" + v.key,
-      price: v.s?.price ?? Atelier14.offer(v.kind, v.key),
-    }));
+  // v14.6: 店ごとに買い取る品を分ける（Vendors145.takes）。
+  const takes = () => Vendors145.takes();
+  const options = () => {
+    const t = takes(),
+      list = allOptions.filter(([k]) => k === "all" || t.includes(k) || (k === "goods" && t.includes("food")));
+    return list.length > 2 ? list : list.slice(1);
+  };
+  // 道具の買取額は、店の値段のもとになる基本額の半分。レベルで上がらない。
+  const goodSell = (id) => (id === "xp145" ? 150 : Math.max(1, Math.floor(goods[id].base * 3.125 * 0.5)));
+  const rows = () => {
+    const t = takes(),
+      out = Pack141.saleItems()
+        .filter((v) => t.includes(v.kind))
+        .map((v) => ({
+          ...v,
+          id: v.kind + "-" + v.key,
+          price: v.s?.price ?? Atelier14.offer(v.kind, v.key),
+        }));
+    if (t.includes("goods") || t.includes("food"))
+      for (const g of Object.values(goods)) {
+        const n = P.goods[g.id] || 0;
+        if (n > 0 && (t.includes("goods") || g.type === "food"))
+          out.push({ kind: "goods", key: g.id, id: "goods-" + g.id, n, name: g.name, tone: g.color, art: Artwork.item(g), price: goodSell(g.id) });
+      }
+    return out;
+  };
   function summary(all) {
     const lines = all.filter((v) => basket.get(v.id) > 0).map((v) => ({ ...v, count: basket.get(v.id) }));
     const valid = lines.length === basket.size && lines.every((v) => Number.isSafeInteger(v.count) && v.n >= v.count);
@@ -34,7 +55,7 @@ const Counter145 = (() => {
   function draw() {
     if (session !== Vendors145.serial) {
       session = Vendors145.serial;
-      kind = "all";
+      kind = options()[0]?.[0] || "all";
       basket.clear();
       selected = null;
       quote = null;
@@ -72,9 +93,9 @@ const Counter145 = (() => {
     }
     if (!quote && !focus && n)
       actions = ctrl("reset", "選択解除") + ctrl("review", "売却確認 · " + gold(sum), !valid, true);
-    return `<div class="pack141 store142in"><div class="top141"><div class="tabs141">${options.map(([k, title]) => button("sale145:filter:" + k, title, k === kind ? "chosen" : "", !!quote)).join("")}</div><span class="gold141">${Artwork.coin}${gold(P.gold)}</span></div>
+    return `<div class="pack141 store142in"><div class="top141"><div class="tabs141">${options().map(([k, title]) => button("sale145:filter:" + k, title, k === kind ? "chosen" : "", !!quote)).join("")}</div><span class="gold141">${Artwork.coin}${gold(P.gold)}</span></div>
       <div class="body141"><div class="list141"><div class="bar141"><span>${message || "売りたい品を選択"}</span>${ctrl("all", "表示中を全選択", !list.length || !!quote)}</div>
-      <div class="pack-grid c6" style="--cols:6">${cards || '<div class="blank141">この種類の素材は持っていません。</div>'}</div></div>
+      <div class="pack-grid c6" style="--cols:6">${cards || '<div class="blank141">この店で買い取れる品を持っていません。</div>'}</div></div>
       <section class="side141"><div class="text141">${body}<div class="fact141"><span>${lines.length} 種類 ・ ${n} 個</span><strong>${gold(sum)}</strong></div></div><div class="act141">${actions}</div></section></div></div>`;
   }
   function act(op, id) {
@@ -117,7 +138,11 @@ const Counter145 = (() => {
     show("counter145", op !== "filter");
     return true;
   }
-  headings.counter145 = "素材・魔石の売却";
+  Object.defineProperty(headings, "counter145", {
+    configurable: true,
+    enumerable: true,
+    get: () => ({ trade: "素材・魔石の買取", smith: "鍛造素材の買取", shop: "道具の買取", kitchen: "食べ物の買取", tavern: "食べ物の買取" })[Vendors145.current()?.shop] || "買取",
+  });
   pages.counter145 = draw;
   deeds.sale145 = act;
   return { draw };

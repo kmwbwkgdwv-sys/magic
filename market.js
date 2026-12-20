@@ -282,6 +282,7 @@ async function reconcile() {
     if (a.uid !== uid || !line) continue;
     let has = P.books.some((b) => b.l === id);
     if (a.s === "held" && !has) P.books.push({ l: id, k: bookKey() });
+    // v14.7: 「sale」は競売所（即決）に出品中。品は取引の預かりにあるので触らない。
     if (a.s === "listed" && !auctions[a.a]) {
       await setLine(id, "held", isMine);
       if (!has) P.books.push({ l: id, k: bookKey() });

@@ -107,11 +107,17 @@ const Stride = (() => {
       s.prep = Math.max(0, s.prep - dt);
       if (!s.prep) {
         s.vy = 6.68;
+        s.jumpAt = performance.now();
         s.air = jump = true;
         sound("jump");
       }
     }
-    if (!s.air && !s.prep && s.ground - h > Math.max(0.19, dt * 5)) {
+    // v14.6: 坂を下るときは地面に沿わせる。水平に動いた量の約3倍（約72度）までの下りは
+    // 落下にしない（空中扱いになると回避・跳躍・詠唱ができず、坂で攻撃をよけられなかった）。
+    const moved = s.px === undefined ? 0 : Math.hypot(p.x - s.px, p.z - s.pz);
+    s.px = p.x;
+    s.pz = p.z;
+    if (!s.air && !s.prep && s.ground - h > Math.max(0.19, dt * 5) && s.ground - h > moved * 3.1 + 0.08) {
       s.air = true;
       s.vy = 0;
     }

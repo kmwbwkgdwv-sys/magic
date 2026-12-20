@@ -201,42 +201,60 @@ const Armory = (() => {
       jobAdd = [0, 0, 0, 0, 0];
     for (let id of P.jobs) jobAdd[jobs[id].focus] += jobs[id].bonus;
     const effect = [
-      "最大HP が1ポイントにつき +12",
-      "物理攻撃 +2.6",
-      "魔法攻撃 +2.7、最大魔力 +2.4",
-      "防御 +1.9",
+      "最大HP が1ポイントにつき +10.5",
+      "物理攻撃 +2.1",
+      "魔法攻撃 +2.2、最大魔力 +2.2",
+      "防御 +1.6",
       "移動・攻撃の速さ・会心が少し上がる",
     ];
+    // v14.6: 装備から得ている分を見えるようにする。
+    const fromGear = { atk: 0, mag: 0, def: 0, hp: 0 };
+    for (const g of P.equip) {
+      if (Temper.broken(g)) continue;
+      const fit = g.slot || !job() || g.wt === job().type ? 1 : 0.7;
+      for (const [k, v] of Object.entries(gearStats(g))) if (k in fromGear) fromGear[k] += v * fit;
+    }
+    // v14.6: 下にスクロールしなくても、振る・確かめる・決定するが1画面に収まる配置。
     return (
-      "<p>Lv." +
+      '<div class="pack141 store142in stat146"><div class="top141"><div class="head146"><b>Lv.' +
       P.lv +
       "　" +
       jobName() +
-      " " +
+      "</b> " +
       (job() ? rankChip(bonus) : "") +
-      "</p><b>残り " +
+      '<b class="pts146">残り ' +
       left +
       " ポイント</b>" +
-      (planned() ? "　<span class=up>（" + planned() + " ポイントを割り振り中）</span>" : "") +
-      sub("1レベルごとに3ポイント。Lvが5上がるたびに、レア度の分 +" + bonus + "。＋で仮に振って、下の変化を見てから「決定」を押します。") +
-      '<div class="stat13wrap"><div class="stat13">' +
+      (planned() ? '<span class="up">（' + planned() + " ポイントを割り振り中）</span>" : "") +
+      '</div></div><div class="body141"><div class="list141"><div class="stat13">' +
       stats
         .map(
           (s, i) =>
             '<div class="row"><div><b>' +
             s +
-            "</b>　基礎 " +
+            "</b>　" +
             (P.stats[i] + jobAdd[i]) +
             (p[i] ? ' <b class="up">+' + p[i] + "</b>" : "") +
-            sub("振った " + P.stats[i] + " ＋ 職の補正 " + jobAdd[i] + "　／　" + effect[i]) +
-            "</div>" +
+            '<small class="eff146">振った ' +
+            P.stats[i] +
+            " ＋ 職 " +
+            jobAdd[i] +
+            "　" +
+            effect[i] +
+            "</small></div>" +
             button("ap13:" + i + ":-1", "−", "", !p[i]) +
             button("ap13:" + i + ":1", "＋1", "", left < 1) +
             button("ap13:" + i + ":5", "＋5", "", left < 5) +
             "</div>",
         )
         .join("") +
-      "</div><div class=\"side13\"><b>割り振ったあとの能力</b>" +
+      "</div>" +
+      '<p class="note146">1レベルごとに3ポイント。Lvが5上がるたびに、レア度の分 +' +
+      bonus +
+      "。＋で仮に振って、右の変化を見てから「決定」。</p>" +
+      (myLine() ? '<p class="note146"><b>固有特性</b>　' + myLine().trait + "</p>" : "") +
+      Journey12.setStatus() +
+      '</div><section class="side141"><div class="text141"><b>割り振ったあとの能力</b>' +
       '<div class="cmp13 big13">' +
       diff(A, after || A) +
       "<span>MP " +
@@ -247,11 +265,19 @@ const Armory = (() => {
       "秒" +
       (after && Math.abs(after.rate - A.rate) > 0.004 ? '<b class="up"> → ' + after.rate.toFixed(2) + "秒</b>" : "") +
       "</span></div>" +
-      seg(button("apok13", "決定", "gold", !planned()) + button("apreset13", "やり直す", "", !planned())) +
-      // v14.2: 右の欄と下の説明が重ならないよう、2列の枠をここで閉じる。
-      "</div></div>" +
-      (myLine() ? "<h3>固有特性</h3>" + myLine().trait : "") +
-      Journey12.setStatus()
+      '<div class="gear146"><b>装備から</b><span>攻撃 +' +
+      Math.round(fromGear.atk) +
+      "</span><span>魔攻 +" +
+      Math.round(fromGear.mag) +
+      "</span><span>防御 +" +
+      Math.round(fromGear.def) +
+      "</span><span>HP +" +
+      Math.round(fromGear.hp) +
+      "</span></div>" +
+      '</div><div class="act141">' +
+      button("apok13", "決定", "gold", !planned()) +
+      button("apreset13", "やり直す", "", !planned()) +
+      "</div></section></div></div>"
     );
   }
   pages.status = statusPage;

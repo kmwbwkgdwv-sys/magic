@@ -11,6 +11,7 @@ const Store142 = (() => {
     oldTomes = pages.tomes;
   const smithTabs = [
     ["mend", "修理"],
+    ["lvup", "レベル上げ"],
     ["weapon", "武器"],
     ["armor", "防具"],
     ["jewel", "装飾"],
@@ -29,9 +30,17 @@ const Store142 = (() => {
 
   // ---- 並べる品 ----
   function smithItems(tab) {
+    if (tab === "lvup") {
+      // v14.7: 装備のレベル上げ。鍛冶屋では部位を問わず、装備中と鞄の装備を鍛え上げられる。
+      const worn = P.equip.map((g, i) => ({ kind: "gear", key: "e" + i, g, i, worn: true, lvup: true })).filter((v) => !v.g.plain && !v.g.grow);
+      const bag = P.items.map((g, i) => ({ kind: "gear", key: "i" + i, g, i, lvup: true })).filter((v) => !v.g.plain && !v.g.grow);
+      return [...worn, ...bag];
+    }
     if (tab === "sell") {
-      const worn = P.equip.map((g, i) => ({ kind: "gear", key: "e" + i, g, i, worn: true })).filter((v) => !v.g.plain);
-      const bag = P.items.map((g, i) => ({ kind: "gear", key: "i" + i, g, i }));
+      // v14.6: その店が扱う部位だけを買い取る。
+      const ok = Vendors145.slots();
+      const worn = P.equip.map((g, i) => ({ kind: "gear", key: "e" + i, g, i, worn: true })).filter((v) => !v.g.plain && ok.includes(v.g.slot));
+      const bag = P.items.map((g, i) => ({ kind: "gear", key: "i" + i, g, i })).filter((v) => ok.includes(v.g.slot));
       return [...worn, ...bag];
     }
     return stock().map((g, i) => ({ kind: "gear", key: "s" + i, g, i, buy: true }));
@@ -64,6 +73,8 @@ const Store142 = (() => {
       if (v.worn) {
         flag = "装備中";
         extra = " worn142";
+      } else if (v.lvup) {
+        flag = Forge146.cost(g) ? (Forge146.can(g) ? "▲" : "") : "上限";
       } else {
         let d = fitScore(g) - fitScore(P.equip[g.slot]);
         flag = Temper.broken(g) ? "破" : !wearable(g) ? "×" : d >= 0.5 ? "▲" : d <= -0.5 ? "▼" : "";
@@ -72,8 +83,9 @@ const Store142 = (() => {
       if (v.buy) {
         let p = shopPrice(g);
         note = short(p) + " G";
+        if (g.tag146 && g.tag146 !== "定番") extra += " tag146 t" + { 特産: "s", 逸品: "p", 銘品: "m" }[g.tag146];
         if (P.gold < p) extra += " poor142";
-      } else note = short(sellPrice(g)) + " G";
+      } else note = v.lvup ? "Lv." + g.lv : short(sellPrice(g)) + " G";
       extra += " it13 r" + g.rank;
     } else {
       const t = v.t;
@@ -119,6 +131,7 @@ const Store142 = (() => {
   function gearSide(v) {
     const g = v.g,
       i = v.i;
+    if (v.lvup) return Forge146.side(v, wrap, line, desc, num);
     if (v.buy) {
       const p = shopPrice(g),
         trial = view2.trial === "stock." + i,
@@ -130,7 +143,13 @@ const Store142 = (() => {
           "</div>" +
           (cmp ? '<div class="caption141">装備した場合</div><div class="cmp13">' + Armory.diff(A, cmp) + "</div>" : "") +
           line("値段", num(p) + " G") +
-          (g.artisan144 ? desc(Temper.town().name+"の銘品。土地の属性に合わせた特別な細工が施されています。") : desc("危険な地方の町には、土地ごとの銘品が入荷します。")),
+          (g.tag146 === "逸品"
+            ? desc("至宝の逸品。伝説級・追加効果3つ・強化済みの最上級品です。とても高価ですが、長く使えます。")
+            : g.tag146 === "特産"
+              ? desc(Temper.town().name + "の特産シリーズ。魔物の素材で、今のレベル帯に合わせて仕立てた装備です。町ごとに並ぶシリーズが違います。")
+              : g.artisan144
+                ? desc(Temper.town().name + "の銘品。土地の属性に合わせた特別な細工が施されています。")
+                : desc("町ごとに特産のシリーズが並びます。王都・鍛冶の町・外縁の港町には至宝の逸品も入荷します。")),
         button("buy:" + i, P.items.length >= 60 ? "鞄がいっぱい" : P.gold < p ? "ゴールドが足りない" : "購入 " + num(p) + " G", "gold", P.gold < p || P.items.length >= 60) +
           tryButton("stock." + i),
       );
@@ -150,7 +169,8 @@ const Store142 = (() => {
         gearCard(g, true) +
         "</div>" +
         line("売値", num(sellPrice(g)) + " G") +
-        (precious ? desc("貴重な装備です。売却ボタンを2回押すと売れます。") : ""),
+        line("プレイヤー間の相場", Market146.range(Market146.gear(g))) +
+        (precious ? desc("貴重な装備です。売却ボタンを2回押すと売れます。競売や取引のほうが高く売れます。") : ""),
       button("sell:" + i, view2.dump === "g" + i ? "もう一度押して売却" : "売却 " + num(sellPrice(g)) + " G", "gold") +
         (wearable(g) ? button("equip:" + i, "装備する") : ""),
     );
@@ -212,12 +232,21 @@ const Store142 = (() => {
   const switcher = (cols) =>
     '<div class="switch141">' + [6, 10].map((n) => button("cols142:" + n, n + "列", cols === n ? "chosen" : "")).join("") + "</div>";
   function smith() {
+    // v14.6: 鍛冶屋は武器と修理、防具屋は防具、宝飾店はアクセサリーだけを扱う。
+    const mine = Vendors145.tabs();
+    if (mine.length && !mine.includes(view2.smith)) view2.smith = mine.find((k) => k !== "mend") || mine[0];
     const tab = view2.smith || "weapon",
-      tabsHtml = button("counter145","素材売却")+smithTabs.map(([id, name]) => button("tab:smith:" + id, name, id === tab ? "chosen" : "")).join("");
+      tabsHtml =
+        smithTabs.filter(([id]) => !mine.length || mine.includes(id)).map(([id, name]) => button("tab:smith:" + id, name, id === tab ? "chosen" : "")).join("") +
+        (Vendors145.valid("counter145") ? button("counter145", "鍛造素材の買取") : "");
     if (tab === "mend") return frame(tabsHtml, "", null, Smith.list());
     const section = "smith." + tab;
     shown = smithItems(tab);
-    const { grid, choice, cols } = gridOf(section, shown, tab === "sell" ? "売れる装備はありません。" : "この棚に品物はありません。");
+    const { grid, choice, cols } = gridOf(
+      section,
+      shown,
+      tab === "sell" ? "この店で買い取れる装備はありません。" : tab === "lvup" ? "レベルを上げられる装備がありません（初期装備と、持ち主と一緒に育つ武器は対象外）。" : "この棚に品物はありません。",
+    );
     let tools = "";
     if (tab === "weapon")
       tools =
@@ -225,17 +254,22 @@ const Store142 = (() => {
         elements.map((e, i) => '<option value="' + i + '" ' + (view2.el === i ? "selected" : "") + ">" + (i ? e + "属性" : "無属性") + "</option>").join("") +
         "</select>";
     if (tab === "sell") tools = button("dumpgear:0", "普通をまとめて売る") + button("dumpgear:1", "上質以下をまとめて売る");
-    const count = tab === "sell" ? "鞄 " + P.items.length + " / 60" : shown.length + " 品";
+    const count =
+      tab === "sell" ? "買取 " + shown.length + " 品 ・ 鞄 " + P.items.length + " / 60" : tab === "lvup" ? "上限 Lv." + Math.min(100, P.lv) + "（自分のレベルまで）" : shown.length + " 品";
     const toolbar =
       '<div class="bar141">' +
       tools +
       "<b>" +
       count +
       "</b>" +
-      (tab === "sell" ? '<span class="tip141"><i class="wornkey142">装備中</i> は身につけている品</span>' : '<span class="tip141">▲ は今の装備より強い</span>') +
+      (tab === "sell"
+        ? '<span class="tip141"><i class="wornkey142">装備中</i> は身につけている品</span>'
+        : tab === "lvup"
+          ? '<span class="tip141">▲ は今の魔石とゴールドで上げられる</span>'
+          : '<span class="tip141">▲ は今の装備より強い</span>') +
       switcher(cols) +
       "</div>";
-    const side = choice ? gearSide(choice) : wrap(desc(tab === "sell" ? "鞄に装備がありません。" : "品物がありません。"));
+    const side = choice ? gearSide(choice) : wrap(desc(tab === "sell" ? "この店で買い取れる装備を持っていません。" : "品物がありません。"));
     return frame(tabsHtml, toolbar, grid, side);
   }
   function tomeShop() {

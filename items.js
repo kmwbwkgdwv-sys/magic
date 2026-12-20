@@ -730,17 +730,19 @@ const gearValue = (g) =>
 // 表示と計算で共用する、装備1つ分の能力。
 function gearStats(g) {
   let v = gearValue(g);
+  // v14.6: 能力値を上げても装備の差がはっきり分かるよう、装備の性能を大きくした。
+  // そのぶん、能力値1ポイントとレベルによる上昇は少し下げている（calc を参照）。
   if (!g.slot) {
     let main = magicTypes.includes(g.wt) ? "mag" : "atk";
-    return { [main]: v * 1.25, [main === "atk" ? "mag" : "atk"]: v * 0.55 };
+    return { [main]: v * 2.4, [main === "atk" ? "mag" : "atk"]: v * 0.9 };
   }
   return [
     ,
-    { def: v * 0.5, mp: v * 0.9 },
-    { def: v * 0.95, hp: v * 2.6 },
-    { def: v * 0.65, hp: v * 1.5 },
-    { def: v * 0.4, speed: 3 + g.rank * 2.2 },
-    { atk: v * 0.45, mag: v * 0.45 },
+    { def: v * 0.6, mp: v * 1.4 },
+    { def: v * 1.15, hp: v * 4.5 },
+    { def: v * 0.8, hp: v * 2.6 },
+    { def: v * 0.5, speed: 3 + g.rank * 2.2 },
+    { atk: v * 0.8, mag: v * 0.8 },
   ][g.slot];
 }
 const statNames = {
@@ -756,8 +758,31 @@ const gearText = (g) =>
     .map(([k, v]) => statNames[k] + " +" + Math.round(v))
     .join("　");
 const gearScore = (g) => (Temper.broken(g) ? 0 : gearValue(g) * (1 + (g.a?.length || 0) * 0.05));
-const sellPrice = (g) => (g.plain ? 1 : Math.ceil(8 + g.value * 3));
 const price = (g) => Math.ceil(g.value * 10 * (g.el ? 1.35 : 1) + 18);
+// v14.6: 装備の価値。レア度・性能・追加効果・強化・専用武器などで決まる。
+// 店の値段、売値、競売や取引の目安価格はすべてここから計算する。
+function worth146(g) {
+  if (!g || g.plain) return 1;
+  // 持ち主と一緒に育つ武器は、Lv.60 相当の性能で値をつける。
+  const v = g.grow ? Math.max(g.value || 0, gearPower(60, g.rank || 0) * (g.sig !== undefined ? 1.12 : 1)) : g.value || 0;
+  let w = Math.ceil(v * 10 * (g.el ? 1.35 : 1) + 18) * [5, 6, 10, 16, 25][g.rank || 0];
+  w *= 1 + 0.15 * (g.a?.length || 0);
+  w *= 1 + ((g.bonusPct || 0) / 100) * 3;
+  if (g.relic) w *= 2;
+  if (g.sig !== undefined && signatures[g.sig]) {
+    const s = signatures[g.sig],
+      r = s.job !== undefined ? jobs[s.job]?.rank || 0 : lines[s.line]?.rank || 0;
+    w *= 6 + 5 * r;
+  }
+  if (g.grow) w *= 2.5;
+  if (g.eclipse) w *= 1.5;
+  if (g.artisan144) w *= g.artisan144;
+  if (typeof Temper !== "undefined" && Temper.broken(g)) w *= 0.35;
+  return Math.ceil(w);
+}
+// 店に売るときの値段。価値の5%（レア度と性能が高いほど高く売れる）。
+// 専用武器と育つ武器は店ではあまり高く買い取らない（価値の1%）。競売や交換のほうが高く売れる。
+const sellPrice = (g) => (g.plain ? 1 : Math.ceil(8 + worth146(g) * (g.sig !== undefined || g.grow ? 0.01 : 0.05)));
 // 装備に必要なレベル。強い装備ほど、本来のレベルに届くまで身につけられない。
 const needLv = (g) => (g.grow ? 1 : Math.max(1, g.lv - [5, 3, 1, 0, 0][g.rank]));
 const barred = (g) =>

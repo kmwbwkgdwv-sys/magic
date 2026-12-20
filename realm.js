@@ -27,7 +27,7 @@ const towns = [
       ["smith", -7.2, 11.36, 0, 5, 3.3, 1],
       ["auction", 0, 13.36, 0, 5, 3.3, 1],
       ["inn", -15.4, 17.2, HALF, 6, 4.4, 1],
-      ["home", 9.4, 20.4, Math.PI * 0.94, 5.2, 4.2, 1],
+      ["armor", 9.4, 20.4, Math.PI * 0.94, 5.2, 4.2, 1],
     ],
   },
   {
@@ -68,7 +68,7 @@ const towns = [
     name: "氷灯の町 ノルドハイム",
     style: "ice",
     note: "雪よけの氷灯が並ぶ狩人の町。",
-    build: rowTown("smith", "guild", "shop", "home", "inn", "tome", "home", "trade"),
+    build: rowTown("smith", "guild", "shop", "armor", "inn", "tome", "home", "trade"),
   },
   {
     id: "stella",
@@ -76,7 +76,7 @@ const towns = [
     name: "星見の宿場 ステラ",
     style: "waste",
     note: "落ちた星を調べる学者と、荒野を渡る隊商の宿場。",
-    build: rowTown("shop", "tome", "smith", "home", "trade", "inn", "home", "home"),
+    build: rowTown("shop", "tome", "smith", "armor", "trade", "inn", "home", "home"),
   },
   {
     id: "celestia",
@@ -84,7 +84,7 @@ const towns = [
     name: "天空の町 セレスティア",
     style: "sky",
     note: "雲の上の祈りの町。白い柱が風に鳴る。",
-    build: rowTown("tome", "cathedral2", "smith", "home", "shop", "inn", "jewel", "home"),
+    build: rowTown("tome", "cathedral2", "smith", "armor", "shop", "inn", "jewel", "home"),
   },
   {
     id: "elfin",
@@ -92,7 +92,7 @@ const towns = [
     name: "森の里 エルフィン",
     style: "forest",
     note: "古樹とともに暮らす、薬草と弓の里。",
-    build: rowTown("shop", "home", "smith", "home", "inn", "tome", "home", "trade"),
+    build: rowTown("shop", "home", "smith", "armor", "inn", "tome", "home", "trade"),
   },
   {
     id: "safran",
@@ -100,7 +100,7 @@ const towns = [
     name: "砂海の都 サフラン",
     style: "desert",
     note: "隊商の市が立つ、琥珀と香辛料の都。",
-    build: rowTown("trade", "tavern", "smith", "jewel", "inn", "shop", "tome", "home"),
+    build: rowTown("trade", "tavern", "smith", "jewel", "inn", "shop", "tome", "armor"),
   },
   {
     id: "mistra",
@@ -108,7 +108,7 @@ const towns = [
     name: "霧の集落 ミストラ",
     style: "swamp",
     note: "霧の水辺に杭を立てて暮らす、薬師の集落。",
-    build: rowTown("shop", "home", "tome", "home", "smith", "inn", "home", "trade"),
+    build: rowTown("shop", "home", "tome", "armor", "smith", "inn", "home", "trade"),
   },
   {
     id: "volcano",
@@ -124,7 +124,7 @@ const towns = [
     name: "月の隠れ里 ルナリア",
     style: "moon",
     note: "月を祀る舞い手と影の一族の里。",
-    build: rowTown("tome", "cathedral2", "smith", "home", "inn", "shop", "jewel", "home"),
+    build: rowTown("tome", "cathedral2", "smith", "armor", "inn", "shop", "jewel", "home"),
   },
 ];
 // 住人。[町, id, 名前, 姿, u, v, 向き, 店, 台詞, 歩く先]
@@ -263,12 +263,23 @@ const roster = [
   ["safran", "adv_omar", "冒険者 オマル", "desert", 4.8, 1.5, 0, "", ["砂海では水と回復薬を切らすな。"]],
   ["mistra", "adv_ines", "冒険者 イネス", "apprentice", 1.1, 4.9, 0, "", ["霧の中では、魔物の構えが見えにくいの。"]],
   ["volcano", "adv_garo", "冒険者 ガロ", "knight", 4.8, 1.5, 0, "", ["ボルカノの鍛冶屋は品ぞろえがいい。強化には上等な魔石が要るがな。"]],
+  // v14.6: 王都の西の路地の情報屋。入手方法の細かい話を金貨で売る。
+  ["astria", "zeno", "怪しげな情報屋 ゼノ", "ninja", -31, -22.6, Math.PI / 2, "info", ["……知りたいことがあるなら、金貨で払いな。", "噂で分からないことも、俺は知ってる。"]],
+  // v14.6: 鍛冶屋（武器）と防具屋を分けたので、防具屋のなかった町に防具屋を置いた。
+  ["mirte", "arm_mirte", "防具屋 ヘレナ", "woman1", 9.9, 17.75, Math.PI * 0.94, "armor", ["革の胸当てでも、あるのとないのとじゃ大違いだよ。"]],
+  ["nordheim", "arm_nord", "防具屋 イングリッド", "woman3", 17.4, -8, 0, "armor", ["毛皮の裏打ちがない鎧は、ここじゃ棺桶と同じさ。"]],
+  ["stella", "arm_stella", "防具屋 ボリス", "veteran", 17.4, -8, 0, "armor", ["荒野の砂は継ぎ目から入る。留め具はきつく締めな。"]],
+  ["celestia", "arm_cele", "防具屋 セラフィナ", "noble", 17.4, -8, 0, "armor", ["空の上は風が強いの。軽くて丈夫なものを選んでね。"]],
+  ["elfin", "arm_elfin", "防具屋 リーフ", "hunter", 17.4, -8, 0, "armor", ["森の革は、しなやかで音を立てないんだ。"]],
+  ["safran", "arm_safran", "防具屋 ナディール", "desert", 14.6, 8, Math.PI, "armor", ["日差しを返す白い布を一枚、鎧の上に。砂海の知恵だ。"]],
+  ["mistra", "arm_mistra", "防具屋 グレタ", "woman2", 17.4, -8, 0, "armor", ["湿気で錆びるから、手入れはこまめにね。"]],
+  ["lunaria", "arm_luna", "防具屋 イズナ", "ninja", 17.4, -8, 0, "armor", ["月の里の鎖帷子は、音もなく身を守る。"]],
   ["lunaria", "adv_kage", "冒険者 カゲ", "ninja", 4.8, 1.5, 0, "", ["月の里の噂なら、俺に聞くといい。"]],
 ];
 // 看板に出す店の名前。
 const shopNames = {
   shop: "道具屋",
-  smith: "鍛冶屋・武器防具",
+  smith: "鍛冶屋",
   armor: "防具屋",
   jewel: "宝飾店",
   tome: "魔導書店",
@@ -281,5 +292,6 @@ const shopNames = {
   raid: "騎士団詰所",
   tailor: "仕立屋",
   kitchen: "食堂",
+  info: "情報屋",
 };
 const townOf = (id) => towns.find((t) => t.id === id);

@@ -29,6 +29,7 @@ const Aurora145 = (() => {
       "M21 5H27L29 10L34 12L39 10L43 17L39 21V27L43 31L39 38L34 36L29 38L27 43H21L19 38L14 36L9 38L5 31L9 27V21L5 17L9 10L14 12L19 10Z M24 16A8 8 0 1 1 23.99 16Z",
     bye: "M12 12L36 36M12 36L36 12M24 3A21 21 0 1 1 23.99 3",
     leave: "M21 7H9V41H21 M30 13L41 24L30 35M17 24H40",
+    market146: "M24 6V40M13 41H35M10 13H38M10 13L4 27H16ZM38 13L32 27H44Z M24 6A2 2 0 1 1 23.9 6",
   };
   const mark = (k) =>
     `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.45" stroke-linejoin="round" stroke-linecap="round"><path d="${glyph[k]}"/></svg>`;
@@ -43,7 +44,7 @@ const Aurora145 = (() => {
       ["book", "転職の書"],
       ["tree", "職業図鑑"],
       ["pets13", "仲間の魔物"],
-      ...(online ? [["crew13", "パーティー"]] : []),
+      ...(online ? [["crew13", "パーティー"], ["market146", "競売所"]] : []),
       ["map", "マップ"],
       ["log", "依頼帳", Object.keys(P.tasks).length],
       ["towns", "町と転移陣"],
@@ -61,7 +62,7 @@ const Aurora145 = (() => {
        <div class="name145">Menu<i>冒険メニュー</i></div>
        <div class="tools145"><button aria-label="設定" data-do="settings">${mark("settings")}</button><button aria-label="閉じる" data-do="bye">${mark("bye")}</button></div>
      </div>
-     <div class="band145"><div class="sigils145" style="--cols:${cards.length / 2}">${cards.map(([k, l, b]) => `<button data-do="${k}">${mark(k)}<span>${l}</span>${b ? "<em>" + b + "</em>" : ""}</button>`).join("")}</div></div>
+     <div class="band145"><div class="sigils145" style="--cols:${Math.ceil(cards.length / 2)}">${cards.map(([k, l, b]) => `<button data-do="${k}">${mark(k)}<span>${l}</span>${b ? "<em>" + b + "</em>" : ""}</button>`).join("")}</div></div>
      <div class="tail145"><div><b>✧　${online ? "ワールド " + safeText(room) + "　" + (1 + activePeers().length) + " / 8 人" : "ソロ　・　自動保存"}</b>　${boosted ? "経験値 ×1.5　" + duration145(P.buffs.xp145 - now()) : P.lv === 100 ? "" : "次のレベルまで同格の敵 約" + Math.ceil((xpNeed() - P.xp) / personalXp141(unitXp14(P.lv))) + "体"}<small>${Smith.risk()}</small></div>
        <button data-do="leave">${mark("leave")}保存して終了</button></div>
    </div>`;

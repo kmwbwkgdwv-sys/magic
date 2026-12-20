@@ -11,9 +11,10 @@ const stats = ["体力", "攻撃力", "魔力", "防御力", "俊敏性"],
 // 役職のレア度。growth はレベルごとの成長倍率、skill は技の威力倍率。
 const ranks = [
   { name: "ノーマル", color: "#dfe7f0", growth: 1, skill: 1 },
-  { name: "レア", color: "#7fc4ff", growth: 1.3, skill: 1.2 },
-  { name: "ユニーク", color: "#d9a0ff", growth: 1.7, skill: 1.36 },
-  { name: "レジェンダリー", color: "#ffc94d", growth: 3.4, skill: 1.65 },
+  // v14.6: レジェンダリーの伸びが強すぎたので弱め、下の役職もそれに合わせて少し弱めた。
+  { name: "レア", color: "#7fc4ff", growth: 1.2, skill: 1.2 },
+  { name: "ユニーク", color: "#d9a0ff", growth: 1.55, skill: 1.36 },
+  { name: "レジェンダリー", color: "#ffc94d", growth: 2.8, skill: 1.65 },
 ];
 const elements = [
     "無",
@@ -380,7 +381,7 @@ const lines = lineTable.map(([rank, type, names, trait, perk], id) => {
         parent: tier ? jobs.length - 1 : -2,
         focus: focusTable[type][tier % 2],
         el: elementOf(name, el),
-        bonus: [4, 9, 16][tier] * (1 + rank * 0.6),
+        bonus: [4, 9, 16][tier] * (1 + rank * 0.5), // v14.6: 0.6 → 0.5
         power: tier + 1,
         hero: tier === 2,
       };

@@ -112,12 +112,12 @@ const wallet = (extra = "") => '<b class="wallet7">' + Artwork.coin + "所持金
 // 住人の店で開く画面
 const services = {
   shop: ["shop", "道具を見る"],
-  smith: ["smith", "武器と防具を見る", { smith: "weapon" }],
+  smith: ["smith", "武器を見る", { smith: "weapon" }],
   armor: ["smith", "防具を見る", { smith: "armor" }],
   jewel: ["smith", "装飾品を見る", { smith: "jewel" }],
   tome: ["tomes", "魔導書を見る"],
   job: ["job", "転職について"],
-  auction: ["auction", "競売を見る"],
+  auction: ["market146", "競売所を見る"],
   inn: ["inn", "部屋をたのむ"],
   tavern: ["tavern", "料理をたのむ"],
   trade: ["trade", "交易所を開く"],
@@ -125,9 +125,44 @@ const services = {
   raid: ["raid", "襲撃について"],
   tailor: ["tailor", "身だしなみを整える"],
   kitchen: ["shop", "料理を見る", { shop: "food" }],
+  info: ["info146", "情報を買う"],
+};
+// v14.6: 店ごとの買い取り窓口の名前。
+const sellBack146 = {
+  trade: ["素材・魔石・魔鉱石を売る", "地域素材・魔石・鍛造素材を数量を選んで売却"],
+  smith: ["鍛造素材を売る", "魔鉱石などの鍛造素材を売却"],
+  shop: ["道具を売る", "回復薬・道具・食べ物を売却"],
+  kitchen: ["食べ物を売る", "焼き肉・パン・シチューを売却"],
+  tavern: ["食べ物を売る", "焼き肉・パン・シチューを売却"]
 };
 // 王都と鍛冶の町では、希少の品まで並ぶ。
 const fineShop = () => ["astria", "volcano"].includes(view2.town);
+// v14.6: 町ごとの特産シリーズ（魔物の装備を今のレベル帯に仕立て直したもの）。
+// 王都は品ぞろえを多くする。数字は地方（zones）の番号。
+const townSeries146 = {
+  mirte: [4, 3],
+  astria: [4, 3, 6, 5, 0, 7],
+  nordheim: [0, 6, 3],
+  stella: [1, 8, 5],
+  celestia: [2, 0, 8],
+  elfin: [3, 4, 6],
+  safran: [5, 7, 1],
+  mistra: [6, 3, 2],
+  volcano: [7, 5, 0],
+  lunaria: [8, 1, 2],
+};
+// 逸品（とても高価な最上級品）を置く町。王都・鍛冶の町・外縁の港町。
+const premiumTown146 = (t) => !!t && (["astria", "volcano"].includes(t.id) || t.port !== undefined);
+// 逸品の追加効果は、町・部位・レベル帯ごとに決まった値にする（買い直しで選び直せない）。
+function seeded146(text) {
+  let h = 2166136261;
+  for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507) + 0x6d2b79f5;
+    h ^= h >>> 13;
+    return ((h >>> 0) % 1000003) / 1000003;
+  };
+}
 let stockKey = "",
   stockList = [];
 function stock() {
@@ -139,37 +174,87 @@ function stock() {
   if (key === stockKey) return stockList;
   stockKey = key;
   let slots2 = view2.smith === "weapon" ? [0] : view2.smith === "jewel" ? [5] : [1, 2, 3, 4];
+  const kinds = type === undefined ? [0, 1, 3] : [type];
+  const tag = (g, t, m = 1) => ((g.tag146 = t), m > 1 && (g.premium146 = m), g);
+  // 定番：旅人などの店のシリーズ（今の帯と1つ前の帯）。
   stockList = [b, b - 1]
     .filter((i) => i >= 0)
     .flatMap((i) =>
       slots2.flatMap((s) =>
         s
-          ? (i === b ? grades2 : [1]).map((r) => gear(s, setList[i], r))
-          : (type === undefined ? [0, 1, 3] : [type]).flatMap((t) => grades2.map((r) => gear(0, setList[i], r, t, view2.el))),
+          ? (i === b ? grades2 : [1]).map((r) => tag(gear(s, setList[i], r), "定番"))
+          : kinds.flatMap((t) => grades2.map((r) => tag(gear(0, setList[i], r, t, view2.el), "定番"))),
       ),
     );
-  const t=Temper.town(),danger=t?.difficulty||zones[t?.zone]?.lv||1;
-  if(t&&danger>=18){
-    const r=t.port===undefined?null:rims12[t.port];
-    const rank=r?(danger>=90?4:3):danger>=65?3:2;
-    const level=Math.min(100,danger+(r?3:0)), el=r?.el||[3,8,4,5,7,6,2,1,8][t.zone];
-    const unique=slots2.flatMap(slot=>(slot?[0]:[...new Set([type??0,0,1,3,6,8])]).map(w=>{
-      const g=gear(slot,setList[bandOf(level)],rank,w,slot?0:el,level);
-      delete g.set;
-      g.name=(r?r.sets[2]:zones[t.zone].mat)+"紋の"+(slot?pieceNames[slot]:weaponNames[w]);
-      g.a=[["e"+el,r ? .13 : .065],["def",.02+danger/1500]];
-      g.value=Math.round(g.value*(r?1.18:1.06)*10)/10;
-      g.artisan144=1+danger/100;
-      g.brand144=r?setCode12(32+3*r.id+2):setCode12(setFrom("field",t.zone).id);
-      return g;
-    }));
-    stockList.unshift(...unique)
+  const t = Temper.town(),
+    danger = t?.difficulty || zones[t?.zone]?.lv || 1;
+  // 特産：町ごとに違う魔物のシリーズを、今のレベル帯で仕立てたもの。
+  const series = t ? townSeries146[t.id] || (t.zone < 9 ? [t.zone, (t.zone + 4) % 9] : []) : [];
+  const varLv = b ? b * 10 : 4;
+  for (const z of series) {
+    const set = setFrom("field", z);
+    if (!set) continue;
+    const r = best > 1 ? 2 : 1;
+    for (const s of slots2) {
+      if (s) stockList.push(tag(gear(s, set, r, 0, 0, varLv), "特産", 1.15));
+      else stockList.push(tag(gear(0, set, r, kinds[0], view2.el, varLv), "特産", 1.15));
+    }
+  }
+  if (t && danger >= 18) {
+    const r = t.port === undefined ? null : rims12[t.port];
+    const rank = r ? (danger >= 90 ? 4 : 3) : danger >= 65 ? 3 : 2;
+    const level = Math.min(100, danger + (r ? 3 : 0)),
+      el = r?.el || [3, 8, 4, 5, 7, 6, 2, 1, 8][t.zone];
+    const unique = slots2.flatMap((slot) =>
+      (slot ? [0] : [...new Set([type ?? 0, 0, 1, 3, 6, 8])]).map((w) => {
+        const g = gear(slot, setList[bandOf(level)], rank, w, slot ? 0 : el, level);
+        delete g.set;
+        g.name = (r ? r.sets[2] : zones[t.zone].mat) + "紋の" + (slot ? pieceNames[slot] : weaponNames[w]);
+        g.a = [
+          ["e" + el, r ? 0.13 : 0.065],
+          ["def", 0.02 + danger / 1500],
+        ];
+        g.value = Math.round(g.value * (r ? 1.18 : 1.06) * 10) / 10;
+        g.artisan144 = 1 + danger / 100;
+        g.brand144 = r ? setCode12(32 + 3 * r.id + 2) : setCode12(setFrom("field", t.zone).id);
+        return tag(g, "銘品");
+      }),
+    );
+    stockList.unshift(...unique);
+  }
+  // 逸品：伝説級・追加効果3つ・強化済み。とても高いが、お金の使い道になる。
+  if (premiumTown146(t)) {
+    const plan = [
+      [Math.min(100, b * 10 + 5), 3, 3.5],
+      [Math.min(100, b * 10 + 15), b >= 9 ? 5 : 4, 4],
+    ];
+    const done = new Set();
+    for (const [lv, steps, m] of plan) {
+      if (done.has(lv + ":" + steps)) continue;
+      done.add(lv + ":" + steps);
+      for (const s of slots2) {
+        const w = s ? 0 : kinds[0];
+        const g = gear(s, setList[bandOf(lv)], 4, w, s ? 0 : view2.el, lv);
+        const rng = seeded146([t.id, s, w, lv, steps, view2.el].join("/"));
+        g.a = rollPerks(4, rng);
+        for (let k = 0; k < steps; k++) {
+          const q = FieldCore.need(g, lv);
+          if (!q) break;
+          g.plus = q.step + 1;
+          g.bonusPct = (g.bonusPct || 0) + q.bonus;
+        }
+        g.name = "至宝・" + g.name;
+        g.dur = Temper.max(g);
+        stockList.push(tag(g, "逸品", m));
+      }
+    }
   }
   return stockList;
 }
 // v14.2: 店の装備を1.3倍に（SHOP142）。修理代はこの値上げに連動させない。
 const SHOP142 = 1.3;
-const shopPrice = (g) => Math.ceil(price(g) * [5,6,10,16,25][g.rank] * SHOP142 * (g.artisan144||1));
+// v14.6: 値段は装備の価値（worth146）から。逸品はさらに高い。
+const shopPrice = (g) => Math.ceil(worth146(g) * SHOP142 * (g.premium146 || 1));
 // 試着。鏡の中の自分だけが着替える。
 const tryButton = (key) => button("try:" + key, view2.trial === key ? "試着中" : "試着", view2.trial === key ? "chosen" : "");
 const mirror = '<div class="mirror8"><canvas id="mirror" width="300" height="420"></canvas><small id="mirrorText"></small></div>';
@@ -239,15 +324,16 @@ Object.assign(pages, {
     const hint = {
       shop: "回復薬・食料・戦闘用の道具を買う",
       kitchen: "料理を買う",
-      smith: "買う・売る・試着",
-      armor: "買う・売る・試着",
-      jewel: "買う・売る・試着",
+      smith: "武器の売り買い・試着",
+      armor: "兜・鎧・膝当て・靴の売り買い・試着",
+      jewel: "護符などアクセサリーの売り買い・試着",
       tome: "技や心得の書を買う・売る",
       job: "転職先を選ぶ",
-      auction: "製法書の競り",
+      auction: "装備・道具・転職の書を好きな値段で売り買い（マルチ専用）",
       inn: "泊まってHP・魔力・満腹を回復",
       tavern: "料理と、聞いた噂の数",
       trade: "土地の素材を取り替える・売る",
+      info: "専用武器・職業・隠し依頼の入手方法",
       guild: "依頼を受ける",
       raid: "襲撃の知らせと警鐘",
       tailor: "髪と肌の色を変える",
@@ -281,13 +367,18 @@ Object.assign(pages, {
         ? choice(s[0] === "rest!" ? "rest" : "serve:" + n.id, s[1], s[0] === "rest!" ? "全回復と食事" : hint[n.shop] || "", "gold")
         : "") +
       (n.shop === "smith"
-        ? choice("anvil", "装備を修理する", "耐久を回復（魔石とゴールド）") + choice("craft14", "製法書で鍛造を頼む", "素材と製法書で作る")
+        ? choice("anvil", "装備を修理する", "耐久を回復（魔石とゴールド）") + choice("lvgo146", "装備のレベルを上げる", "魔石とゴールドで鍛え上げる（自分のレベルまで）") + choice("craft14", "製法書で鍛造を頼む", "素材と製法書で作る")
         : "") +
       (n.shop==="smith" ? choice("forge","魔石工房","魔石の売買・合成と装備の強化") + choice("supplies14","鍛造素材を買う","鉱石や地域の素材") : "") +
-      (["shop","smith","armor","jewel","trade"].includes(n.shop) ? choice("counter145","素材・魔石を売る","数量を選んでまとめて売却") : "") +
+      // v14.6: 買い取る品は店ごとに違う。
+      (sellBack146[n.shop]
+        ? choice("counter145", ...sellBack146[n.shop])
+        : "") +
       (n.shop==="trade" ? choice("outer","外縁の印を交換する","外縁の地域装備") : "") +
-      (n.shop==="auction" ? choice("book","転職の書を売る","所持している書を選択") : "") +
-      (rumorFolk(n) ? choice("hear143", heard ? "ほかに噂はある？" : "何か噂はある？", "隠された話や、この地方のこと（無料）", heard ? "" : "gold") : "") +
+      (n.shop==="auction" ? choice("book","転職の書を見る","使う・競売所に出品・道具屋の値段で売る") : "") +
+      (rumorFolk(n)
+        ? choice("hear143", (P.heard146 || []).includes(rumorHolders[n.id]) ? "あの話をもう一度聞く" : "気になる話を聞く", "この人だけが知っている噂", (P.heard146 || []).includes(rumorHolders[n.id]) ? "" : "gold")
+        : "") +
       button("bye", "立ち去る", "wide bye142") +
       "</div>"
     );
@@ -402,10 +493,10 @@ Object.assign(pages, {
   },
   // v14.3: お金を払って噂を聞く仕組みはなくした。噂は町の人や冒険者に話しかけると、ただで聞ける。
   tavern: () => {
-    let told2 = P.tally.rumor || 0;
+    let told2 = (P.heard146 || []).length;
     return (
       wallet() +
-      "<p>旅の疲れをいやす酒場です。噂話は、町の人や冒険者に話しかけて「何か噂はある？」と聞くと教えてもらえます。</p>" +
+      "<p>旅の疲れをいやす酒場です。大事な噂は、それに関わりのある人がひとりにつきひとつ教えてくれます。町の人々や冒険者と話してみてください。</p>" +
       button("serveshop", "料理をたのむ", "wide gold") +
       sub("聞いた噂 " + Math.min(told2, rumors.length) + " / " + rumors.length)
     );
@@ -517,21 +608,17 @@ Object.assign(pages, {
   },
   // ---- 技 ----
   skill: () => {
+    // v14.6: 枠を押すと「技と道具のセット」画面でその枠に入れる技を選べる。
     let n = loreSlots(),
       h =
-        "<b>" +
-        P.sp +
-        " SP</b>　1レベルごとに1、5レベルごとにさらに1" +
-        seg(
-          P.slots.map((id, i) => button("pick:" + id, i + 1 + "　" + (id === null ? "空き" : skills[id].name), "", id === null)).join("") +
-            button("pick:" + P.ult, P.ult === null ? "奥義　空き" : skills[P.ult].name, "chosen", P.ult === null),
-        ) +
-        seg(
-          Array.from({ length: n }, (_, i) => {
-            let id = P.lore[i];
-            return button("pick:" + id, "秘伝" + (i + 1) + "　" + (id == null ? "空き" : skills[id].name), "lore8", id == null);
-          }).join(""),
-        ),
+        '<div class="slots146">' +
+        P.slots.map((id, i) => button("kitgo146:s" + i, "<small>枠" + (i + 1) + "</small>" + (id === null ? "空き" : skills[id].name), id === null ? "empty146" : "")).join("") +
+        button("kitgo146:u", "<small>奥義</small>" + (P.ult === null ? "空き" : skills[P.ult].name), "chosen" + (P.ult === null ? " empty146" : "")) +
+        Array.from({ length: n }, (_, i) => {
+          let id = P.lore[i];
+          return button("kitgo146:l" + i, "<small>秘伝" + (i + 1) + "</small>" + (id == null ? "空き" : skills[id].name), "lore8" + (id == null ? " empty146" : ""));
+        }).join("") +
+        "</div>",
       learned = Object.keys(P.learned)
         .map((i) => skills[i])
         .filter((s) => s?.tome !== undefined);
@@ -585,24 +672,41 @@ Object.assign(pages, {
     let next = nextLevel();
     if (next) h += sub("次のツリーは Lv." + next + " の転職で開放されます。実線はすべて、点線はどれか1つの習得が条件です。");
     let dock = skillDock();
-    return dock ? '<div class="split"><div>' + h + "</div>" + dock + "</div>" : h + sub("技を押すと、説明と習得ボタンが出ます。");
+    // v14.6: 上の枠と右の説明は固定し、技の一覧だけを中でスクロールする。
+    return (
+      '<div class="pack141 store142in skill146"><div class="top141"><div class="head146"><b>' +
+      P.sp +
+      " SP</b><small>1レベルごとに1、5レベルごとにさらに1</small></div>" +
+      button("kit146", "技と道具のセット", "gold") +
+      '</div><div class="body141"><div class="list141">' +
+      h +
+      '</div><section class="side141">' +
+      (dock || '<div class="text141"><p class="story141">技を押すと、ここに説明と「習得」「枠にセット」のボタンが出ます。<br><br>上の枠を押すと、その枠に入れる技を一覧から選べます。回復薬などの道具ボタンも「技と道具のセット」でまとめて設定できます。</p></div>') +
+      "</section></div></div>"
+    );
   },
   // ---- 鞄 ----
   bag: () => Pack141.render(false),
   // ---- 移動 ----
   towns: () =>
-    (Temper.town()?'<h3>'+Temper.town().name+'　店への道案内</h3>'+grid(folk.filter(n=>n.town.id===Temper.town().id&&n.shop&&shopNames[n.shop]).map(n=>
-      button("goto:"+n.id,n.shop==="smith"?"鍛冶・修理・魔石工房":shopNames[n.shop])).join("")):"") +
+    // v14.6: 町の中では「店への道案内」と「町の一覧」をタブで切り替える。
+    (Temper.town() ? '<div class="settabs146">' + button("townstab146:0", "店への道案内", view2.townsTab !== 1 ? "chosen" : "") + button("townstab146:1", "町と転移陣の一覧", view2.townsTab === 1 ? "chosen" : "") + "</div>" : "") +
+    (Temper.town() && view2.townsTab !== 1 ? '<h3>'+Temper.town().name+'　店への道案内</h3>'+'<div class="guide146">'+grid(folk.filter(n=>n.town.id===Temper.town().id&&n.shop&&shopNames[n.shop]).map(n=>
+      button("goto:"+n.id,n.shop==="smith"?"鍛冶屋（武器・修理・魔石工房）":shopNames[n.shop])).join(""))+"</div>":"") +
+    (Temper.town() && view2.townsTab !== 1 ? "" :
     "<p>町や村には<b>転移陣</b>があります。転移陣の上で魔石を使うと、一度訪れた町の転移陣へ飛べます。遠い町ほど上位の魔石が必要です。転移陣の外からは転移できません。</p>" +
+    // v14.6: 町の一覧は横に並べ、下にスクロールしなくても見渡せるようにする。
+    '<div class="towns146">' +
     towns
       .map((t) => {
         let known = P.towns.includes(t.id);
         return row(
-          "<b>" + (known ? t.name : "まだ訪れていない町") + "</b>" + sub((t.port!=null?rims12[t.port]:zones[t.zone]).name + " Lv." + (t.difficulty||zones[t.zone].lv) + "〜" + (known ? "<br>" + t.note : "")),
+          "<b>" + (known ? t.name : "まだ訪れていない町") + "</b>" + sub((t.port!=null?rims12[t.port]:zones[t.zone]).name + " Lv." + (t.difficulty||zones[t.zone].lv) + "〜"),
           button("townpin:" + t.id, "道案内"),
         );
       })
-      .join(""),
+      .join("") +
+    "</div>"),
   travel: () => {
     let z = zones[selected],
       a = abysses.filter((a) => a.gate === z.id),
@@ -650,7 +754,21 @@ Object.assign(pages, {
     button("help", "操作方法", "wide"),
 });
 // v14.3: 噂を話してくれるのは、店を持たない町の人と冒険者。
-const rumorFolk = (n) => !n.shop && n.id !== "cat";
+// v14.6: 町の人はふつうの世間話をする。隠しクエストにつながる大事な噂は、
+// それぞれ関わりのある人物が1人1つだけ教えてくれる（何度聞いても同じ話）。
+const rumorHolders = {
+  fay: 0, // 王都の子供 → 黒猫
+  olga: 1, // はじまりの村の老婆 → 湖の声
+  kairos: 2, // 天文学者 → 星灯台
+  leon: 3, // 衛兵 → 老剣士ガレ
+  adv_kyle: 4, // 冒険者 → 見切り
+  rita: 5, // 見習い魔導士 → イゾルデ
+  viola: 6, // 吟遊詩人 → 司教
+  pavel: 7, // 墓守の助手 → 名のない墓
+  rok: 8, // 鍛冶頭の弟子 → ドルガン
+  mark: 9, // 衛兵 → 騎士団長
+};
+const rumorFolk = (n) => n && rumorHolders[n.id] !== undefined;
 // この地方の話。魔物のレベル、聖堂の主、近くの町のこと。
 function localTip143(n, k) {
   let z = zones[n.town.zone] || Z,
@@ -769,19 +887,14 @@ Object.assign(deeds, {
     sound("heal");
     toast("ぐっすり眠った。体が軽い！");
   },
-  // v14.3: 町の人や冒険者から、ただで噂を聞く。隠しクエストの噂と、この地方の話を交互に教えてくれる。
+  // v14.6: 大事な噂は、関わりのある人物から1人1つだけ聞ける。
   hear143: () => {
     let n = folkById[view2.npc];
-    if (!n || !rumorFolk(n)) return;
-    let k = P.tally.talk143 || 0;
-    P.tally.talk143 = k + 1;
-    let text;
-    if (k % 2 === 0) {
-      let r = P.tally.rumor || 0;
-      P.tally.rumor = r + 1;
-      text = rumors[r % rumors.length];
-    } else text = localTip143(n, Math.floor(k / 2));
-    view2.heard143 = { id: n.id, text };
+    if (!rumorFolk(n)) return;
+    let r = rumorHolders[n.id];
+    P.heard146 = [...new Set([...(P.heard146 || []), r])];
+    P.tally.rumor = P.heard146.length;
+    view2.heard143 = { id: n.id, text: rumors[r] };
     sound("click");
   },
   barter: (i) => {
@@ -902,6 +1015,8 @@ Object.assign(deeds, {
     if (!g || P.gold < shopPrice(g) || P.items.length >= 60) return;
     P.gold -= shopPrice(g);
     stockKey="";
+    delete g.premium146;
+    delete g.tag146;
     let old = P.equip[g.slot];
     if (wearable(g) && fitScore(g) > fitScore(old)) {
       Temper.keep(old);

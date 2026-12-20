@@ -27,6 +27,11 @@ const Exchange14 = (() => {
         return own(Atelier14.recipes, k) ? "製法書・" + Atelier14.recipes[k].name : "";
       case "ore14":
         return own(Atelier14.materials, k) ? Atelier14.materials[k] : "";
+      // v14.7: 魔導書と外縁の印も取引できる。
+      case "tomes":
+        return own(tomes, k) ? "魔導書・" + tomes[k].name : "";
+      case "tokens12":
+        return /^[0-7]$/.test(k) && rims12[k] ? rims12[k].name + "の印" : "";
     }
   }
   const int = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
@@ -70,7 +75,9 @@ const Exchange14 = (() => {
         return false;
     }
     if (b.item && (typeof b.item.k !== "string" || !label(b.item.t, b.item.k) || !int(b.item.n, 1, 999999))) return false;
-    return !!(b.gold || g || b.item);
+    // v14.7: 転職の書も競売所で売れる。{ l: 系統, k: 書の鍵 }
+    if (b.book && (!int(b.book.l, 0, lines.length - 1) || typeof b.book.k !== "string" || !/^[a-z0-9]{1,12}$/.test(b.book.k))) return false;
+    return !!(b.gold || g || b.item || b.book);
   }
   function parse(s) {
     try {
@@ -86,14 +93,21 @@ const Exchange14 = (() => {
       : [
           b.gear && "★" + (b.gear.rank + 1) + " " + esc(b.gear.name) + " Lv." + b.gear.lv + "　耐久" + Temper.left(b.gear),
           b.item && esc(label(b.item.t, b.item.k)) + " ×" + b.item.n,
+          b.book && esc(bookName(lines[b.book.l])),
           b.gold ? b.gold + " G" : "",
         ]
           .filter(Boolean)
           .join(" ＋ ");
   }
   function credit(b) {
-    P.gold += b.gold;
+    P.gold += b.gold || 0;
     if (b.gear) P.items.push(b.gear);
+    if (b.book) {
+      const l = lines[b.book.l];
+      // ワールドに1冊の書は二重に増やさない。
+      if (l && (l.rank < 2 || !P.books.some((x) => x.l === l.id))) P.books.push({ l: l.id, k: b.book.k });
+      if (l && !P.known.includes(l.id)) P.known.push(l.id);
+    }
     if (b.item) {
       let { t, k, n } = b.item;
       P[t][k] = (P[t][k] || 0) + n;
@@ -105,19 +119,21 @@ const Exchange14 = (() => {
       b.gold > P.gold ||
       (b.gear && !P.items.includes(b.gear)) ||
       (b.item && !(P[b.item.t][b.item.k] >= b.item.n)) ||
+      (b.book && !P.books.some((x) => x.k === b.book.k && x.l === b.book.l)) ||
       P.hold14[id]
     )
       throw Error("所持品と数量を確認してください");
     P.gold -= b.gold;
+    if (b.book) P.books.splice(P.books.findIndex((x) => x.k === b.book.k && x.l === b.book.l), 1);
     if (b.gear) P.items.splice(P.items.indexOf(b.gear), 1);
     if (b.item) P[b.item.t][b.item.k] -= b.item.n;
     P.hold14[id] = { role, b };
   }
   function refreshUI() {
-    if (["deals14", "sales14", "drop14"].includes(page) && !["INPUT", "SELECT"].includes(document.activeElement?.tagName))
+    if (["deals14", "sales14", "drop14", "market146"].includes(page) && !["INPUT", "SELECT"].includes(document.activeElement?.tagName))
       show(page, true);
   }
-  function write(id, d, role, b) {
+  function write(id, d, role, b, extra = null) {
     if (!connected || pending) return toast("取引の同期を待っています");
     try {
       if (role === "claim") P.hold14[id] = { role, b: null };
@@ -125,7 +141,7 @@ const Exchange14 = (() => {
     } catch (e) {
       return toast(e.message);
     }
-    let data = { [rootRef + "deals/" + id]: d };
+    let data = { [rootRef + "deals/" + id]: d, ...(extra || {}) };
     if (role) data["chars/" + uid + "/" + room] = packSave();
     pending = Promise.resolve()
       .then(() => fb.update(fb.ref(db), data))
@@ -165,10 +181,15 @@ const Exchange14 = (() => {
         if (d.kind === "swap") got = parse(a ? d.take : d.give);
         if (d.kind === "sale") got = a ? (d.bid ? { gold: d.bid } : h.b) : parse(d.give);
         if (d.kind === "drop" && win) got = parse(d.give);
+        // v14.7: 即決の出品。売り手は代金を、買い手は品物を受け取る。
+        if (d.kind === "fixed") got = a ? { gold: d.bid } : win ? parse(d.give) : h.b;
       } else continue;
       if (got) {
         credit(got);
         toast("受取　" + describe(got));
+        // 戻ってきた「ワールドに1冊の書」は台帳を手元の状態に戻す。
+        if (got.book && lines[got.book.l]?.rank >= 2 && registry["b" + got.book.l]?.s === "sale" && registry["b" + got.book.l]?.uid === uid)
+          setLine(got.book.l, "held", isMine).catch(console.warn);
       }
       delete P.hold14[id];
       changed = true;
@@ -193,13 +214,19 @@ const Exchange14 = (() => {
                 });
           listening = true;
           settle();
-          if (!pending && (page === "deals14" || (page === "sales14" && !$("sell14")?.value))) refreshUI();
+          if (!pending && (page === "deals14" || page === "market146" || (page === "sales14" && !$("sell14")?.value))) refreshUI();
         },
         (e) => toast(failed(e)),
       ),
     );
   }
   const live = (d) => d.stage !== "done" && d.stage !== "void";
+  // 取消・期限切れでは、出品中だった「ワールドに1冊の書」の台帳を手元に戻す。
+  function voidExtra(d) {
+    const book = d.a === uid && d.kind === "fixed" ? parse(d.give)?.book : null;
+    if (!book || lines[book.l]?.rank < 2 || registry["b" + book.l]?.uid !== uid) return null;
+    return { [rootRef + "books/b" + book.l]: { s: "held", uid, name: P.name, at: Math.floor(now()) } };
+  }
   const mine = (d) => [d.a, d.b].includes(uid);
   function tick() {
     let t = now();
@@ -222,7 +249,7 @@ const Exchange14 = (() => {
         continue;
       }
       if (t > d.end + (d.a === uid ? 200 : 1600) && live(d) && (mine(d) || P.hold14[id])) {
-        write(id, { ...d, stage: d.kind === "sale" ? "done" : "void" });
+        write(id, { ...d, stage: d.kind === "sale" ? "done" : "void" }, null, null, d.kind === "sale" ? null : voidExtra(d));
         break;
       }
     }
@@ -245,7 +272,7 @@ const Exchange14 = (() => {
       winner: "-",
       min: bid,
       at: t,
-      end: t + { sale: 1800000, swap: 180000, drop: 300000 }[kind],
+      end: t + { sale: 1800000, swap: 180000, drop: 300000, fixed: 259200000 }[kind],
       x: kind === "drop" ? Math.round(P.x) : 0,
       y: kind === "drop" ? Math.round(P.y) : 0,
       d: kind === "drop" ? P.d : -1,
@@ -266,14 +293,20 @@ const Exchange14 = (() => {
     if (kind === "swap" && (hero.fight > 0 || !near(buddy(peer)))) return toast("戦闘を離れ、10 m 以内で申し込んでください");
     if (kind === "sale" && (!Temper.town() || !int(bid, 1, 99999999) || !b.item || b.item.t !== "rec14"))
       return toast("町で開始価格を指定してください");
+    // v14.7: 即決の出品はどこからでも。品物だけを出し、値段は1〜9999万9999 G。
+    if (kind === "fixed" && (!connected || !int(bid, 1, 99999999) || b.gold || !(b.gear || b.item || b.book)))
+      return toast("品物と値段（1 G 以上）を指定してください");
     if (Object.keys(P.hold14).length >= 24) return toast("未決済の取引は24件までです");
-    return write(id, d, "a", b);
+    // ワールドに1冊の書は、出品と同時に台帳を「競売所に出品中」にする。
+    const rare = b.book && lines[b.book.l]?.rank >= 2;
+    if (rare && (kind !== "fixed" || registry["b" + b.book.l]?.uid !== uid)) return toast("この書は出品できません");
+    return write(id, d, "a", b, rare ? { [rootRef + "books/b" + b.book.l]: { s: "sale", uid, name: P.name, at: Math.floor(now()), a: id } } : null);
   }
   function change(id, op, b) {
     let d = records[id];
     if (!online || !d || !live(d) || now() >= d.end) return toast("取引が終了しました。更新してください");
     let a = uid === d.a;
-    if (op === "void" && mine(d) && !(d.kind === "sale" && d.bid)) return write(id, { ...d, stage: "void" });
+    if (op === "void" && mine(d) && !(d.kind === "sale" && d.bid)) return write(id, { ...d, stage: "void" }, null, null, voidExtra(d));
     if (d.kind === "swap" && mine(d)) {
       if (hero.fight > 0 || !near(buddy(a ? d.b : d.a))) return toast("戦闘を離れ、10 m 以内で行ってください");
       if (!parse(d.give)) return;
@@ -281,6 +314,23 @@ const Exchange14 = (() => {
         return write(id, { ...d, take: JSON.stringify(b), stage: "review" }, "b", b);
       if (op === "ok" && parse(d.take) && d.stage === (a ? "review" : "accepted"))
         return write(id, { ...d, stage: a ? "accepted" : "done" });
+    }
+    // v14.7: 即決の購入。代金を預けて、出品の記録と自分のセーブを同時に書き換える。
+    if (d.kind === "fixed" && op === "buy") {
+      if (a) return toast("自分の出品は買えません");
+      if (d.stage !== "open") return toast("この品はもう売れました");
+      if (P.gold < d.min) return toast("ゴールドが足りません");
+      if (parse(d.give)?.gear && P.items.length >= 60) return toast("鞄の装備がいっぱいです");
+      const book = parse(d.give)?.book,
+        rare = book && lines[book.l]?.rank >= 2;
+      if (rare && P.books.some((x) => x.l === book.l)) return toast("同じ書をすでに持っています");
+      return write(
+        id,
+        { ...d, stage: "done", winner: uid, bid: d.min },
+        "buy",
+        { gold: d.min },
+        rare ? { [rootRef + "books/b" + book.l]: { s: "held", uid, name: P.name, at: Math.floor(now()) } } : null,
+      );
     }
     if (
       d.kind === "sale" &&
@@ -337,7 +387,7 @@ const Exchange14 = (() => {
   const requests = () => Object.values(records).some((d) => d.kind === "swap" && mine(d) && live(d) && now() < d.end);
 
   const form = (swap = false) => {
-    const types = ["goods", "stones", "mats", "ore14", "rec14"];
+    const types = ["goods", "stones", "mats", "ore14", "rec14", "tomes", "tokens12"];
     return (
       '<div class="form14"><label>装備<select id="eg14"><option value="-1">なし</option>' +
       P.items
@@ -366,12 +416,36 @@ const Exchange14 = (() => {
         )
         .join("") +
       '</select></label><label>個数<input id="count14" type="number" value="1" min="1" inputmode="numeric"></label>' +
+      '<p class="worth146" id="worth14">' + estimate() + "</p>" +
       (swap
         ? "<label>ゴールド　所持 " + P.gold + ' G<input type="number" value="0" id="coins14" inputmode="numeric" min="0"></label>'
         : "") +
       "</div>"
     );
   };
+  // v14.6: 選んだ品の相場をその場で表示する。
+  function estimate() {
+    try {
+      const b = $("eg14") ? read() : { gear: P.items[choose] };
+      const v = Market146.bundle({ ...b, gold: 0 });
+      return v ? "選んだ品の相場　" + Market146.range(v) : "品を選ぶと相場の目安が出ます。";
+    } catch {
+      return "";
+    }
+  }
+  main.addEventListener("change", (e) => {
+    if (!["eg14", "ei14", "count14"].includes(e.target.id) || !$("worth14")) return;
+    $("worth14").textContent = estimate();
+    if ($("price146")) {
+      try {
+        const v = Market146.bundle({ ...read(), gold: 0 });
+        $("price146").placeholder = v ? "目安 " + v.toLocaleString("ja-JP") + " G" : "相場を参考に";
+      } catch {}
+    }
+  });
+  main.addEventListener("input", (e) => {
+    if (e.target.id === "count14" && $("worth14")) $("worth14").textContent = estimate();
+  });
   function read() {
     let gear = P.items[+$("eg14").value],
       gold = +($("coins14")?.value || 0),
@@ -390,107 +464,322 @@ const Exchange14 = (() => {
     drop14: "バッグ　/　地面に置く",
     sales14: "競売所　/　製法書",
   });
-  const oldAu = pages.auction;
-  pages.auction = () => (online ? button("sales14", "製法書のオークション", "wide gold") : "") + oldAu();
-  townPages13.add("sales14");
-  pages.drop14 = () =>
-    "<p>装備を外してから選択してください。" +
-    (online ? "近くにいる誰でも拾えます。" : "") +
-    "5分間拾われなければ戻ります。</p>" +
-    form() +
-    button("leave14", "選択した品を足元に置く", "gold wide");
-  pages.offer14 = () =>
-    !online
-      ? ""
-      : "<p>交換相手　" +
-        esc(buddy(peer14)?.name) +
-        "　／　提示した品は決着まで預けます。</p>" +
-        (reply ? sub("相手から　" + describe(parse(records[reply]?.give))) : "") +
-        form(true) +
-        button("send14", "内容を提示する（まだ交換しません）", "gold wide");
-  pages.deals14 = () => {
-    if (!online) return "";
-    let trades = Object.entries(records).filter(([, d]) => d.kind === "swap" && mine(d) && live(d) && now() < d.end);
-    return (
-      "<p>10 m 以内・戦闘外で交換できます。1回に装備1点・アイテム1種類・ゴールドを組み合わせて提示できます。双方が提示した内容を固定し、申込者 → 相手の順で承認します。3分で自動返却。</p>" +
-      trades
-        .map(([id, d]) => {
-          let a = d.a === uid,
-            canOK = a ? d.stage === "review" : d.stage === "accepted";
-          return row(
-            "<b>" +
-              esc(buddy(a ? d.b : d.a)?.name || "席を外しています") +
-              "</b>" +
-              sub(
-                "渡す　" +
-                  describe(parse(a ? d.give : d.take)) +
-                  "<br>受取　" +
-                  describe(parse(a ? d.take : d.give)) +
-                  "<br>" +
-                  { invite: "提示待ち", review: "申込者の承認待ち", accepted: "申込者 OK ・相手の承認待ち" }[d.stage],
-              ),
-            (!a && d.stage === "invite"
-              ? button("offerTo14:" + d.a + ":" + id, "品を選ぶ", "gold")
-              : canOK
-                ? button("change14:" + id + ":ok", a ? "OK" : "OK・交換成立", "gold")
-                : "") + button("change14:" + id + ":void", "取消"),
-          );
-        })
-        .join("") +
-      "<h3>近くの人</h3>" +
-      (activePeers()
-        .filter(near)
-        .map((a) => row(esc(a.name) + "　Lv." + a.lv, button("offerTo14:" + a.uid, "申し込む", "gold", hero.fight > 0)))
-        .join("") || "<p>周囲に冒険者がいません。</p>") +
-      button("deals14", "更新", "wide")
-    );
+  // v14.7: 入札式のオークション（転職の書・製法書）はなくし、競売所（値段を決めて出品）だけにした。
+  // 以前に出品された入札は、これまでどおり期限が来ると自動で精算される。
+  pages.auction = () => pages.market146();
+  // v14.7: 即決の出品（マルチ専用）。どこからでも、装備も道具も素材も、好きな値段で72時間出品できる。
+  // 買い手は代金を預けて出品の記録を「売れた」にし、同じ書き込みで自分のセーブも保存する。
+  // 売り手は記録を見て代金を受け取る。取消・期限切れの品は売り手に戻る。
+  let mtab = "browse",
+    mfilter = "all",
+    msel = { browse: "", sell: "", mine: "" },
+    sure = "",
+    qty = 1;
+  const fmtG = (n) => Math.round(n).toLocaleString("ja-JP") + " G";
+  const shortG = (n) => (n >= 10000 ? (n >= 100000 ? Math.round(n / 10000) : Math.round(n / 1000) / 10) + "万" : Math.round(n).toLocaleString("ja-JP")) + " G";
+  const leftTime = (ms) => {
+    const h = Math.floor(ms / 3600000),
+      m = Math.ceil((ms % 3600000) / 60000);
+    return h ? "残り " + h + "時間" : "残り " + m + "分";
   };
-  pages.sales14 = () => {
-    if (!online) return "";
-    let listed = Object.entries(records).filter(
-      ([, d]) => d.kind === "sale" && live(d) && now() < d.end && parse(d.give)?.item?.t === "rec14",
-    );
+  // 品物の絵と名前と色。
+  function look(b) {
+    if (b.gear) return { art: Artwork.gear(b.gear), name: b.gear.name + (b.gear.plus ? " ＋" + b.gear.plus : ""), tone: colors[b.gear.rank], kind: "gear" };
+    if (b.book) {
+      const l = lines[b.book.l];
+      return { art: Artwork.book(l), name: bookName(l), tone: ranks[l.rank].color, kind: "book" };
+    }
+    const { t, k } = b.item,
+      name = label(t, k);
+    const art =
+      t === "goods"
+        ? Artwork.item(goods[k])
+        : t === "stones"
+          ? Forge.icon(+k)
+          : t === "mats"
+            ? Artwork.mat(+k)
+            : t === "ore14"
+              ? Pack141.oreArt(+k)
+              : t === "tomes"
+                ? tomeIcon(tomes[k])
+                : t === "rec14"
+                  ? Artwork.gear({ slot: Math.max(0, Atelier14.recipes[k].i - 10), wt: Atelier14.recipes[k].i < 10 ? Atelier14.recipes[k].i : 0, rank: Atelier14.recipes[k].rank })
+                  : Artwork.coin;
+    const tone = t === "goods" ? goods[k].color : t === "stones" ? FieldCore.tiers[k].color : t === "tomes" ? tomeRanks[tomes[k].rank].color : "#b0e1d3";
+    return { art, name, tone, kind: "item" };
+  }
+  // 1マス。絵・名前・値段（または個数）。
+  function cell(key, b, note, on, flag = "") {
+    const v = look(b),
+      n = b.item ? b.item.n : 0;
     return (
-      "<p>30分間の入札制　／　所持 " +
-      P.gold +
-      ' G<br>入札中のGは預け入れとなり、上回る入札があると返却されます。入札後の取り消しはできません。</p><div class="form14"><label>出品する製法書<select id="sell14">' +
-      Object.entries(P.rec14)
-        .filter(([k, n]) => n > 0 && Atelier14.recipes[k])
-        .map(([k, n]) => '<option value="' + k + '">' + esc(label("rec14", k)) + " ×" + n + "</option>")
-        .join("") +
-      '</select></label><label>開始価格<input type="number" id="price14" min="1" inputmode="numeric" value="100"></label></div>' +
-      button("list14", "1冊を出品する", "gold wide") +
-      (listed
-        .map(([id, d]) =>
-          row(
-            "<b>" +
-              describe(parse(d.give)) +
-              "</b>" +
-              sub(
-                esc(d.an) +
-                  "　残り " +
-                  Math.ceil((d.end - now()) / 60000) +
-                  "分　" +
-                  (d.bid ? "現在 " + d.bid : "開始 " + d.min) +
-                  " G",
-              ),
-            d.a === uid
-              ? button("change14:" + id + ":void", "出品取消", "", !!d.bid)
-              : d.winner === uid
-                ? "最高入札者です"
-                : '<input class="bid14" inputmode="numeric" type="number" id="bid' +
-                  id +
-                  '" value="' +
-                  Math.max(d.min, d.bid + 1) +
-                  '">' +
-                  button("change14:" + id + ":bid", "入札", "gold"),
-          ),
-        )
-        .join("") || "<p>現在、出品はありません。</p>") +
-      button("sales14", "更新", "wide")
+      '<button type="button" class="cell141 mk146' +
+      (on ? " picked141" : "") +
+      (b.gear ? " it13 r" + b.gear.rank : "") +
+      '" style="--accent:' +
+      v.tone +
+      '" data-do="m146pick:' +
+      key +
+      '" title="' +
+      esc(v.name) +
+      '"><span class="pic141">' +
+      v.art +
+      (flag ? '<em class="flag141">' + flag + "</em>" : "") +
+      (n > 1 ? '<em class="count146">×' + n + "</em>" : "") +
+      '</span><span class="label141">' +
+      esc(v.name) +
+      '</span><span class="amount141">' +
+      note +
+      "</span></button>"
     );
+  }
+  // 鞄の中で出品できる品。
+  function stock146() {
+    const out = [];
+    P.items.forEach((g, i) => out.push({ key: "g" + i, b: { gold: 0, gear: g } }));
+    for (const t of ["goods", "stones", "mats", "ore14", "rec14", "tomes", "tokens12"])
+      for (const [k, n] of Object.entries(P[t] || {})) if (n > 0 && label(t, k)) out.push({ key: "t" + t + "." + k, b: { gold: 0, item: { t, k, n } } });
+    for (const x of P.books) out.push({ key: "b" + x.k, b: { gold: 0, book: { l: x.l, k: x.k } } });
+    return out;
+  }
+  const kindOf = (b) => (b.gear ? "gear" : b.book ? "book" : "item");
+  const grid6 = (cells, empty) =>
+    '<div class="pack-grid c6" style="--cols:6">' +
+    (cells.join("") || '<div class="blank141">' + empty + "</div>") +
+    '<div aria-hidden="true" class="empty141"></div>'.repeat((6 - (cells.length % 6)) % 6) +
+    "</div>";
+  function detail(b) {
+    if (b.gear) return '<div class="gearinfo141">' + gearCard(b.gear, true) + "</div>";
+    if (b.book) {
+      const l = lines[b.book.l];
+      return (
+        '<div class="gearinfo141">' +
+        rankChip(l.rank) +
+        "<br>" +
+        l.steps.map((i) => jobs[i].name).join(" → ") +
+        "<br>" +
+        weaponNames[l.type] +
+        "　固有特性　" +
+        l.trait +
+        (l.rank >= 2 ? "<br><b>ワールドに1冊だけの書</b>" : "") +
+        "</div>"
+      );
+    }
+    return "";
+  }
+  headings.market146 = "競売所";
+  pages.market146 = () => {
+    if (!online)
+      return "<p>競売所は、同じワールドの冒険者どうしで品物を売り買いする場所なので、マルチプレイ専用です。</p><p>転職の書はバッグの「転職の書」から道具屋の値段で売ることもできます。</p>";
+    try {
+      return market();
+    } catch (e) {
+      Guard.note(e, "market146");
+      return "<p>競売所を開けませんでした。×で閉じてください。</p>";
+    }
   };
+  function market() {
+    const t = now(),
+      open = Object.entries(records).filter(([, d]) => d.kind === "fixed" && d.stage === "open" && t < d.end && parse(d.give)),
+      mine2 = open.filter(([, d]) => d.a === uid),
+      others = open.filter(([, d]) => d.a !== uid);
+    const tabs =
+      [
+        ["browse", "買う " + others.length],
+        ["sell", "出品する"],
+        ["mine", "自分の出品 " + mine2.length],
+      ]
+        .map(([k, n]) => button("m146tab:" + k, n, mtab === k ? "chosen" : ""))
+        .join("");
+    const filters = (list) =>
+      [
+        ["all", "すべて"],
+        ["gear", "装備"],
+        ["item", "道具・素材"],
+        ["book", "転職の書"],
+      ]
+        .map(([k, n]) => button("m146filter:" + k, n, mfilter === k ? "chosen" : ""))
+        .join("");
+    const keep = (b) => mfilter === "all" || kindOf(b) === mfilter;
+    let cells = [],
+      side = "",
+      bar = "";
+    if (mtab === "sell") {
+      const list = stock146().filter((x) => keep(x.b));
+      let pick = list.find((x) => x.key === msel.sell) || list[0];
+      msel.sell = pick?.key || "";
+      cells = list.map((x) => cell(x.key, x.b, x.b.gear ? "Lv." + x.b.gear.lv : x.b.item ? "×" + x.b.item.n : rankName146(x.b.book.l), x === pick));
+      bar = "<b>鞄 " + list.length + " 品</b>" + '<span class="tip141">選んで値段を決めて出品（72時間）</span>';
+      if (pick) {
+        const b = pick.b,
+          max = b.item ? b.item.n : 1;
+        qty = clamp(qty, 1, max);
+        const sale = b.item ? { gold: 0, item: { ...b.item, n: qty } } : b;
+        const v = Market146.bundle(sale);
+        side =
+          '<div class="text141"><div class="headline141">' +
+          look(b).art +
+          "<div><strong>" +
+          esc(look(b).name) +
+          "</strong><small>" +
+          (b.item ? "所持 " + max + " 個" : b.gear ? "Lv." + b.gear.lv : "") +
+          "</small></div></div>" +
+          (b.item
+            ? '<div class="qty145">' +
+              button("m146qty:-1", "−", "", qty <= 1) +
+              "<b>" +
+              qty +
+              "</b>" +
+              button("m146qty:1", "＋", "", qty >= max) +
+              button("m146qty:max", "全数", "", qty >= max) +
+              "</div>"
+            : "") +
+          '<div class="fact141"><span>相場の目安</span><strong>' +
+          (v ? Market146.range(v) : "—") +
+          "</strong></div>" +
+          '<label class="price146">値段（G）<input type="number" id="price146" min="1" max="99999999" inputmode="numeric" placeholder="' +
+          (v ? "目安 " + v.toLocaleString("ja-JP") : "値段") +
+          '"></label>' +
+          '<p class="story141">出品すると品は鞄から預かります。取り消すと鞄に戻り、売れるとゴールドだけが届きます。</p>' +
+          detail(b) +
+          "</div>" +
+          '<div class="act141">' +
+          button("list146", "72時間 出品する", "gold") +
+          "</div>";
+      } else side = '<div class="text141"><p class="story141">出品できる品がありません。</p></div>';
+    } else {
+      const list = (mtab === "mine" ? mine2 : others).filter(([, d]) => keep(parse(d.give))).sort(([, a], [, b]) => b.at - a.at);
+      let pick = list.find(([id]) => id === msel[mtab]) || list[0];
+      msel[mtab] = pick?.[0] || "";
+      cells = list.map(([id, d]) => {
+        const b = parse(d.give);
+        let flag = "";
+        if (b.gear && mtab === "browse") {
+          const diff = fitScore(b.gear) - fitScore(P.equip[b.gear.slot]);
+          flag = !wearable(b.gear) ? "×" : diff >= 0.5 ? "▲" : "";
+        }
+        return cell(id, b, shortG(d.min), pick && pick[0] === id, flag);
+      });
+      bar =
+        "<b>" +
+        list.length +
+        " 品</b>" +
+        '<span class="tip141">' +
+        (mtab === "mine" ? "売れると代金が自動で届きます" : "▲ は今の装備より強い　× は今は装備できない") +
+        "</span>";
+      if (pick) {
+        const [id, d] = pick,
+          b = parse(d.give);
+        side =
+          '<div class="text141"><div class="headline141">' +
+          look(b).art +
+          "<div><strong>" +
+          esc(look(b).name) +
+          (b.item && b.item.n > 1 ? " ×" + b.item.n : "") +
+          "</strong><small>出品 " +
+          esc(d.an) +
+          "　" +
+          leftTime(d.end - t) +
+          "</small></div></div>" +
+          '<div class="fact141"><span>値段</span><strong>' +
+          fmtG(d.min) +
+          "</strong></div>" +
+          '<div class="fact141"><span>相場の目安</span><strong>' +
+          Market146.range(Market146.bundle(b)) +
+          "</strong></div>" +
+          detail(b) +
+          "</div>" +
+          '<div class="act141">' +
+          (mtab === "mine"
+            ? button("change14:" + id + ":void", "出品を取り消す（鞄に戻す）")
+            : button(
+                "buy146:" + id,
+                P.gold < d.min ? "ゴールドが足りない" : sure === id ? "もう一度押して " + fmtG(d.min) + " で購入" : fmtG(d.min) + " で買う",
+                "gold",
+                P.gold < d.min,
+              )) +
+          "</div>";
+      } else side = '<div class="text141"><p class="story141">' + (mtab === "mine" ? "出品中の品はありません。「出品する」から出品できます。" : "いま買える品はありません。") + "</p></div>";
+    }
+    return (
+      '<div class="pack141 store142in market146"><div class="top141"><div class="tabs141">' +
+      tabs +
+      '</div><span class="gold141">' +
+      Artwork.coin +
+      Math.round(P.gold).toLocaleString("ja-JP") +
+      ' G</span></div><div class="body141"><div class="list141"><div class="bar141 filter146">' +
+      filters() +
+      "</div><div class=\"bar141\">" +
+      bar +
+      "</div>" +
+      grid6(cells, mtab === "sell" ? "鞄に品物がありません。" : "品物がありません。") +
+      '</div><section class="side141" aria-live="polite">' +
+      side +
+      "</section></div></div>"
+    );
+  }
+  const rankName146 = (l) => ranks[lines[l].rank].name;
+  function selected146() {
+    return stock146().find((x) => x.key === msel.sell);
+  }
   Object.assign(deeds, {
+    m146tab: (k) => {
+      mtab = ["browse", "sell", "mine"].includes(k) ? k : "browse";
+      sure = "";
+      qty = 1;
+      show("market146", true);
+      return true;
+    },
+    m146filter: (k) => {
+      mfilter = ["all", "gear", "item", "book"].includes(k) ? k : "all";
+      sure = "";
+      show("market146", true);
+      return true;
+    },
+    m146pick: (key) => {
+      if (msel[mtab] !== key) qty = 1;
+      msel[mtab] = key;
+      sure = "";
+      show("market146", true);
+      return true;
+    },
+    m146qty: (n) => {
+      const x = selected146(),
+        max = x?.b.item?.n || 1;
+      qty = n === "max" ? max : clamp(qty + +n, 1, max);
+      const price = $("price146")?.value;
+      show("market146", true);
+      if (price && $("price146")) $("price146").value = price;
+      return true;
+    },
+    buy146: (id) => {
+      if (sure !== id) {
+        sure = id;
+        show("market146", true);
+        return true;
+      }
+      sure = "";
+      change(id, "buy");
+      return true;
+    },
+    list146: () => {
+      const x = selected146(),
+        price = Math.floor(+$("price146")?.value || 0);
+      if (!x) return toast("出品する品を選んでください"), true;
+      if (!(price >= 1)) return toast("値段を入れてください"), true;
+      const b = x.b.item ? { gold: 0, item: { ...x.b.item, n: clamp(qty, 1, x.b.item.n) } } : x.b;
+      const before = Object.keys(P.hold14).length,
+        done = create("fixed", b, price);
+      if (done)
+        Promise.resolve(done).then(() => {
+          if (Object.keys(P.hold14).length <= before) return;
+          toast("出品しました　" + describe(b) + "　" + fmtG(price));
+          mtab = "mine";
+          qty = 1;
+          if (page === "market146") show("market146", true);
+        });
+      return true;
+    },
     place14: (i,t,k) => {
       choose = i == null ? -1 : +i;
       show("drop14");
@@ -522,5 +811,13 @@ const Exchange14 = (() => {
       return true;
     },
   });
-  return { start, tick, draw, spots, pickup, requests, busy, wait, create, change, check, records: () => records };
+  // 競売所を開く（転職の書の画面から「競売所に出品」など）。
+  function openMarket(tab = "browse", key = "") {
+    mtab = tab;
+    if (key) msel[tab] = key;
+    qty = 1;
+    sure = "";
+    show("market146");
+  }
+  return { start, tick, draw, spots, pickup, requests, busy, wait, create, change, check, openMarket, records: () => records };
 })();

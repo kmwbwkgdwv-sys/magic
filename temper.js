@@ -60,7 +60,7 @@ const Temper = (() => {
   // v14.2: 修理代は v14.1 の4分の3。店の値上げ（SHOP142倍）は修理代に響かせない。
   function quote(g) {
     const { life, stones } = plan(g),
-      fee = g.value ? (shopPrice(g) / SHOP142 / 10) * 0.75 : plan(g).fee * 0.75,
+      fee = g.value ? ((Math.ceil(price(g) * [5, 6, 10, 16, 25][g.rank] * (g.artisan144 || 1))) / 10) * 0.75 : plan(g).fee * 0.75, // v14.6: 修理代は価値の見直し前と同じ式
       d = life - left(g);
     return { gold: d ? Math.max(1, Math.ceil((fee * d) / life)) : 0, n: d ? Math.max(g.rank + 1, Math.ceil((stones * d) / life)) : 0 };
   }

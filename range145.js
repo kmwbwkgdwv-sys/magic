@@ -85,7 +85,9 @@ const Range145 = (() => {
 
 // 描画と同じ地形三角形の法線で判定する。斜めの走行・回避でも勾配を回避できない。
 const Hills145 = (() => {
-  const limit = Math.tan((50 * Math.PI) / 180);
+  const limit = Math.tan((50 * Math.PI) / 180),
+    // v14.6: 歩ける坂を少しゆるくした（58度まで）。魔物の出現位置の判定（steep）は50度のまま。
+    climb = Math.tan((58 * Math.PI) / 180);
   let lastA, lastB, lastAbove, lastNormal;
   function normal(x, z) {
     const a = Math.floor(x),
@@ -118,14 +120,15 @@ const Hills145 = (() => {
           const [gx, gz] = normal(x + u * f, z + v * f),
             sq = gx * gx + gz * gz,
             lift = u * gx + v * gz;
-          if (sq > limit * limit && lift > 0) {
+          if (sq > climb * climb && lift > 0) {
             u -= (gx * lift) / sq;
             v -= (gz * lift) / sq;
           }
         }
         if (Math.hypot(u, v) < 1e-6) break;
         const rise = walkHeight(x + u, z + v) - walkHeight(x, z);
-        if (rise > limit * Math.hypot(u, v) + 0.001) break;
+        // 小さな段差（6cm まで）は引っかからずに越えられる。
+        if (rise > climb * Math.hypot(u, v) + 0.06) break;
       }
       pos.x += u * U;
       pos.y += v * U;

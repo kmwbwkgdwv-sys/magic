@@ -277,11 +277,12 @@ function calc() {
   const pct = (k) => 1 + (b[k] || 0);
   return {
     ...b,
-    hp: Math.round((110 + n * 12 + h * 12 + flat.hp) * pct("hp")),
-    mp: Math.round((60 + n * 2.2 + m * 2.4 + flat.mp) * pct("mp")),
-    atk: (13 + n * 2.6 + a * 2.6 + flat.atk) * pct("atk") * power * hungry,
-    mag: (13 + n * 2.6 + m * 2.7 + flat.mag) * pct("mag") * power * hungry,
-    def: (n * 0.9 + d * 1.9 + flat.def) * pct("def"),
+    // v14.6: レベルと能力値の伸びを少し下げ、そのぶん装備の性能を上げた（gearStats）。
+    hp: Math.round((110 + n * 11 + h * 10.5 + flat.hp) * pct("hp")),
+    mp: Math.round((60 + n * 2.2 + m * 2.2 + flat.mp) * pct("mp")),
+    atk: (13 + n * 2.2 + a * 2.1 + flat.atk) * pct("atk") * power * hungry,
+    mag: (13 + n * 2.2 + m * 2.2 + flat.mag) * pct("mag") * power * hungry,
+    def: (n * 0.8 + d * 1.6 + flat.def) * pct("def"),
     speed: (157 + Math.min(80, v * 0.9) + flat.speed) * (pct("spd") + swift),
     st: 100 + v * 0.55,
     rate: Math.max(0.25, 0.44 - v * 0.0014) / (1 + (b.aspd || 0) + swift),
@@ -768,7 +769,8 @@ function take(n, o = {}) {
     return false;
   }
   if(P.d<0 && P.lv<=5 && !o.ground && o.lv>3 && Math.hypot(P.x-ox,P.y-oz)<U*55)return false;
-  if (o.low && hero.z > 9) {
+  // v14.6: 坂では地面の高さが変わるので、跳んでから0.65秒は跳躍中として扱う。
+  if (o.low && (hero.z > 9 || (hero.stride?.air && performance.now() - (hero.stride.jumpAt || 0) < 650))) {
     fly(P, "跳躍！", "#9cffee");
     sound("evade");
     return false;
@@ -1217,12 +1219,12 @@ function act(k) {
   }
   if (k === "hit") basic();
   if (k === "ult") {
-    if (P.ult === null) show("skill");
+    if (P.ult === null) Kit146.open("u"); // v14.6: 空の枠はその枠のセット画面を開く
     else cast(P.ult);
   }
   if (k[0] === "s" && k.length === 2) {
     let id = P.slots[+k[1] - 1];
-    if (id === null) show("skill");
+    if (id === null) Kit146.open("s" + (+k[1] - 1));
     else cast(id);
   }
   if (["hp", "mp", "food", "tool"].includes(k)) quick(k);
@@ -1249,7 +1251,7 @@ function quick(k) {
   // v13: ボタンには自分でセットした品だけ。未設定なら鞄の道具を開く。
   let id = P.belt13?.[k];
   if (!id) {
-    Pack141.quick(k);
+    Kit146.open("b" + k); // v14.6: 空の道具ボタンは、入れる道具を選ぶ画面を開く
     return;
   }
   if (!P.goods[id]) return toast(goods[id].name + "がありません。道具屋で買えます");
@@ -1385,9 +1387,10 @@ function hunger(dt) {
       refresh();
     }
 }
+// v14.6: 魔力は戦闘外で毎秒 最大値の1%、戦闘中は3秒で1%。
 function regenMP14(dt){
  if(P.mp>=A.mp){hero.regen14=0;return}
- hero.regen14=(hero.regen14||0)+dt*(hero.fight>0?1/3:1);
+ hero.regen14=(hero.regen14||0)+dt*A.mp*0.01*(hero.fight>0?1/3:1);
  const n=Math.floor(hero.regen14+1e-8);
  if(n){P.mp=Math.min(A.mp,P.mp+n);hero.regen14-=n}
 }
@@ -1449,15 +1452,15 @@ function update(dt) {
   if (!hero.lock && !hero.stride.sprinting)
     hero.st = Math.min(A.st, hero.st + dt * A.regen * (full ? 1 : 0.5) * (hero.stPause > 0 ? 0.25 : 1));
   hero.stPause = Math.max(0, (hero.stPause || 0) - dt);
-  // HPの自然回復は控えめ。戦闘中はほぼ戻らず、攻撃を受けてから8秒は止まる。
-  if (P.food > 0 && (!hero.rest || A.hpr || P.buffs.feast > now()))
+  // v14.6: HPの自然回復は戦闘外で毎秒 最大値の1%、戦闘中（攻撃を受けた直後を含む）は5秒で1%。
+  // 満腹度が0のときは戻らない。
+  if (P.food > 0)
     P.hp = Math.min(
       A.hp,
       P.hp +
         dt *
           A.hp *
-          ((hero.rest ? 0 : hero.fight > 0 ? 0.0008 : full ? 0.0045 : 0.0015) +
-            (A.hpr ? 0.0025 * A.hpr : 0)) *
+          ((hero.rest || hero.fight > 0 ? 0.002 : 0.01) + (A.hpr ? 0.0025 * A.hpr : 0)) *
           (P.buffs.feast > now() ? 3 : 1),
     );
   regenMP14(dt);

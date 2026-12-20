@@ -524,7 +524,7 @@ const headings = {
   sellbook: "競売に出品",
   auction: "競売所",
   shop: "道具屋",
-  smith: "鍛冶屋 ・ 武器と防具",
+  smith: "鍛冶屋",
   tomes: "魔導書店",
   inn: "宿屋",
   tavern: "酒場",
@@ -799,7 +799,7 @@ const lineOwner = (l) => {
   if (!o) return l.rank >= 2 ? "まだ世界のどこかに眠っている" : "";
   return (
     (o.uid === uid ? "あなた" : safeText(o.name)) +
-    { held: " が書を所持", listed: " が競売に出品中", used: " がこの役職" }[o.s]
+    { held: " が書を所持", listed: " が競売に出品中", sale: " が競売所に出品中", used: " がこの役職" }[o.s]
   );
 };
 function lineCard(l, known) {
@@ -997,7 +997,7 @@ const pages = {
   },
   book: () =>
     P.books.length
-      ? "<p>使うと書は消えます。使う、競売に出す、店に売る、のどれかを選べます。</p>" +
+      ? "<p>使うと書は消えます。使う、競売所に出品する（マルチ）、店に売る、のどれかを選べます。</p>" +
         P.books
           .map((b) => {
             let l = lines[b.l];
@@ -1016,10 +1016,12 @@ const pages = {
                     " ・ " +
                     elements[jobs[l.steps[0]].el] +
                     "属性<br>固有特性　" +
-                    l.trait,
+                    l.trait +
+                    "<br>競売の相場　" +
+                    Market146.range(Market146.book(l)),
                 ),
               button("openbook:" + b.k, "使う", "gold") +
-                button("listbook:" + b.k, "競売", "", !online) +
+                button("listbook:" + b.k, "競売所に出品", "", !online) +
                 button("dumpbook:" + b.k, "売る " + bookPrice[l.rank] + " G"),
             );
           })
@@ -1027,7 +1029,7 @@ const pages = {
         (online
           ? ""
           : sub(
-              "競売はワールドの冒険者どうしの仕組みなので、マルチプレイで使えます。",
+              "競売所はワールドの冒険者どうしの仕組みなので、マルチプレイで使えます。",
             ))
       : "<p>転職の書はまだ持っていません。</p><p>魔物がごくまれに落とすほか、超高難度の迷宮を踏破すると必ず手に入ります。迷宮の場所は、各地を歩いて探してください。</p>",
 
@@ -1107,6 +1109,7 @@ const pages = {
       "<p>ワールド " +
       safeText(room) +
       " の冒険者だけが入札できます。入札が1度でも入ると取り下げられません。</p>" +
+      row("相場の目安", Market146.range(Market146.book(l)) + (l.rank >= 2 ? sub("ワールドに1冊だけの書です") : "")) +
       row(
         "開始価格",
         '<input type="number" inputmode="numeric" data-num="min" min="1" max="1000000000" value="' +
@@ -1164,6 +1167,8 @@ const pages = {
               rankChip(l.rank) +
               sub(
                 l.trait +
+                  "<br>相場 " +
+                  Market146.range(Market146.book(l)) +
                   "<br>出品 " +
                   safeText(a.sname) +
                   " ・ " +
@@ -1638,11 +1643,10 @@ const deeds = {
     show("usebook");
     return true;
   },
+  // v14.7: 転職の書は競売所に好きな値段で出品する（入札式のオークションはなくした）。
   listbook: (k) => {
-    view2.book = k;
-    let b = P.books.find((b) => b.k === k);
-    view2.min = Math.ceil(bookPrice[lines[b.l].rank] * 1.2);
-    show("sellbook");
+    if (!online) return toast("競売所はマルチプレイ専用です"), true;
+    Exchange14.openMarket("sell", "b" + k);
     return true;
   },
   dumpbook: (k) => {
@@ -1676,7 +1680,8 @@ const deeds = {
   },
   tool: (id) => Belt.set(id),
   dumpgear: (rank) => {
-    let out = P.items.filter((g) => g.rank <= +rank && !g.gift && g.sig === undefined && !g.plus && !Temper.broken(g)),
+    let ok = Vendors145.slots(), // v14.6: その店が扱う部位だけ
+      out = P.items.filter((g) => ok.includes(g.slot) && g.rank <= +rank && !g.gift && g.sig === undefined && !g.plus && !Temper.broken(g)),
       sum = out.reduce((n, g) => n + sellPrice(g), 0);
     P.items = P.items.filter((g) => !out.includes(g));
     P.gold += sum;
@@ -1724,7 +1729,7 @@ const deeds = {
     sound("level");
   },
   copyErrors: () => {
-    let text = "ASTRAVEIL v14.5 不具合の記録\n" + navigator.userAgent + "\n\n" + Guard.report();
+    let text = "ASTRAVEIL v14.7 不具合の記録\n" + navigator.userAgent + "\n\n" + Guard.report();
     const done = () => toast("記録をコピーしました");
     const fallback = () => {
       let t = document.createElement("textarea");
