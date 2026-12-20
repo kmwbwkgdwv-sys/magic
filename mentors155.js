@@ -8,7 +8,8 @@ const Mentors155 = (() => {
     (z?(x?"、":"")+(z<0?"北":"南")+"へ"+Math.abs(z)+"m":"");
   const route=a=>zones[a[1]].name+"・"+towns.find(t=>t.zone===a[1]).name+"の中心から"+compass(a[2],a[3]);
   const countFood=()=>Object.values(goods).filter(g=>g.type==="food").reduce((n,g)=>n+(P.goods[g.id]||0),0);
-  const stoneTypes=()=>P.stones.filter(v=>v>0).length;
+  const dragonRanks=4;
+  const stoneTypes=()=>FieldCore.tiers.filter((tier,i)=>P.stones[i]>0).length;
   const bare=()=>P.equip.length===6&&P.equip.every(g=>g?.plain);
   const within=(a,m=3.28)=>P.d<0&&distance(P,pos(a))<=m*U;
   const read=(a,t,say)=>({spot:a,t,say:[say]});
@@ -68,13 +69,13 @@ const Mentors155 = (() => {
       end:"火が戻ったな。力を振るう相手を選べる者こそが、破壊神の器だ。"
     },
     {
-      book:29,at:at(0,124,123),person:"氷翼の竜騎兵 レイカ",name:"三色の竜卵",
+      book:29,at:at(0,124,123),person:"氷翼の竜騎兵 レイカ",name:"氷に眠る竜卵",
       look:{lady:1,skin:1,hair:13,tint:15,fit:[12,6,12,12,12,6],wt:6,size:1.05},
-      rule:"魔石を異なる3ランク以上、各1個以上バッグに持って話す。例えば微かな魔石・翠の小魔石・蒼の魔石を各1個。消費しない。",
-      test:()=>stoneTypes()>=3,progress:()=>stoneTypes()+" / 3ランク",
-      hush:"竜騎兵の胸当てには、色の違う三つの魔石がはめ込まれている。彼女はあなたのバッグに目をやった。",
-      ask:["竜の子は三つの光を覚えて生まれる。けれど最後の卵は、氷に閉ざされたままだ。","西の竜巣で、卵に石をかざして。小さな鼓動が聞こえたら、私に知らせてほしい。"],
-      steps:[read(at(0,48,136),"氷の竜巣で竜卵に三色の光を映す","氷の殻に三色の光が走った。小さな鼓動が、槍の穂先まで響く。")],
+      brokerOnly:true,rule:`異なるランクの魔石を${dragonRanks}種類以上、各1個以上バッグに入れて話す。組み合わせは自由。同じランクの魔石は何個持っていても1種類として数える。魔石は消費しない。`,
+      test:()=>stoneTypes()>=dragonRanks,progress:()=>stoneTypes()+" / "+dragonRanks+"種類",
+      hush:"竜騎兵は氷原の彼方に目を向けたまま、静かに首を振った。",
+      ask:["昨夜から、竜の子の鼓動が聞こえないの。最後の卵が氷に閉ざされたままなのよ。","西の竜巣で、卵にそっと手を当てて。小さな鼓動が聞こえたら、私に知らせてほしい。"],
+      steps:[read(at(0,48,136),"氷の竜巣で竜卵に触れ、鼓動を確かめる","手のひらの下で、氷の殻がかすかに震えた。とくん、とくん。確かに生きている。")],
       end:"卵が応えた。竜の一族は、血より先にその音で仲間を知るのよ。"
     },
     {
@@ -100,7 +101,7 @@ const Mentors155 = (() => {
   ];
   const quests=list.map(m=>{
     const id="j"+m.book,steps=[...m.steps,{spot:m.at,report155:true,t:m.person+"に報告する",say:[m.end]}];
-    const hint=route(m.at)+"の"+m.person+"。"+m.rule;
+    const hint=route(m.at)+"の"+m.person+"。"+(m.brokerOnly ? "詳しくは情報屋に尋ねよう。" : m.rule);
     return {id,name:m.name,at:m.at,mentor:m,found:m.person+"と話す",lv:1,book:m.book,hint,
       ask:m.ask,yes:"依頼を引き受ける",steps,when:()=>true,gain:{g:m.book===25?0:50000,x:1.5,book:m.book}};
   });

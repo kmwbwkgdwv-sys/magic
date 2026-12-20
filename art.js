@@ -1675,7 +1675,7 @@ function aimQuest() {
 }
 function objective() {
   if (P.d < 0 && P.pin) return P.pin;
-  if(P.d<0&&P.quest<2&&P.tasks[P.track]&&Saga.find(P.track)?.mentor)return Saga.goal()||folkById.garudo;
+  if(P.d<0 && P.quest<2 && P.tasks[P.track] && Saga.find(P.track)?.book !== undefined) return Saga.goal() || folkById.garudo;
   if (P.d >= 0)
     return P.chests[Z.id]
       ? crypt.chest

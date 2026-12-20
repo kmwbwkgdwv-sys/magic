@@ -4,7 +4,7 @@
 // ・起きた不具合を端末に記録する（設定の「不具合の記録」で確認・コピーできる）。
 const Guard = (() => {
   const KEY = "av.errors",
-    VERSION = "15.5.1";
+    VERSION = "15.5.4";
   let list = [];
   try {
     list = JSON.parse(localStorage.getItem(KEY) || "[]");

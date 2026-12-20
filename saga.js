@@ -329,15 +329,25 @@ const Saga = (() => {
     if (clock - marksAt > 700 || clock < marksAt) survey();
     return marks[id] || "";
   };
+  // 会話中に別の人が先に書を得たり、依頼の状態が変わることがある。
+  function canStartBook(q) {
+    if (q.book === undefined || offered(q)) return true;
+    invitation155 = null;
+    if (P.owed151?.includes(q.id)) toast("転職の書を受け取るまでお待ちください");
+    else if (P.done[q.id]) toast("この依頼は達成済みです");
+    else if (!free151(q.book)) toast(online && !registryReady ? "書の所持状況を確認中です" : "この書はすでに持ち主がいます。書が世界に還ると受注できます");
+    else toast("依頼の条件をもう一度確認してください");
+    return false;
+  }
   let invitation155=null;
   function accept(id) {
     let q = find(id);
-    if (!q || P.tasks[id] || P.boards?.includes(id)) return;
+    if (!q || P.tasks[id] || P.boards?.includes(id) || !canStartBook(q)) return;
     if(q.mentor){
       // 煙幕などの短い効果は会話開始時だけ判定する。台帳と距離は承諾時にも確認。
       const valid=invitation155?.p===P&&invitation155.id===id;
       invitation155=null;
-      if(!valid||!offered(q)||!Mentors155.within(q.at))return toast("もう一度、依頼人のそばで話しかけてください");
+      if(!valid||!Mentors155.within(q.at))return toast("もう一度、依頼人のそばで話しかけてください");
     }
     if (q.type === "guild") {
       if (Object.keys(P.tasks).filter((k) => /^b_/.test(k)).length >= 3) return toast("依頼は3つまで受けられます");
@@ -457,14 +467,17 @@ const Saga = (() => {
         continue;
       }
       if (!st.kill || e.boss) continue;
-      if((find(id)?.mentor||st.boss!==undefined)&&(e.raid||e.minion))continue;
-      if(st.rim!==undefined&&e.rim!==st.rim)continue;
-      if(st.rim===undefined&&e.rim!==undefined&&find(id).type!=="guild"&&st.kill[0]!==null&&!find(id)?.mentor&&st.boss===undefined)continue;
-      let [zone, kind, role] = st.kill,
-        home2 = e.zone > 8 ? realms[e.zone].gate : e.zone;
-      if (zone !== null && home2 !== zone) continue;
-      if (kind !== undefined && kind !== null && e.kind !== kind) continue;
-      if (role && e.role !== role) continue;
+      const quest = find(id);
+      if (quest.book !== undefined) {
+        if (!bookTarget151(st,e)) continue;
+      } else {
+        if (st.rim !== undefined && e.rim !== st.rim) continue;
+        if (st.rim === undefined && e.rim !== undefined && quest.type !== "guild" && st.kill[0] !== null) continue;
+        const [zone, kind, role] = st.kill, home2 = e.zone > 8 ? realms[e.zone].gate : e.zone;
+        if (zone !== null && home2 !== zone) continue;
+        if (kind != null && e.kind !== kind) continue;
+        if (role && e.role !== role) continue;
+      }
       if (st.bare && !bareNow()) continue;
       s.n++;
       if (s.n >= st.n) advance(id);
@@ -538,10 +551,14 @@ const Saga = (() => {
   }
   function offer(id) {
     let q = find(id);
-    if(q?.mentor){
-      if(!offered(q)||!Mentors155.within(q.at))return;
+    if(!q || !canStartBook(q))return;
+    if(q.mentor){
+      if(!Mentors155.within(q.at))return;
       if(!Mentors155.approach(q)){
         const known=P.hints146?.includes("l"+q.book);
+        if(known&&q.mentor.brokerOnly){
+          return scene("@"+id,["情報屋から聞いてきたのね。"+q.mentor.rule,"今のあなたは "+q.mentor.progress()+"。支度ができたら、もう一度ここへ来て。"],[["q:no","立ち去る",""]]);
+        }
         return scene("",[q.mentor.hush,...(known?[q.mentor.rule+"　現在 "+q.mentor.progress()]:[])],[["q:no","立ち去る",""]]);
       }
       scene("@"+id,q.ask,[["q:yes:"+id,q.yes,"gold"],["q:no","今はやめておく",""]]);
@@ -649,13 +666,13 @@ const Saga = (() => {
     }
     if(zone===null)zone=P.d<0?Z.id:4;
     if (Z.id !== zone || P.d >= 0) return { x: zones[zone].x + home.x, y: zones[zone].y + home.y };
-    let fits = enemies.filter((e) => !e.raid && e.rim===undefined && alive(e) && (!st.kill || ((st.kill[1] ?? e.kind) === e.kind && (!st.kill[2] || st.kill[2] === e.role))));
     // 転職依頼は一撃が1ダメージになる相手を避け、倒せる相手へ道案内する。
     if(st.kill&&find(id)?.book!==undefined){
-      fits=fits.filter(e=>!e.minion&&!e.boss);
+      const fits=enemies.filter(e=>bookTarget151(st,e)&&alive(e));
       const band=e=>e.lv<=P.lv+4?0:e.lv<P.lv+10?1:2;
       return fits.sort((a,b)=>band(a)-band(b)||distance(P,a)-distance(P,b))[0]||null;
     }
+    const fits = enemies.filter((e) => !e.raid && e.rim===undefined && alive(e) && (!st.kill || ((st.kill[1] ?? e.kind) === e.kind && (!st.kill[2] || st.kill[2] === e.role))));
     return fits.sort((a, b) => distance(P, a) - distance(P, b))[0] || null;
   }
   return {

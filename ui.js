@@ -244,7 +244,7 @@ function quest() {
             ? (Expanse144.summoned()?"結界を守る眷属　残り "+Expanse144.summoned():boss.name + " を討伐")
             : "奥で眠るボスに近づく";
   }
-  if (P.tasks[P.track] && Saga.find(P.track)?.mentor) return Saga.text();
+  if (P.tasks[P.track] && Saga.find(P.track)?.book !== undefined) return Saga.text();
   if (P.quest < 2)
     return [
       "村長ガルドと話す",

@@ -23,7 +23,7 @@ const Counter145 = (() => {
     return list.length > 2 ? list : list.slice(1);
   };
   // 道具の買取額は、店の値段のもとになる基本額の半分。レベルで上がらない。
-  const goodSell = (id) => (id === "xp145" ? 150 : Math.max(1, Math.floor(goods[id].base * 3.125 * 0.5)));
+  const goodSell = (id) => (id === "xp145" ? 900 : Math.max(1, Math.floor(goods[id].base * 3.125 * 0.5)));
   const rows = () => {
     const t = takes(),
       out = Pack141.saleItems()

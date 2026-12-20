@@ -15,11 +15,28 @@ function bump151(key, n = 1, skipBase = false) {
   const s = bySig151.has(key) && typeof mySignature === "function" ? mySignature() : null;
   if (s) P.tally["S" + s.id + key] = (P.tally["S" + s.id + key] || 0) + n;
 }
+// 同じ攻撃パターンを使う鉱晶サソリや山猫は狼に含めない。
+function wolf151(e) {
+  return e.kind === 1 && !e.boss && !e.crystal144 && !e.raid && !e.minion && !!e.name?.includes("狼");
+}
+// 転職依頼の討伐と目標案内には同じ判定を使う。kind は姿の異なる追加種にも使われている。
+function bookTarget151(st,e) {
+  if (!st.kill || e.boss || e.raid || e.minion) return false;
+  const [zone,kind,role] = st.kill;
+  if (zone !== null && zone !== e.zone) return false;
+  if (role && e.role !== role) return false;
+  if (zone === null && (kind === 1 || role === "alpha")) return wolf151(e);
+  if (kind == null && !role) return true; // 「種類不問」とボスの代替ルート
+  if (e.rim !== undefined || e.crystal144 || (kind != null && kind !== e.kind)) return false;
+  if (role === "alpha") return wolf151(e);
+  if (e.family14 !== undefined) return !!e.name?.includes(zones[zone].enemies[kind]);
+  return true;
+}
 // 魔物を倒したとき（game.js の reward から呼ぶ）。
 function kill151(e) {
   bump151("k", 1, true);
   if (P.hp > 0 && P.hp < A.hp * 0.3) bump151("lowk");
-  if (e.kind === 1 && !e.boss) bump151("k_wolf");
+  if (wolf151(e)) bump151("k_wolf");
   if (e.boss) bump151("boss", 1, true);
   if (e.boss && Z.abyss) bump151("abyss");
   // 職の試練は、試練の強さに見合う魔物とボスだけを数える。
@@ -62,7 +79,9 @@ async function settle151() {
       let ok = true;
       if (line.rank >= 2) {
         try {
-          ok = await setLine(line.id, "held", (a) => !a);
+          // 登録成功後、キャラクター保存前に中断した場合は同じ人の所持を復元。
+          // 出品済み・使用済み・他人の所有状態は変更しない。
+          ok = await setLine(line.id, "held", (a) => !a || (isMine(a) && a.s === "held"));
         } catch (err) {
           console.warn(err);
           break;
@@ -76,7 +95,9 @@ async function settle151() {
         P.gold += g;
         announce("書は、もう誰かの手に渡っていた", "別の冒険者がひと足先に「" + line.name + "」の書を手にした。代わりに " + g.toLocaleString() + " G。書が世界に還れば、もう一度挑める。", "#c9b7ff");
       } else {
-        P.books.push({ l: line.id, k: bookKey() });
+        // 再接続時、台帳の復元処理が先に書を返している場合もある。
+        if (line.rank < 2 || !P.books.some(b => b.l === line.id))
+          P.books.push({ l: line.id, k: bookKey() });
         if (!P.known.includes(line.id)) P.known.push(line.id);
         sound("book");
         burst(P, ranks[line.rank].color, 90, 4);
@@ -89,8 +110,8 @@ async function settle151() {
   }
 }
 // 世界に1冊しかない書（ユニーク・レジェンダリー）は、誰かが持っているあいだ依頼が出ない。
-const free151 = (id) => lines[id].rank < 2 || !ownerOf(id);
-const tomeSkills151 = () => Object.keys(P.learned || {}).filter((id) => skills[id]?.tome !== undefined).length;
+const free151 = (id) => lines[id].rank < 2 || ((!online || registryReady) && !ownerOf(id));
+const tomeSkills151 = () => Object.keys(P.learned || {}).filter((id) => P.learned[id] > 0 && skills[id]?.tome !== undefined).length;
 // 書をもらう隠し依頼。gain.book が系統の番号。
 const bookQuests151 = [
   // ---- ノーマル ----
@@ -182,10 +203,10 @@ const bookQuests151 = [
     gain: { g: 2500, x: 0.6, book: 9 } },
   { id: "j10", name: "龍の背", npc: "rafa", lv: 50, book: 10, when: () => T151("T6k") >= 50 && T151("T6cast") >= 12,
     hint: "槍使い系で魔物を合計50体倒し、同系統で技を12回使ってから、セレスティアの見張りラファに話しかける。",
-    ask: ["槍さばきに勢いがあるな。雲の上で槍を振るうには、それがいちばん大事だ。", "火山の火狼を5頭。溶岩を跳び越えて戦えたら、龍の背に乗せてやる。"], yes: "溶岩を跳ぶ",
+    ask: ["槍さばきに勢いがあるな。雲の上で槍を振るうには、それがいちばん大事だ。", "紅蓮火山の火狼を5頭倒して戻れ。群れに囲まれぬよう、槍の間合いを忘れるな。"], yes: "火狼を追う",
     steps: [
       { kill: [7, 1], n: 5, t: "紅蓮火山の火狼を5頭倒す" },
-      { talk: "rafa", t: "見張りのラファに報告する", say: ["いい跳躍だった。……龍騎兵の書だ。私の師がくれたものだ。"] },
+      { talk: "rafa", t: "見張りのラファに報告する", say: ["火狼の群れを退けたか。……龍騎兵の書だ。私の師がくれたものだ。"] },
     ],
     gain: { g: 7000, x: 0.6, book: 10 } },
   { id: "j11", name: "星獣の名", npc: "mebius", lv: 40, book: 11, when: () => T151("tame") >= 1,
@@ -290,7 +311,7 @@ const bookQuests151 = [
     gain: { g: 20000, x: 1, book: 21 } },
   { id: "j22", name: "真理の釜", npc: "morgan", lv: 45, book: 22, when: () => T151("craft") >= 3 && T151("enh") >= 3,
     hint: "装備を合わせて3回作り（魔石工房・製法書の鍛造）、3回強化してから、ミストラの薬師長モーガンに話しかける。",
-    ask: ["作って、鍛えて、また作る。あなたの手は真理に近づいている。", "毒袋を5、それに廃寺の大蛇の肝か湿地の魔物5体分のエキス。最後の釜を炊きましょう。"], yes: "釜を炊く",
+    ask: ["作って、鍛えて、また作る。あなたの手は真理に近づいている。", "先に毒袋を5つ届けてください。その後、廃寺の大蛇か、湿地の魔物5体を倒して戻れば、最後の釜を炊けます。"], yes: "釜を炊く",
     steps: [
       { mats: [6, 5], to: "morgan", t: "毒袋を5個モーガンに届ける", say: ["よろしい。あとは大蛇の肝か、湿地の魔物のエキスだけ。"] },
       { boss: 6, kill: [6], n: 5, t: "水底の廃寺で沼の大蛇を倒す、または霞の湿地の通常の魔物を5体倒す" },
@@ -299,7 +320,7 @@ const bookQuests151 = [
     gain: { g: 18000, x: 1, book: 22 } },
   { id: "j23", name: "終わりの歌", npc: "layla", lv: 42, book: 23, when: () => T151("T9k") >= 90 && T151("T9cast") >= 30,
     hint: "吟遊詩人系で魔物を合計90体倒し、同系統で技を30回使ってから、サフランの酒場の主ライラに話しかける。襲撃の防衛は不要。",
-    ask: ["戦いの中で歌う旅人の噂、この砂の町まで届いているわ。", "砂賊を40、次に墳墓の魔神か砂海の魔物を7体。終わりの歌は、戦場でしか歌えないの。"], yes: "歌いに行く",
+    ask: ["戦いの中で歌う旅人の噂、この砂の町まで届いているわ。", "砂賊を8体。次に、墳墓の魔神を倒すか、砂海の魔物を7体倒して。終わりの歌は、戦場でしか歌えないの。"], yes: "歌いに行く",
     steps: [
       { kill: [5, 0], n: 8, t: "陽炎の砂海の砂賊を8体倒す" },
       { boss: 5, kill: [5], n: 7, t: "砂王の墳墓で砂塵の魔神を倒す、または陽炎の砂海の通常の魔物を7体倒す" },
@@ -313,7 +334,7 @@ const bookQuests151 = [
   quest: 0,
   // 一般の条件は qual151 に記録。伝承者だけは、話しかけた瞬間の状態を見る。
   cond: q.mentor ? null : q.when,
-  when: () => q.mentor ? Mentors155.available(q) : free151(q.book) && (!!P.qual151?.[q.id] || q.when()),
+  when: () => q.mentor ? Mentors155.available(q) : !P.owed151?.includes(q.id) && free151(q.book) && (!!P.qual151?.[q.id] || q.when()),
 }));
 
 // 専用武器を授かる「職の試練」。その職に就いているあいだだけ現れて進む。
