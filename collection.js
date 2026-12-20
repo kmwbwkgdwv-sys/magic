@@ -120,6 +120,15 @@ const Collection = (() => {
       note: [...new Set(ids)].map((id) => setList[id].name + " ×2").join(" ・ "),
     })),
   ]);
+  // 同一武器種をシリーズごとに並べて、装いと合わせて確認できる。
+  [...weaponNames,"戦斧"].forEach((name,i)=>{
+    sets.push(["シリーズ比較 ・ "+name,setList.map((s,k)=>{
+      const rank=s.from==="shop"?2:s.from==="outer"?s.path+2:4;
+      const g={slot:0,set:k,rank,wt:i===10?0:i,axe:i===10};
+      const c=(setCode12(k)*5+rank).toString(36);
+      return {name:s.name+"の"+name,wt:g.wt,fit:[(Wardrobe.codeOf(g)*5+rank).toString(36),...Array(5).fill(c)].join(".")+"-000",note:s.name+"セット　／　"+grades[rank]+"　外観見本"};
+    })])
+  });
   let grade10 = 4;
   function fit10(item) {
     let code = examples[item.kind10];

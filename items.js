@@ -844,6 +844,7 @@ const goods = {
   bread: ["黒パン", "food", "空腹を30回復", 8, 0.3, "#e0b070", 30],
   meat: ["焼き肉", "food", "空腹を55回復", 18, 0.6, "#d98a5a", 55],
   stew: ["冒険者のシチュー", "food", "空腹を90回復し、HPの自然回復が2分間3倍", 60, 1.6, "#ffb65e", 90],
+  reset152: ["能力値リセットの薬","buff","体力・攻撃力・魔力・防御力・俊敏性に振ったポイントをすべて回収。職業・スキル・装備はそのまま。",320,0,"#71ffdc","reset152"],
   xp145: ["経験値ポーション","buff","30分間、獲得経験値が1.5倍。追加で飲むと効果時間が30分延長されます。ログアウト中も時間は進みます。",160,0,"#ffda7f","xp145"],
   atkUp: ["剛力の薬", "buff", "攻撃力と魔力 +25%（2分）", 50, 2.4, "#ff9d4f", "power"],
   defUp: ["鉄壁の薬", "buff", "受けるダメージ −25%（2分）", 50, 2.4, "#9fb6cf", "guard"],
@@ -859,7 +860,7 @@ const goods = {
 for (let [id, [name, type, text, base, per, color, v]] of Object.entries(goods))
   goods[id] = { id, name, type, text, base, per, color, v };
 // v13: 稼ぎに見合うよう、道具の値段を上げた。v14.2: さらに1.25倍。
-const goodPrice = (id) => id==="xp145"?500:Math.ceil((goods[id].base + goods[id].per * P.lv) * 3.125);
+const goodPrice = (id) => id==="reset152"?1000:id==="xp145"?500:Math.ceil((goods[id].base + goods[id].per * P.lv) * 3.125);
 const buffTime = { xp145:1800, power: 120, guard: 120, swift: 120, luck: 300, ward: 180 };
 function duration145(ms){const s=Math.ceil(Math.max(0,ms)/1000);return Math.floor(s/60)+"分"+String(s%60).padStart(2,"0")+"秒"}
 const buffNames = {

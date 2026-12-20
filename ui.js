@@ -27,6 +27,7 @@ let held = false,
   toastTimer = 0,
   announceTimer = 0;
 function toast(s, art = "") {
+  delete $("toast").dataset.raidTown;
   $("toast").textContent = s;
   if (art) $("toast").insertAdjacentHTML("afterbegin", art);
   $("toast").hidden = false;
@@ -35,6 +36,7 @@ function toast(s, art = "") {
 }
 function announce(title, text, color) {
   let a = $("announce");
+  delete a.dataset.raidTown;
   a.hidden = true;
   a.style.color = color;
   a.children[0].textContent = title;
@@ -1841,7 +1843,7 @@ function frame(ms) {
   }
   if (
     loading ||
-    ms - last < (!P && $("collection").hidden ? 88 : opt.low ? 30 : 12)
+    ms - last < (!P && $("collection").hidden && !Maker153.active() ? 88 : opt.low ? 30 : 12)
   )
     return;
   let dt = Math.min(0.06, (ms - last) / 1000);
@@ -1862,6 +1864,11 @@ function step(ms, dt) {
       flushDamage();
     }
     return;
+  }
+  if (Maker153.active()) {
+    if(P&&online){update(dt);flushDamage();}
+    if(P&&(page!=="tailor"||Requiem146.active||!Vendors145.valid("tailor"))) Maker153.cancel();
+    else {Maker153.draw(ms);return;}
   }
   if (!P && Collection.draw(ms / 1000)) return;
   let borrowed = false;

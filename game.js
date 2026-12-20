@@ -1297,6 +1297,14 @@ function useGood(id, commit = false) {
     toast(g ? g.name + "がありません" : "道具を鞄で選んでください");
     return false;
   }
+  if(id==="reset152"){
+    if(!commit && (hero.potion>0 || hero.stride.clip!=="idle" || hero.dodge)){
+      toast("動作が終わってから薬を使ってください");return false;
+    }
+    const points=P.stats.reduce((n,x)=>n+x,0);
+    if(!points){toast("振り分け済みの能力値はありません。薬は残ります");return false;}
+    if(!commit && !confirm("能力値に振った "+points+" ポイントを戻しますか？\n未使用分と合わせて "+(P.ap+points)+" ポイントになります。薬を1個消費します。"))return false;
+  }
   if (hero.potion > 0 || (g.type === "heal" && hero.sip > 0)) return false;
   if (!commit) {
     if (hero.stride.clip !== "idle" || hero.dodge) return false;
@@ -1314,7 +1322,13 @@ function useGood(id, commit = false) {
     if (page) hide();
     return true;
   }
-  if (g.type === "foe") {
+  if(id==="reset152"){
+    const points=P.stats.reduce((n,x)=>n+x,0);
+    P.ap+=points;
+    P.stats.fill(0);
+    view2.ap13=[0,0,0,0,0];
+    toast("能力値をリセット　＋"+points+" ポイント　冒険メニューの「能力値」で再配分できます",Artwork.item(g));
+  } else if (g.type === "foe") {
     let list = enemies.filter((e) => open(e) && distance(e, P) < 210);
     if (!list.length && g.v !== "smoke") {
       toast("近くに敵がいません");
@@ -1362,6 +1376,7 @@ function useGood(id, commit = false) {
   burst(P, g.color, 14, 1);
   sound(g.type === "foe" ? "skill" : "heal");
   refresh();
+  if(id==="reset152"){save();updateHUD()}
   return true;
 }
 function walk(dx, dy) {

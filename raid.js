@@ -147,7 +147,15 @@ const Raid = (() => {
     }
     cur = null;
   }
+  const local=q=>!!q && Temper.town()===q.town;
+  function quiet(){
+    for(const id of ["toast","announce"]){
+      const node=$(id);
+      if(node.dataset.raidTown && node.dataset.raidTown!==Temper.town()?.id)node.hidden=true;
+    }
+  }
   function tick() {
+    quiet();
     if (!P) return;
     let t = now();
     for (let [k, q] of bells) if (t > q.end + 1000) bells.delete(k);
@@ -156,9 +164,9 @@ const Raid = (() => {
     let here = P.d < 0 ? running().find((q) => q.town.zone === Z.id) : null;
     if (cur && (!here || here.key !== cur.key)) {
       // 時間切れ
-      if (t >= cur.end && mine) {
+      if (t >= cur.end && mine && local(cur)) {
         toast("時間切れ……。群れは荒らすだけ荒らして去っていった");
-        sound("hurt");
+        $("toast").dataset.raidTown=cur.town.id; sound("hurt");
       }
       clearFoes();
     }
@@ -181,9 +189,12 @@ const Raid = (() => {
     if (Math.random() < 0.34 * luck()) out.push(giveTome(pickTome(q.lv >= 42 && Math.random() < 0.4 ? 2 : q.lv >= 14 ? 1 : 0)));
     if (Math.random() < 0.15) out.push(obtain(randomGear(setFrom("field", q.town.zone), Math.random() < 0.3 ? 3 : 2), true));
     let up = gain(xp);
+    if(local(q)){
     sound("clear");
     burst(P, "#ffe79a", 80, 4);
     announce(q.town.name + "を守りきった！", "＋" + gold2 + " G　＋" + personalXp141(xp) + " EXP　" + out.join("　") + up, "#ffd98a");
+    $("announce").dataset.raidTown=q.town.id;
+    }
     Saga.raidWon();
     save();
   }
@@ -191,19 +202,21 @@ const Raid = (() => {
     mine++;
   }
   function announceSoon(t) {
-    if (!unlocked()) return;
+    if (!unlocked() || !Temper.town()) return;
     let idx = Math.floor(t / PERIOD),
       left2 = (idx + 1) * PERIOD - t;
     if (left2 < NOTICE && warned !== "n" + idx) {
-      warned = "n" + idx;
-      let list = plan(idx + 1).filter((q) => q.lv <= P.lv + 10);
+      let list = plan(idx + 1).filter((q) => local(q) && q.lv <= P.lv + 10);
+      if(list.length)warned="n"+idx;
       if (list.length) toast("遠くで笛の音……。まもなく" + list.map((q) => q.town.name.replace(/^.*[　 ]/, "")).join("と") + "が襲われる");
+      if(list.length)$("toast").dataset.raidTown=list[0].town.id;
     }
     for (let q of running())
-      if (!told.includes("[" + q.key + "]") && q.lv <= P.lv + 14) {
+      if (local(q) && !told.includes("[" + q.key + "]") && q.lv <= P.lv + 14) {
         told += "[" + q.key + "]";
         sound("horn");
         announce("襲撃！　" + q.town.name, "推奨 Lv." + q.lv + "　3つの波をすべて退けよう", "#ff9a7a");
+        $("announce").dataset.raidTown=q.town.id;
       }
     if (told.length > 400) told = told.slice(-200);
   }
@@ -218,6 +231,7 @@ const Raid = (() => {
     listen(text);
     sendPosition(true);
     toast("警鐘が鳴った。6秒後に群れが来る！");
+    $("toast").dataset.raidTown=town.id;
     sound("horn");
     return true;
   }
@@ -237,13 +251,14 @@ const Raid = (() => {
   }
   const clockText = (ms) => Math.floor(ms / 60000) + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0");
   function hud() {
-    if (cur) {
+    quiet();
+    if (local(cur)) {
       let w = wave(),
         n = foes().filter((e) => e.wave === w && infoHP(e) > 0).length;
       return "⚔ 襲撃　第" + Math.min(w + 1, 3) + "波 / 3　残り " + n + "体　" + clockText(Math.max(0, cur.end - now()));
     }
     if (!unlocked()) return "";
-    let q = running().find((v) => v.lv <= P.lv + 14);
+    let q = running().find((v) => local(v) && v.lv <= P.lv + 14);
     return q ? "⚔ " + q.town.name.split(" ").pop() + "が襲撃されている　Lv." + q.lv + "　道案内 ›" : "";
   }
   return {

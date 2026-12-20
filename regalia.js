@@ -882,10 +882,52 @@ const Regalia = (() => {
     m.shade = finish(tinted(s[7], 0x111324, 0.4), 12);
     m.core = light(s[9]);
   }
+  // 一本ずつ稜線を立てた表裏のある浮彫。描画前に既存の部位メッシュへ結合。
+  function crest152(node,m,q,d,x,y,z,size,rotation=0,lean=0){
+    const C=cos(rotation),S=sin(rotation);
+    const point=(u,v,w)=>[x+d*size*(C*u-S*v),y+size*(S*u+C*v),z+size*(w+u*lean)];
+    let i=0;
+    for(const line of Herald152.strokes(q)){
+      const body=i%2?m.field:m.base, edge=i%3?m.rib:m.gold;
+      let last;
+      for(let k=0;k<line.length;k++){
+        const [u,v,r0]=line[k],r=Math.max(.002,r0),a=line[Math.max(0,k-1)],b=line[Math.min(line.length-1,k+1)],
+          angle=Math.atan2(b[1]-a[1],b[0]-a[0]),du=-sin(angle)*r,dv=cos(angle)*r;
+        const ring=[point(u+du,v+dv,0),point(u,v,.64*r),point(u-du,v-dv,0),point(u,v,-.63*r)];
+        if(d<0)ring.reverse();
+        if(last){
+          for(let l=0;l<4;l++){
+            const j=(l+1)%4,material=l%2?body:edge;
+            tri(node,material,last[l],ring[l],ring[j]);
+            tri(node,material,last[l],ring[j],last[j]);
+          }
+        }
+        if(!k||k===line.length-1){
+          for(let l=1;l<3;l++)tri(node,m.rib,ring[0],ring[k?l:l+1],ring[k?l+1:l]);
+        }
+        last=ring;
+      }
+      i++;
+    }
+  }
+  function device152(j,m,code,r,slot){
+    const q=Herald152.look(code),s=[.45,.6,.8,.93,1][r];
+    for(const d of sides){
+      if(slot===1)crest152(j.head,m,q,d,d*.105,.095,.036,.174*s,.45,-.36);
+      if(slot===2){
+        crest152(j.rig,m,q,d,d*.234,.422,.049,.215*s,.18,-.4);
+        if(r>=2 && !(r===4 && ["sun","wing"].includes(q.family)))crest152(j.rig,m,q,d,d*.068,.32,-.22,(r===4?.66:r===3?.47:.32),.07,-.46);
+      }
+      if(slot===3)crest152(j["knee"+d],m,q,d,d*.042,-.05,.084,.103*s,.1,-.35);
+      if(slot===4)crest152(j["foot"+d],m,q,d,d*.05,.044,-.02,.094*s,.51,-.6);
+      if(slot===5)crest152(j.rig,m,q,d,0,.392,.243,.106*s,0,-.12);
+    }
+  }
   function armor(j, slot, code, r, s) {
     if (!code) return;
+    const serial=code;code=Herald152.unpack(code).base;
     const m = palette(s, r, s[1] === "bark" || code === 2);
-    if (code !== 2 && r === 3) {
+    if (code !== 2 && r === 3 && ["fire","horn"].includes(Herald152.look(serial).family)) {
       m.field = finish(tinted(s[6], 0x99081b, 0.43), 13);
       m.rib = finish(0xef783c, 11);
       m.gold = finish(0xffbd65, 11);
@@ -897,11 +939,18 @@ const Regalia = (() => {
     const outer = code >= 140 && code < 164;
     if (outer) enamels12(m, s);
     if (outer && slot === 2 && r === 4) heraldry12(j, m, setList[32 + code - 140].rim);
-    else insignia(j, slot, r, m, s);
+    else {
+      const f=Herald152.look(serial).family;
+      // 金翼と二重光背は日輪・天空系、赤い大角は魔神系の意匠だけに残す。
+      if(r<=2 || (r===4 && ["sun","wing"].includes(f)) || (r===3 && f==="horn"))
+        insignia(j,slot,r,m,s);
+      else if(slot===2)insignia(j,slot,2,m,s);
+    }
+    device152(j,m,serial,r,slot);
     if (slot === 1 && r > 0) crown(j.head, m, r, s[0]);
     if (slot === 2) {
       breast(j, m, r, s[1]);
-      mantle(j.rig, m, r, code, r === 4 ? "wings" : s[5]);
+      mantle(j.rig, m, r, code, "wings");
     }
     if (slot === 3 || slot === 4) for (let d of sides) legs(j, m, d, r, slot);
     if (slot === 5 && r > 0) {
@@ -924,7 +973,7 @@ const Regalia = (() => {
   // 武器の正面をXY平面で造形し、持ち手のZ軸へ向きを戻す。
   // 軸の長さは変えず、レア度に応じて鎬、彫り、石座や透かし鍔を増やす。
   function weapon(g, type, code, r, s, wood = false) {
-    const axe = code >= 130 && code <= 135;
+    const design=Herald152.look(code),axe=design.axe;
     let m = palette(s, r, wood);
     if (!wood && r === 3) {
       m.rib = finish(0xd84821, 11);
@@ -961,7 +1010,15 @@ const Regalia = (() => {
       let p = group(g);
       p.quaternion.setFromAxisAngle(V(1, 1, 1).normalize(), TAU / 3);
       p.scale.z = side;
-      if (!wood && r >= 3 && (axe || ![0, 2, 6].includes(type))) {
+      if(code && side===1){
+        const [x,y,z,size,rot]=axe?[.18,.76,.07,.26,.36]:[
+          [.032,.153,.014,.31,.21],[.026,.84,.008,.31,.22],[.02,.107,.012,.178,.12],[.21,.019,0,.215,.55],
+          [.088,.879,.017,.26,.38],[.041,.032,.018,.127,.5],[.026,.94,.015,.25,.38],[0,.226,0,.18,.06],
+          [.117,.668,.037,.24,.15],[.153,.21,.017,.18,.37]
+        ][type];
+        for(const d of sides)crest152(p,m,design,d,x*d,y,z,size*(.68+.095*r),rot);
+      }
+      if (!code && !wood && r >= 3 && (axe || ![0, 2, 6].includes(type))) {
         let [x, y, radius, b] = axe
           ? [0, 0.707, 0.235, 0.083]
           : [
@@ -1016,6 +1073,12 @@ const Regalia = (() => {
             q(0.132, 0.821, 0.036),
             q(0.02, 0.797, 0.039),
           ];
+          // 月刃、鉤刃、鋸刃、片刃の切り欠き
+          const profile=design.count%3;
+          if(profile===0){pts[3][1]+=.16;pts[5][0]*=.78;pts[8][0]*=1.25}
+          if(profile===1){pts[6][0]*=.75;pts[3][0]*=1.38;pts[10][1]+=.13}
+          if(design.family==="fire" || design.family==="bolt"){pts[5][0]*=.68;pts[7][0]*=.68}
+          if(design.family==="leaf" || design.family==="wave")for(const v of pts)if(d<0)v[0]*=.39;
           const inset = pts.map((a) => mix(a, q(0.219, 0.697, 0.071), 0.15));
           band(p, finish(r < 2 ? 0x9199a7 : 0xe4f1ff, 11), pts, inset);
           for (let i = 0; i < pts.length; i++) tri(p, m.base, pts[i], pts[(i + 1) % pts.length], q(0.21, 0.698, 0));
@@ -1048,38 +1111,7 @@ const Regalia = (() => {
           // 研磨した両刃と中央の樋。刃先に向けて細くする。
           for (let d of sides) {
             let last;
-            for (let [v, f] of r === 3
-              ? [
-                  [0, 0.93],
-                  [0.145, 1.23],
-                  [0.2, 0.88],
-                  [0.255, 1.08],
-                  [0.335, 0.77],
-                  [0.42, 1.06],
-                  [0.48, 0.8],
-                  [0.61, 0.88],
-                  [0.72, 0.68],
-                  [0.86, 0.64],
-                  [1, 0.006],
-                ]
-              : r === 4
-                ? [
-                    [0, 0.89],
-                    [0.14, 1.18],
-                    [0.267, 0.85],
-                    [0.59, 0.72],
-                    [0.745, 1.08],
-                    [0.8, 0.81],
-                    [1, 0.006],
-                  ]
-                : [
-                    [0, 0.82],
-                    [0.065, 1.05],
-                    [0.151, 0.99],
-                    [0.71, 0.74],
-                    [0.825, 0.64],
-                    [1, 0.006],
-                  ]) {
+            for (let [v, f] of Herald152.blade(design)) {
               let row = [
                 [0, h * 0.81],
                 [0.21, h],

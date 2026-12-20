@@ -18,7 +18,7 @@ const Post150=(()=>{
       return {f,auth,db,ref:p=>f.ref(db,p),read:async p=>(await f.get(f.ref(db,p))).val()};
     })())
    }
-   return apps.get(id);
+   try{return await apps.get(id)}catch(e){apps.delete(id);sdk=null;throw e}
  }
  async function login(id,secret){
    const c=await client(id),{auth,f}=c;
@@ -114,7 +114,7 @@ const Post150=(()=>{
    const form=$("send150"),out=form.querySelector("output");
    modal.oncancel=e=>{if(locked)e.preventDefault()};
    $("postClose").onclick=()=>{if(!locked)modal.close()};
-   modal.onclose=()=>{stopWatch?.();stopWatch=null;out.textContent=""};
+   modal.onclose=()=>{reader?.disconnect();$("mail150").replaceChildren();out.textContent=""};
    form.onsubmit=async e=>{
      e.preventDefault();if(locked||!P)return;
      out.textContent="";
@@ -149,26 +149,87 @@ const Post150=(()=>{
    if(inGame)$("bank150").innerHTML='<b>'+esc(P.name)+'</b>　所持 '+P.gold.toLocaleString()+' G<small>　この冒険者の所持金から支払います。1通 100 G から。返信を読むのは無料です。</small>';
    else $("hint150").textContent="送るときは、ゲームを始めて冒険メニューの「お問い合わせ」から。ソロでもマルチでも同じです。ここでは運営からの返信を読めます。";
  }
- function draw(letters){
-   const list=$("mail150"),rows=Object.values(letters||{}).filter(t=>t&&t.at).sort((a,b)=>b.at-a.at);
-   const replies=rows.reduce((n,t)=>n+Object.keys(t.answers||{}).length,0);
-   list.innerHTML="<b>この端末から送った便り　"+rows.length+" 通"+(replies?" ・ 運営からの返信 "+replies+" 件":"")+"</b>"+(rows.map(article).join("")||"<small>まだ送った便りはありません。返信はここに届きます。</small>");
+ // 匿名の送信元ごとに、実際に表示された返信だけを既読にする。
+ let latest=null, known=new Set(), readIds=new Set(), reader, connecting, ready=false;
+ const key=()=>"av.answers.152."+session.who;
+ const badge=()=>{
+    const n=[...known].filter(id=>!readIds.has(id)).length;
+    const root=document.documentElement;
+    root.classList.toggle("mailUnread152",n>0);
+    $("postOpen")?.setAttribute("aria-label","お問い合わせ・バグ報告"+(n?" 未読の返信 "+n+" 件":""));
+    return n;
+ };
+ function mark(el){
+    if(!modal?.open || document.hidden || !el.isConnected)return;
+    readIds.add(el.dataset.answer);
+    try{localStorage.setItem(key(),JSON.stringify([...readIds]))}catch{}
+    badge();reader?.unobserve(el);
+ }
+ function draw(){
+   if(!modal?.open || !latest)return;
+   reader?.disconnect();
+   const list=$("mail150"),rows=Object.entries(latest).filter(([,t])=>t&&t.at).sort((a,b)=>b[1].at-a[1].at);
+   list.innerHTML="<b>この端末から送った便り　"+rows.length+" 通"+(known.size?" ・ 運営からの返信 "+known.size+" 件":"")+"</b>"+(rows.map(([,t])=>article(t)).join("")||"<small>まだ送った便りはありません。返信はここに届きます。</small>");
+   reader=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting)mark(e.target)},{root:modal,rootMargin:"-48px 0px 0px",threshold:.6});
+   let first=null;
+   list.querySelectorAll("article").forEach((node,i)=>{
+     const [id,t]=rows[i], ids=Object.keys(t.answers||{});
+     node.querySelectorAll("summary").forEach((el,k)=>{
+       const code=id+"/"+ids[k]; if(readIds.has(code))return;
+       el.dataset.answer=code;el.textContent="！ 新着　運営からの返信";el.style.color="#ffcf77";
+       reader.observe(el);first??=el;
+     });
+   });
+   if(first && !document.hidden && !locked && !$("note150").value && !$("pic150").files.length){
+      first.scrollIntoView({block:"center"});
+   }
  }
  function watch(){
-   const s=session;if(!s)return;
-   stopWatch?.();
-   stopWatch=s.f.onValue(s.ref("letters150/"+s.who),snap=>{if(s===session)draw(snap.val()||{})},()=>{$("mail150").innerHTML="<small>履歴を読み込めませんでした。開き直してください。</small>"});
+   const s=session;if(!s||stopWatch)return;
+   try{readIds=new Set(JSON.parse(localStorage.getItem(key())||"[]"))}catch{}
+   stopWatch=s.f.onValue(s.ref("letters150/"+s.who),snap=>{
+     if(s!==session)return;
+     latest=snap.val()||{};
+     const next=new Set();
+     for(const [id,t] of Object.entries(latest))for(const k of Object.keys(t?.answers||{}))next.add(id+"/"+k);
+     const fresh=[...next].some(id=>!known.has(id)&&!readIds.has(id));
+     known=next;badge();
+     if(fresh && ready && P && !document.hidden && !modal?.open){
+       toast("✉　運営から返信が届きました　冒険メニュー › お問い合わせ");
+     }
+     ready=true;draw();
+   },()=>{
+     stopWatch=null;latest=null;
+     if(modal?.open)$("mail150").innerHTML="<small>履歴を読み込めませんでした。開き直してください。</small>";
+   });
+ }
+ async function connect(create=false){
+   if(!configured())return;
+   if(!session){
+     const c=await client("solo");
+     if(!create && !c.auth.currentUser)return;
+     connecting??=login("solo").finally(()=>{connecting=null});
+     session??=await connecting;
+   }
+   watch();
  }
  async function open(){
    if(!modal)build();
    bank();
-   if(!modal.open)modal.showModal();
+   if(!modal.open){modal.showModal();modal.scrollTop=0}
    const list=$("mail150");
    if(!configured()){list.innerHTML="<small>通信設定が未完了のため、いまは送れません。</small>";$("go150").disabled=true;return}
    $("go150").disabled=false;
    list.innerHTML="<small>返信を確認しています…</small>";
-   try{session??=await login("solo");watch()}
+   try{await connect(true);draw()}
    catch(err){list.innerHTML="<small>"+esc(error(err))+"</small>"}
+ }
+ if($("postOpen")){
+   const resume=()=>{if(!document.hidden){connect().catch(()=>{});draw()}};
+   setTimeout(resume,900);
+   window.addEventListener("online",resume);
+   document.addEventListener("visibilitychange",resume);
+   window.addEventListener("storage",e=>{if(session && e.key===key()){try{for(const id of JSON.parse(e.newValue||"[]"))readIds.add(id);badge()}catch{}}});
  }
  const isOpen=()=>!!modal?.open;
  if($("postOpen")){$("postOpen").onclick=()=>{if(typeof joining==="undefined"||!joining)open()};setInterval(tick,45000);setTimeout(tick,6000)}

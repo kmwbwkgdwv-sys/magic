@@ -24,9 +24,7 @@ const Wardrobe = (() => {
       glows.set(c, mat(c, null, { emissive: c, emissiveIntensity: 1 }));
     return glows.get(c);
   };
-  const skins = [0xd9a07a, 0xf0c8a4, 0xb97a54, 0x8a5638, 0x5f3a28, 0xc9b3a6],
-    hairs = [0x39251c, 0x8a4a24, 0xd8aa64, 0xe9e2d4, 0x1c1a24, 0x9c2f2f, 0x4a6fa8, 0x7a5aa8];
-  const hairNames = ["短髪", "長い髪", "束ね髪", "逆立て", "おさげ", "坊主"];
+  const [skins,hairNames,hairs]=Looks153.options;
   // [頭, 胴, 肩, 膝, 靴, 外套, 主色, 副色, 縁, 石]
   const plain = ["band", "shirt", "", "shorts", "sandal", "", 0xd8c7a4, 0xa98f66, 0x8b6a3e, 0x9a7a4a];
   const setLooks = [
@@ -86,6 +84,12 @@ const Wardrobe = (() => {
   };
   // 番号から姿を引く。0 は初期装備、1〜32 はセット、40〜66 は一点物、80〜119 は専用武器、140〜163 は外縁シリーズ。
   function styleOf(code, slot = 0) {
+    if(code>=200){
+      const q=Herald152.look(code),s=styleOf(q.base,slot).slice();
+      if(q.el)s[9]=parseInt(elementColors[q.el].slice(1),16);
+      if(q.crest)s[8]=0xf2b86c;
+      return s;
+    }
     if(code>=140&&code<164){
       const item=setList[code-140+32],r=rims12[item.rim],k=item.path;
       const original=setLooks[r.look],form=original.slice(0,6);
@@ -117,6 +121,7 @@ const Wardrobe = (() => {
   // 低レアでは角・外套を共用しない。生地や地金に元のシリーズ色を残す。
   function tierLook(code,slot,r) {
     const s=styleOf(code,slot).slice();
+    code=Herald152.unpack(code).base;
     if(!code || code===137)return s;
     const wood=code===2 || (!slot&&code===49), fabric=["coat","robe","royal","garb","vest"].includes(s[1]);
     const magic=["hood","hat","turban","cobra","leafcrown"].includes(s[0]);
@@ -148,32 +153,19 @@ const Wardrobe = (() => {
       s[8]=tinted(trim,colors[2],r>0?.84:.62);
       s[9]=code>=120?stone:tinted(stone,colors[3],r===4?.14:.84);
     }
-    if(r===0){
-      s[0]=magic?"hood":"band";
-      s[1]=wood?s[1]:fabric?"vest":"jerkin";s[2]="";
-      s[3]=s[4]="leather";s[5]="";
-    }else if(r===1){
-      s[0]=metal?"helm":magic?"hood":"cap";
-      s[2]=wood?"leaf":fabric?"cloth":"leather";s[5]="short";
-      if(!wood&&s[1]==="plate")s[1]="scale";
-      if(s[3]==="plate")s[3]="leather";
-      if(s[4]==="wing")s[4]="plate";
-    }else if(r===2){
-      if(metal)s[0]="crest";
-      s[2]=wood?"leaf":fabric?"cloth":"plate";s[5]="long";
-    }else if(r===3){
-      if(metal)s[0]="helm";
-      if(!wood)s[2]=fabric?"wing":"spike";
-      s[5]="torn";
-    }else{
-      if(metal && ["horn","helm","visor","crest"].includes(s[0]))s[0]="wing";
-      if(s[5]!=="wings"&&s[5]!=="feathers")s[5]="long";
-    }
+    // 保持するのはシリーズ固有の形。等級は重ね板、縁、紋章の展開度で表現。
+    if(!r){s[5]="";if(!wood)s[2]=fabric?"cloth":"leather"}
+    else if(r===1)s[5]="short";
+    else if(!s[5])s[5]=r===3?"torn":"long";
+    s[6]=tinted(s[6],base,.52);
+    s[8]=tinted(s[8],trim,.46);
+    s[9]=tinted(s[9],stone,.65);
     return s;
   }
   const relicCode = {};
   relics.forEach((list, z) => list.forEach(([name], i) => (relicCode[name] = 40 + z * 3 + i)));
-  const codeOf = (g) => {
+  const codeOf=g=>g?Herald152.code(g,baseCode152(g)):0;
+  const baseCode152 = (g) => {
     if (!g || g.plain || g.initial9) return 0;
     if(g.eclipse)return 136;
     if(g.forged!==undefined)return (g.axe?130:120)+g.forged;
@@ -184,12 +176,23 @@ const Wardrobe = (() => {
     return g.gift ? 70 + (g.el || 0) : 1;
   };
   const pack = (n) => n.toString(36);
-  // 装備6つと外見を1本の文字列にする。例: "1.0.2s.0.5.0-0120"
-  const fitOf = (p) =>
-    p.equip.map((g) => pack(Temper.broken(g) ? (g.slot ? 0 : 137*5) : codeOf(g) * 5 + g.rank)).join(".") +
-    "-" +
-    [p.face?.[0] || 0, p.face?.[1] || 0, p.face?.[2] || 0].map(pack).join("");
+  // 既存の外見は短い旧形式を保持。変更後は22項目をまとめて配信する。
+  function fitOf(p) {
+    const gear=p.equip.map(g=>Temper.broken(g)?(g.slot?0:137*5):codeOf(g)*5+g.rank);
+    return Array.isArray(p.face)&&p.face.length>3 ? Looks153.pack(gear,p.face) :
+      gear.map(pack).join(".")+"-"+Looks153.clean(p.face).slice(0,3).map(pack).join("");
+  }
+  const decoded=new Map();
   function parseFit(s) {
+    if(typeof s==="string"&&s.length===27&&s[3]==="."){
+      if(decoded.has(s))return decoded.get(s);
+      let spec=Looks153.unpack(s);
+      if(spec){
+        if(decoded.size>=64)decoded.delete(decoded.keys().next().value);
+        decoded.set(s,spec);
+        return spec;
+      }
+    }
     let [a = "", b = ""] = String(s || "").split("-");
     let codes = a.split(".").map((v) => parseInt(v, 36) || 0);
     while (codes.length < 6) codes.push(0);
@@ -331,7 +334,7 @@ const Wardrobe = (() => {
     }
   }
   // 髪。兜の種類に合わせて、前髪だけ残すか、全部隠す。
-  function locks(head, style, tint, cover = "") {
+  function locks(head, style, tint, cover = "", fringe=0) {
     if (cover === "all" || style === 5) return;
     let a = finish(tint, 3),
       b = finish(tinted(tint, 0x000000, 0.42), 3),
@@ -350,6 +353,8 @@ const Wardrobe = (() => {
           [x*.092,.054,-.143+.036*x*x,.002]
         ],5)
       }
+      if(style>=6)Looks153.hair(head,style,a,b);
+      else {
       let long = style === 1 ? 0.36 : style === 4 ? 0.1 : 0.07;
       for (let ring = 0; ring < 2; ring++)
         for (let i = 0; i < 30; i++) {
@@ -377,9 +382,11 @@ const Wardrobe = (() => {
         for (let d of sides)
           for (let i = 0; i < 6; i++)
             peb(head, i % 2 ? a : b, d * (0.112 + 0.006 * i), -0.02 - i * 0.042, 0.02 + i * 0.012, 0.026 - i * 0.002, 0.029, 0.026 - i * 0.002);
+      }
     }
     // 前髪
-    for (let i = 0; i < 22; i++) {
+    if(fringe)Looks153.bangs(head,fringe,a,b);
+    else for (let i = 0; i < 22; i++) {
       let x = (i - 10.5) / 11,
         rise = style === 3 ? 0.06 : 0;
       strand(i, [x * 0.078 - 0.02, 0.154+.022*r(), 0.085], [x * 0.1 + 0.012 + 0.008 * sin(i), 0.048 + 0.051 * r() + rise, 0.135 - 0.05 * x * x], 0.013, 0.022, 0.8);
@@ -920,7 +927,7 @@ const Wardrobe = (() => {
         for (let i = 0; i < 5; i++) peb(r, m.t, 0, 0.4 - i * 0.075, 0.186 - Math.abs(i - 1.4) * 0.006, 0.011, 0.011, 0.007);
         for (let d of sides) sweep(r, m.t, [[d * 0.06, 0.48, 0.12, 0.005], [d * 0.062, 0.3, 0.18, 0.005], [d * 0.06, 0.06, 0.15, 0.005], [d * 0.078, -0.28, 0.2, 0.005]], 5);
         for (let i = 0; i < 3; i++) {
-          let o = halo(r, m.r, 0, 0.49 + i * 0.036, 0, 0.15 - i * 0.01, 0.04, 30);
+          let o = halo(r, m.r, 0, 0.471 + i * 0.031, 0, 0.15 - i * 0.01, 0.04, 30);
           o.rotation.x = HALF + 0.16;
           o.rotation.y = 0.1 * i;
           o.scale.x = 1.16;
@@ -1567,7 +1574,7 @@ const Wardrobe = (() => {
       g = group(root),
       s = tierLook(code,0,rank),
       signature = code >= 80 && code<120 ? signatures[code - 80] : null,
-      wooden = code === 0 || code===2 || code===49,
+      wooden = [0,2,49].includes(Herald152.unpack(code).base),
       body = wooden ? finish(code===0?0xbb7437:0x774322, 10) : finish(tinted(signature ? signature.c[0] : s[6], 0xdfe6ee, signature ? 0.06 : 0.44), 2),
       trim = wooden ? finish(0x78441d, 10) : finish(rank > 1 || signature ? (signature ? signature.c[1] : tinted(s[8], 0xe0a84a, 0.5)) : 0x7d7468, 2),
       grip = finish(wooden ? 0x6e4b2c : signature ? signature.c[2] : tinted(s[7], 0x3a241a, 0.5), 1),
@@ -1593,7 +1600,7 @@ const Wardrobe = (() => {
     };
     if(signature&&[0,1,2,3,4,6].includes(type)){
       // 専用の刃・柄・弓幹は Relics144 の型で作る。
-    }else if(code>=130&&code<=135){
+    }else if(Herald152.unpack(code).axe){
       rod(g,pole,[0,0,-.3],[0,0,.86],.03,.042,10);
       for(let i=0;i<9;i++)rod(g,grip,[0,0,-.2+i*.04],[0,0,-.171+i*.04],.038,.038,9);
       for(let k=0;k<4;k++)rod(g,trim,[0,0,.287+k*.077],[0,0,.303+k*.077],.043,.042,10);
@@ -1766,11 +1773,12 @@ const Wardrobe = (() => {
     return p;
   }
   function pieces(fit) {
-    let { gear, skin, hair, tint } = typeof fit === "string" ? parseFit(fit) : fit,
-      list = [];
-    let st = gear.map(([code,r], i) => fit.clothed?styleOf(code,i):tierLook(code,i,r)),
-      headKind = st[1][0],
-      chest = st[2][1];
+    if(typeof fit==="string")fit=parseFit(fit);
+    let {gear,skin,hair,tint,custom:v}=fit,list=[];
+    if(v?.[15])gear=gear.map((g,i)=>i===1?[0,0]:g);
+    let st=gear.map(([code,r],i)=>fit.clothed?styleOf(code,i):tierLook(code,i,r));
+    if(v)Looks153.dye(st,gear,v);
+    const headKind=v?.[15]?"":st[1][0],chest=st[2][1];
     let bare = {
       arms: !["plate", "scale", "robe", "royal", "bark"].includes(chest),
       legs: st[3][3] === "shorts",
@@ -1780,16 +1788,13 @@ const Wardrobe = (() => {
     list.push(
       mold(["body", skin, +!!fit.lady, +bare.arms, +bare.legs, +bare.feet].join(), (j) => flesh(j, skins[skin], fit.lady, bare)),
     );
-    list.push(
-      mold("face" + tint + "-" + skin + (fit.lady ? "f" : "") + (fit.old ? "o" : ""), (j) =>
-        Sculpt.face(j.head, finish(skins[skin], 9), "person", { helm: "full", lady: fit.lady, brow: hairs[tint] }),
-      ),
-    );
-    list.push(
-      mold(["hair", hair, tint, helmCover[headKind] || ""].join(), (j) =>
-        locks(j.head, hair, hairs[tint], helmCover[headKind] || ""),
-      ),
-    );
+    const features=v?[3,4,5,6,8,9,10,12,13,14].map(i=>v[i]):[];
+    list.push(mold(["face",tint,skin,+!!fit.lady,+!!fit.old,...features].join(),j=>{
+      Sculpt.face(j.head,finish(skins[skin],9),"person",{helm:"full",lady:fit.lady,brow:hairs[tint],custom:v});
+      if(v)Looks153.details(j.head,v,beard);
+    }));
+    list.push(mold(["hair",hair,tint,helmCover[headKind]||"",v?.[19]||0].join(),j=>
+      locks(j.head,hair,hairs[tint],helmCover[headKind]||"",v?.[19])));
     const named = (i, forms, fn) =>
       list.push(mold([i, ...forms, ...st[i].slice(6)].join(), (j) => fn(j, forms, paintFor(st[i], forms[0]))));
     if (headKind) named(1, [headKind], (j, [k], m) => headgear(j, k, m));
@@ -1909,7 +1914,11 @@ const Wardrobe = (() => {
       spec = parseFit(fit);
     if (u.fitBody !== body) {
       u.fitBody = body;
-      let parts = pieces(fit);
+      const [width,depth]=[[1,1],[.86,.9],[1.16,1.06],[1.26,1.22],[.94,.96]][spec.custom?.[7]||0];
+      u.rig.scale.set(width,1,depth);
+      u.head.scale.set(1/width,1,1/depth);
+      for(const {hip} of u.limbs)hip.scale.set(1+(width-1)*.38,1,1+(depth-1)*.44);
+      let parts = pieces(spec);
       for (let n of joints)
         for (let k of ["solid", "glow"])
           fill2(u.hull[n][k], parts.map((p) => p.parts[n]?.[k]).filter(Boolean));
@@ -1939,7 +1948,7 @@ const Wardrobe = (() => {
     if(code===137){u.heavy9=false;u.heldKey=null;return;}
     if (u.heldKey !== key) {
       u.heldKey = key;
-      u.heavy9=code>=130&&code<=135;
+      u.heavy9=Herald152.unpack(code).axe;
       let m = weaponMold(type, code, rank);
       for (let c of u.prop.children.slice()) u.prop.remove(c);
       if (m.solid) {

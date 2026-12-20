@@ -97,7 +97,7 @@ const Resume151 = (() => {
     if (!on) return;
     render();
     pick = 0;
-    $("hint").textContent = "引き継ぎコードを入れずに、前回のワールドへそのまま戻れます。";
+    $("hint").textContent = "キャラメイクで前の姿を確認してから、同じワールドに戻れます。";
     $("play").textContent = list[0].world + " に戻る";
   }
   return {
@@ -219,6 +219,19 @@ $("enter").onsubmit = async (ev) => {
       start(localLoad() || fresh(name));
       return;
     }
+    const targetWorld=$("world").value.toUpperCase(), wasCreating=creating;
+    const back=()=>{
+      if(resumeTo)creating=wasCreating;
+      joining=false;
+      $("play").disabled=false;
+      $("hint").textContent="キャラメイクをキャンセルしました。";
+    };
+    // 新規登録は確定するまで認証にもワールドにも書き込まない。
+    let face=null;
+    if(creating&&!resumeTo){
+      face=await Maker153.open(fresh(name),targetWorld,"register");
+      if(!face)return back();
+    }
     $("hint").textContent = "星の世界に接続中…";
     await patience(initCloud(), 25000);
     let user;
@@ -234,26 +247,35 @@ $("enter").onsubmit = async (ev) => {
     creating = false;
     $("pass").value = "";
     uid = user.uid;
-    room = $("world").value.toUpperCase();
+    room = targetWorld;
     rootRef = "worlds/" + room + "/";
     // ワールドごとに1人の冒険者。転職の書は世界に1冊なので、別の世界へは持ち出せない。
     saveRef = fb.ref(db, "chars/" + uid + "/" + room);
     let data = (await patience(fb.get(saveRef))).val(),
       profile = data && JSON.parse(data);
-    if (!profile) {
-      // v2 までのセーブは、最初に入ったワールドへ1度だけ引き継ぐ。
-      let oldRef = fb.ref(db, "saves/" + uid),
-        old = (await patience(fb.get(oldRef))).val();
-      old = old && JSON.parse(old);
-      if (old && !old.movedTo) {
-        profile = old;
-        await patience(
-          fb.set(oldRef, JSON.stringify({ ...old, movedTo: room })),
-        );
-      } else profile = fresh(name || old?.name || user.displayName || "旅人");
-      profile = migrate(profile);
-      await patience(fb.set(saveRef, JSON.stringify(profile)));
+    const oldRef=fb.ref(db,"saves/"+uid);
+    let legacy=null;
+    if(!profile){
+      let value=(await patience(fb.get(oldRef))).val(),old=value&&JSON.parse(value);
+      if(old&&!old.movedTo){
+        legacy=old;
+        profile=JSON.parse(value);
+      }else profile=fresh(name||old?.name||user.displayName||"旅人");
     }
+    profile=migrate(profile);
+    const original=JSON.stringify(profile.face);
+    if(!face){
+      face=await Maker153.open(profile,room,data||legacy?"return":"join");
+      if(!face)return back();
+      $("hint").textContent="ワールドに参加中…";
+    }
+    // 編集中の別端末の進行を巻き戻さない。席を確保した後、外見だけを最新データに反映。
+    const changed=JSON.stringify(face)!==original;
+    if(data){
+      const latest=(await patience(fb.get(saveRef))).val();
+      if(latest&&latest!==data)profile=migrate(JSON.parse(latest));
+    }
+    if(changed)profile.face=face;
     const watch = (path, fn) =>
       unsubscribe.push(
         fb.onValue(
@@ -263,8 +285,17 @@ $("enter").onsubmit = async (ev) => {
         ),
       );
     watch(".info/serverTimeOffset", (x) => (origin = x || 0));
-    profile = migrate(profile);
     await Party.claim(profile);
+    if(!data||changed){
+      const result=await patience(fb.runTransaction(saveRef,current=>{
+        if(!current)return JSON.stringify(profile);
+        if(!changed)return current;
+        return JSON.stringify({...JSON.parse(current),face});
+      },{applyLocally:false}));
+      if(!result.committed)throw {code:"network/timeout"};
+      profile=migrate(JSON.parse(result.snapshot.val()));
+      if(legacy)await patience(fb.set(oldRef,JSON.stringify({...legacy,movedTo:room})));
+    }
     watch(rootRef + "slots", Party.receive);
     watch(".info/connected", Party.connection);
     watch(rootRef + "books", (v) => {

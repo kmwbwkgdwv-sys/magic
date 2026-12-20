@@ -45,7 +45,11 @@ const Bazaar144 = (() => {
     const kinds = { cure146: ["heal", "mana"], buff146: ["buff"], foe146: ["foe"] };
     if (kinds[tab]) return rows("gold146").filter((x) => kinds[tab].includes(x.type));
     if (tab === "swap" || tab === "gold146")
-      return barter.map(([zone, need, id, count], k) => {
+      return (tab==="gold146"?[{
+        k:"reset152",type:"buff",count:1,name:goods.reset152.name,art:Artwork.item(goods.reset152),tone:goods.reset152.color,
+        n:money(goodPrice("reset152")),body:fact("所持数",(P.goods.reset152||0)+" 個")+fact("回収できるポイント",P.stats.reduce((s,n)=>s+n,0))+'<p class="story141">'+goods.reset152.text+'</p>',
+        action:button("potionBuy146:reset152","1個購入　"+money(goodPrice("reset152")),"gold",P.gold<goodPrice("reset152"))
+      }]:[]).concat(barter.map(([zone, need, id, count], k) => {
         const g = goods[id];
         if (tab === "gold146") {
           const cost = potionCost146(k);
@@ -87,7 +91,7 @@ const Bazaar144 = (() => {
             fact("道具の所持数", P.goods[id] || 0),
           action: button("barter:" + k, "交換する", "gold", P.mats[zone] < need),
         };
-      });
+      }));
     if (tab === "sell" || tab === "ore" || tab === "mat") {
       const ore = tab === "ore",
         type = ore ? "ore14" : "mats";

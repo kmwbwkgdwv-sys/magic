@@ -44,13 +44,14 @@ function merge151(d){
 const how151=id=>DATA151.quests.find(q=>q.gain.book===id), trial151=id=>DATA151.quests.find(q=>q.gain.sig151===id);
 function build(){
  merge151(data);
+ if(!data.goods.some(g=>g.id==="reset152"))data.goods.push({id:"reset152",name:"能力値リセットの薬",type:"buff",base:320,per:0,deals:[],text:"5項目に振ったポイントをすべて戻す。職業・装備・スキルには影響しない。振り分け済みが0の場合は消費しない。",art:'<i class="itile" style="background:url(icons/reset152.webp) center/cover"></i>'});
  for(const y of data.extra)data.mobs.push(...(y.raids||[]));
  const d=data;
  const add=(id,cat,x,sub,extra="",art=x.art,name=x.name)=>all.push({id,cat:cats[cat],x,name,sub,art,key:[name,sub,extra].join(" ").toLowerCase()});
  d.books.slice().sort((a,b)=>b.rank-a.rank).forEach(x=>add("b"+x.id,0,x,x.tier+" ・ "+x.weapon,x.classes.map(c=>c.name+c.skills.map(v=>v.n).join(" ")).join(" ")));
  d.sign.forEach(x=>add("w"+x.id,1,x,x.who+" ・ "+x.element+"属性",x.type+" "+x.extra.join(" ")));
  d.tomes.forEach(x=>add("t"+x.key,2,x,x.grade+" ・ Lv."+x.lv,x.who+x.text));
- d.goods.forEach(x=>add("i"+x.id,3,x,x.id==="xp145"?"500 G ・ 30分":x.text.slice(0,13),x.text));
+ d.goods.forEach(x=>add("i"+x.id,3,x,x.id==="reset152"?"1,000 G ・ 再配分":x.id==="xp145"?"500 G ・ 30分":x.text.slice(0,13),x.text));
  add("bell",3,{name:"再臨の鐘",art:d.bell},"500 G ・ 3回");
  d.stones.forEach((x,i)=>add("s"+i,4,x,"Lv."+x.min+"〜"+x.max));
  d.maps.slice(0,9).forEach((x,i)=>add("m"+i,4,x,x.name,"",x.art,x.mat));
@@ -161,6 +162,7 @@ function content(y){
    quests(g=>g.tome===x.key||Array.isArray(g.tome)&&g.tome.includes(x.key)||!only&&x.key!=="bare"&&g.tome===x.rank);break}
  case "i":
    merchants("shop");if(x.type==="food"){merchants("kitchen");merchants("tavern")}
+   if(x.id==="reset152"){merchants("potion");r=p(x.text)+fact("道具屋・ポーション屋","1個 1,000 G。道具屋の「強化」かポーション屋の「強化・補助」で購入。バッグの「道具」で使い、冒険メニューの「能力値」で振り直す。");break}
    r=p(x.text)+fact("道具屋",x.id==="xp145"?"「強化」で500 G。バッグの道具から使用。":"Lv.1で "+Math.ceil((x.base+x.per)*3.125)+" G。Lv.60で "+Math.ceil((x.base+60*x.per)*3.125)+" G。");
    if(x.deals.length){merchants("potion");merchants("trade");r+=fact("交易所 ／ ポーション屋",x.deals.map(([m,n,c,g])=>m+" ×"+n+" と交換、または "+g+" G で "+c+"個").join(" ／ "))}
    quests(g=>g.goods?.[x.id]);break;

@@ -462,7 +462,45 @@ for (let b of beacons) {
 }
 
 const capital = townOf("astria");
-function ground(x, z) {
+// v15.2 建物の四隅と玄関まで整地。地形メッシュ・移動・足IKで同じ面を使う。
+for(const t of towns){
+  t.base152=t.id==="mirte"?.69:t.big?1.7:t.port!=null?(t.zone===2?16:t.zone===6?2:7):2.1;
+  t.pad152=Math.max(t.flat,...t.blocks.map(b=>Math.hypot(b.x-t.cx,b.z-t.cz)+Math.hypot(b.hw,b.hd)+3));
+}
+// 読み込み中に全頂点から全都市を調べず、整地範囲と重なる区画だけを見る。
+const foundations152=new Map();
+for(const t of towns){
+  const r=t.pad152+11;
+  for(let ix=(t.cx-r)>>6;ix<=((t.cx+r)>>6);ix++)
+    for(let iz=(t.cz-r)>>6;iz<=((t.cz+r)>>6);iz++){
+      const key=ix+iz*1024;
+      if(!foundations152.has(key))foundations152.set(key,[]);
+      foundations152.get(key).push(t);
+    }
+}
+function ground(x,z){
+  const plots=foundations152.get((x>>6)+(z>>6)*1024);
+  if(!plots)return naturalGround152(x,z);
+  for(const t of plots){
+    const dx=x-t.cx,dz=z-t.cz,extent=t.pad152+10;
+    if(Math.abs(dx)>extent||Math.abs(dz)>extent)continue;
+    let d=Math.hypot(dx,dz)-t.pad152;
+    if(t.id==="mirte"){
+      // 湖岸と桟橋は残し、村では区画の外へなだらかにつなぐ。
+      if(d>8||z< -6)continue;
+      d=Infinity;
+      for(const b of t.blocks){
+        const a=x-b.x,c=z-b.z;
+        d=Math.min(d,Math.max(Math.abs(a*b.c-c*b.s)-b.hw,Math.abs(a*b.s+c*b.c)-b.hd)-2.25);
+      }
+    }
+    if(d<=0)return t.base152;
+    const blend=t.id==="mirte"?5:10;
+    if(d<blend)return lerp(t.base152,naturalGround152(x,z),smooth(0,blend,d));
+  }
+  return naturalGround152(x,z);
+}
+function naturalGround152(x, z) {
   let c = coast(x, z);
   if (c < -24) return -2.6;
   let d = 1e9,

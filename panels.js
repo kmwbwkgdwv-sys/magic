@@ -344,7 +344,7 @@ Object.assign(pages, {
       info: "隠し職業の転職の書・職業・隠し依頼の手がかり",
       guild: "依頼を受ける",
       raid: "襲撃の知らせと警鐘",
-      tailor: "髪と肌の色を変える",
+      tailor: "顔・髪・体格・旅装を変える",
     };
     const icon = {
       shop: Artwork.item(goods.hp1),
@@ -511,15 +511,10 @@ Object.assign(pages, {
     );
   },
   trade: () => Bazaar144.draw('trade'),
-  tailor: () =>
-    fitting(
-      "<p>髪と肌は、いつでも無料で変えられます。装備を替えると服や鎧の見た目も変わり、仲間の画面にも同じ姿で映ります。</p><h3>髪形</h3>" +
-        seg(Wardrobe.hairNames.map((n, i) => button("face:1:" + i, n, P.face[1] === i ? "chosen" : "")).join("")) +
-        "<h3>髪の色</h3>" +
-        seg(Wardrobe.hairs.map((c, i) => button("face:2:" + i, '<i class="dye8" style="background:#' + c.toString(16).padStart(6, "0") + '"></i>', P.face[2] === i ? "chosen" : "")).join("")) +
-        "<h3>肌の色</h3>" +
-        seg(Wardrobe.skins.map((c, i) => button("face:0:" + i, '<i class="dye8" style="background:#' + c.toString(16).padStart(6, "0") + '"></i>', P.face[0] === i ? "chosen" : "")).join("")),
-    ),
+  tailor: () => fitting(
+    "<p>顔立ちや体格、髪型、旅装をいつでも無料で変えられます。能力値や装備の性能は変わりません。</p>"+
+    button("edit153","キャラメイクを開く　✦","wide gold")
+  ),
   smith: () => {
     if(view2.smith==="mend"&&Smith.estimating)return wallet()+Smith.list();
     let sell = view2.smith === "sell";
@@ -836,8 +831,10 @@ function potionCost146(i) {
 }
 pages.potion = () => Bazaar144.draw("potion");
 deeds.potionBuy146 = (i) => {
-  if (page !== "potion" || !Vendors145.valid("potion") || !Number.isInteger(+i) || !barter[i]) return;
-  const [, , id, count] = barter[i], cost = potionCost146(i);
+  if (page !== "potion" || !Vendors145.valid("potion")) return;
+  const reset=i==="reset152";
+  if (!reset && (!Number.isInteger(+i)||!barter[i])) return;
+  const [, , id, count] = reset?[0,0,i,1]:barter[i], cost = reset?goodPrice(i):potionCost146(i);
   if (P.gold < cost) return toast("ゴールドが足りません");
   P.gold -= cost;
   giveGood(id, count);
@@ -928,9 +925,16 @@ Object.assign(deeds, {
     giveGood(id, count);
     sound("coin");
   },
-  face: (k, v) => {
-    P.face[+k] = +v;
-    sound("coin");
+  edit153: () => {
+    if(page!=="tailor"||!Vendors145.valid("tailor"))return true;
+    const current=P;
+    Maker153.open(P,"仕立屋 コレット","tailor").then(face=>{
+      if(face&&P===current&&page==="tailor"&&Vendors145.valid("tailor")){
+        P.face=face; save(); if(online)sendPosition(true);
+        show(page,true);toast("新しい姿を保存しました");
+      }
+    });
+    return true;
   },
   try: (key) => {
     view2.trial = view2.trial === key ? null : key;

@@ -1,7 +1,7 @@
 "use strict";
 // 2枚のシートから、所持品・商店・ショートカットに同じ絵を表示する。
 const Artwork = (() => {
-  const kinds = Object.keys(goods).filter((id) => id !== "xp145");
+  const kinds = Object.keys(goods).filter((id) => id !== "xp145" && id !== "reset152");
   function tile(idx, second = false, edge = "#85724b", mark = "") {
     let col = idx % 5,
       row = Math.floor(idx / 5);
@@ -37,7 +37,7 @@ const Artwork = (() => {
     "%;--iy:" +
     [0, 44.9, 91][Math.floor(k / 3)] +
     '%;--edge7:#ccaa64"></i>';
-  const item = (g) => (g.id === "xp145" ? '<i class="itile xp150" aria-hidden="true" style="--edge7:#ffe39d"></i>' : tile(kinds.indexOf(g.id), false, g.color));
+  const item = (g) => (g.id==="reset152"?'<i class="itile reset152" aria-hidden="true" style="--edge7:#71ffdc"></i>':g.id === "xp145" ? '<i class="itile xp150" aria-hidden="true" style="--edge7:#ffe39d"></i>' : tile(kinds.indexOf(g.id), false, g.color));
   // 16種類の完成品を見開きの羊皮紙に墨で描き、封蝋に等級の色を使う。
   const ink = [
     "M87 8 81 30 39 68 51 80 46 85 32 74 18 90 9 81 25 66 14 52 19 47 31 59 69 16ZM35 63 79 18",
@@ -69,7 +69,8 @@ const Artwork = (() => {
     );
   }
 
-  const gear = (g) =>
+  const gear = (g) => Herald152.icon(g)||legacy152(g);
+  const legacy152 = (g) =>
     g.sig !== undefined && signatures[g.sig]
       ? '<i aria-hidden="true" class="itile relic144" style="--edge7:#eac889;--ix:' +
         (g.sig % 6) * 20 +

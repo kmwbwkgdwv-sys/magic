@@ -231,6 +231,8 @@ const Sculpt = (() => {
   }
   // 顔の輪郭と頬、眼窩。口元と目尻の位置は種族ごとに変える。
   function face(head, skin, role, look) {
+    const v153=look.custom, eye153=v153?.[5]||0, brow153=v153?.[4]||0;
+    const eyeScale=[1,.76,1.32,.92,1,.57][eye153],noseScale=[1,.76,1.04,1.32,.66][v153?.[13]||0];
     let gob = !!look.goblin,
       elder = role === "elder",
       lady =
@@ -256,8 +258,8 @@ const Sculpt = (() => {
             : 0x26181a,
         pelt,
       ),
-      lip = finish(gob ? 0x37412d : lady ? 0x893e48 : 0x793d32),
-      iris = finish(gob?0xb38316:lady ? 0x2c6071 : 0x523621, gel),
+      lip = finish(v153?.[14]?[0,0xb96063,0x952031,0xcf8164,0x682944][v153[14]]:gob ? 0x37412d : lady ? 0x893e48 : 0x793d32),
+      iris = finish(v153?Looks153.options[3][v153[3]]:gob?0xb38316:lady ? 0x2c6071 : 0x523621, gel),
       white = finish(0xe2d6bc),
       ink = finish(0x160f13),
       tooth = finish(0xf2dfb9);
@@ -277,6 +279,14 @@ const Sculpt = (() => {
       [0.18, 0.008, 0.011, -0.01],
     ];
     // 頬骨、眼窩、下顎の間を曲線で補間する。
+    if(v153){
+      const [width,length]=[[1,1],[1.095,.93],[.96,1.15],[.81,1.03],[1.135,1.05],[.90,.91]][v153[6]];
+      for(let r of rows)if(r[0]<0){
+        let w=Math.min(1,-r[0]/.071);
+        r[1]*=1+(width-1)*w;
+        if(r[0]<-.055)r[0]=-.055+(r[0]+.055)*length;
+      }
+    }
     let sections=rows;
     if(!low&&role==="person"){
       sections=[];
@@ -315,13 +325,13 @@ const Sculpt = (() => {
       let angry = monster || gob,
         dy = angry ? 0.01 : 0.003;
       if(!gob){
-        let center=eyeY+.0007,slant=monster?.006:.0036;
+        let center=eyeY+.0007,slant=monster?.006:[.0036,.002,.001,.009,-.005,0][eye153];
         // 杏仁形の眼球。外眼角を奥に寄せ、瞼の際と虹彩に厚みをつける。
-        const eyeAt=(u,v)=>{let t=2*u-1;return [x+d*.023*t,center+t*slant+(v-.47)*.0137*(1-t*t),.121-.007*t-.0056*t*t+.002*sin(PI*v)]};
+        const eyeAt=(u,v)=>{let t=2*u-1;return [x+d*.023*t,center+t*slant+(v-.47)*.0137*eyeScale*(1-t*t),.121-.007*t-.0056*t*t+.002*sin(PI*v)]};
         grid(head,white,12,4,eyeAt);
         let limbus=finish(0x251820,7);
         for(let [mm,r,z] of [[limbus,.0076,.123],[iris,.00645,.124],[ink,.00354,.125]]){
-          let e=peb(head,mm,x,center,z,r,r*.96,.0019);e.rotation.y=d*.31
+          let e=peb(head,mm,x,center,z,r*Math.sqrt(eyeScale),r*.96*eyeScale,.0019);e.rotation.y=d*.31
         }
         peb(head,white,x-.0018,center+.002,.127,.0014,.0014,.0008);
         for(let k of [0,1]){
@@ -330,8 +340,8 @@ const Sculpt = (() => {
           if(k)sweep(head,ink,pts.map(([a,b,c,r])=>[a,b-.0014,c+.0013,r*.6]),5)
         }
         const brow=look.brow===undefined?shade:finish(tinted(look.brow,0x160f13,.46),3);
-        sweep(head,brow,[[d*.014,.034,.13,.0028],[d*.033,.041,.127,.0057],[d*.059,.047,.115,.0054],[d*.077,.043,.096,.0032],[d*.088,.036,.078,.0009]],7);
-        if(!low)for(let i=0;i<7;i++){
+        sweep(head,brow,[[d*.014,.034,.13,.0028],[d*.033,.041,.127,.0057],[d*.059,.047,.115,.0054],[d*.077,.043,.096,.0032],[d*.088,.036,.078,.0009]].map(([a,b,c,r],i)=>[a,b+([0,.006,-.004,.012,0,.004][brow153])+i*[0,-.002,.004,-.006,0,0][brow153],c,r*[1,.91,1,1,1.62,.56][brow153]]),7);
+        if(!low&&!brow153)for(let i=0;i<7;i++){
           let a=i/7;tuft(head,brow,[d*(.018+.038*a),.033+.01*a,.131-.012*a],[d*(.022+.042*a),.043+.009*a,.129-.016*a],.0014,.0005)
         }
       }else{
@@ -398,16 +408,16 @@ const Sculpt = (() => {
         peb(head, skin, d * 0.103, 0.002, 0, 0.018, 0.034, 0.019);
         peb(head, lip, d * 0.113, 0.004, 0.011, 0.008, 0.022, 0.008);
       }
-      peb(head, skin, 0.014 * d, -0.017, 0.139, 0.012, 0.008, 0.011);
-      peb(head, lip, 0.012 * d, -0.022, 0.148, 0.005, 0.0026, 0.003);
+      peb(head, skin, 0.014 * d*noseScale, -0.017, 0.139, 0.012*noseScale, 0.008, 0.011);
+      peb(head, lip, 0.012 * d*noseScale, -0.022, 0.148, 0.005*noseScale, 0.0026, 0.003);
     }
     sweep(
       head,
       skin,
       [
         [0, -0.025, 0.132, 0.009, 0.009],
-        [0, -0.013, 0.137, 0.015, 0.018],
-        [0, 0.02, 0.121, 0.014, 0.012],
+        [0, -0.013, 0.137, 0.015*noseScale, v153?.[13]===2?.031:.018],
+        [0, 0.02, 0.121, 0.014*noseScale, v153?.[13]===2?.021:.012],
         [0, 0.062, 0.117, 0.01, 0.009],
       ],
       10,

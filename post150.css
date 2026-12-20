@@ -39,3 +39,14 @@
 #post150 .hint151{margin:14px 18px 0;padding:11px 13px;border:1px solid #3d5474;border-radius:9px;background:#0e1d31;color:#ffe9be;line-height:1.6}
 @media (max-width:560px){#post150 .row151{grid-template-columns:1fr}}
 #post150 form{width:auto;max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;background:none;text-align:left}
+
+.itile.reset152{background:url(icons/reset152.webp) center/cover}
+.mailUnread152 :is(#postOpen,[data-do="post151"]){position:relative;box-shadow:inset 0 0 0 1px #ffbd66}
+.mailUnread152 :is(#postOpen,[data-do="post151"])::after{
+ content:"!";position:absolute;z-index:3;right:2px;top:1px;display:grid;place-items:center;
+ width:clamp(16px,2.35vw,26px);aspect-ratio:1;border-radius:50%;font:bold clamp(13px,2vw,21px)/1 Georgia;
+ color:white;background:#bf262e;border:1px solid #ffdb8b;box-shadow:0 1px 5px #270505;
+}
+.mailUnread152 #enter .titleLinks150 #postOpen{padding-right:clamp(21px,3vw,32px)}
+
+.itile.device152 {background-color:#0a1526;background-size:contain;background-position:center;background-repeat:no-repeat;box-shadow:inset 0 0 10px #02070b, inset 0 0 0 1px var(--edge7);}

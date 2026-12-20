@@ -295,7 +295,7 @@ const Pack141 = (() => {
         desc(g.text) +
         line(shop ? "1個 ／ 5個" : "店頭価格", (shop ? num(cost) + " ／ " + num(cost * 5) : num(cost)) + " G") +
         line("ショートカット " + slotKey, other?.name || "未設定") +
-        desc(key==="xp145" ? (P.buffs.xp145>now()?"残り "+duration145(P.buffs.xp145-now()):"道具屋の「強化」で購入できます。") : more[g.type]);
+        desc(key==="reset152"?"振り直せるポイント　"+P.stats.reduce((s,n)=>s+n,0)+"　／　使用前に確認があります。":key==="xp145" ? (P.buffs.xp145>now()?"残り "+duration145(P.buffs.xp145-now()):"道具屋の「強化」で購入できます。") : more[g.type]);
       return wrap(
         body,
         shop

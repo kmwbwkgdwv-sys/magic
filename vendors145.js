@@ -15,7 +15,7 @@ const Vendors145 = (() => {
   allow("shop tavern kitchen", "shop good buyBell144");
   allow("tavern", "serveshop tavern rumor");
   allow("inn", "inn sleep");
-  allow("tailor", "tailor");
+  allow("tailor", "tailor edit153");
   allow("smith armor jewel", "smith buy sell sellall dumpgear dumpall");
   allow("smith", "craft14 pattern14 order14 forge f9 stone141 lvup146 lvgo146");
   // v14.6: 修理は鍛冶屋だけ。防具屋と宝飾店は自分の品の売り買いだけ。
