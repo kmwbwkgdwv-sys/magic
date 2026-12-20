@@ -1,0 +1,374 @@
+/* 星織りの錦。中央を空けて星盤を見せる。 */
+.band145:before {
+  inset: 0 -1.25cqw 4.4cqh;
+  background:
+    linear-gradient(90deg, #541d0959, transparent 48%, transparent 52%, #541d0959),
+    url(icons/brocade146.webp) center / 100% 100% no-repeat;
+}
+.sigils145 {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 11cqw repeat(3, minmax(0, 1fr));
+  padding: 4.75cqh 1.5cqw 1.15cqh;
+  gap: 2.45cqh 0.95cqw;
+}
+.sigils145::before {
+  content: "";
+  grid-row: 1/3;
+  grid-column: 4;
+  pointer-events: none;
+}
+.sigils145:not([style*="--cols:6"]) {
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  padding-inline: 2.8cqw;
+}
+.sigils145:not([style*="--cols:6"])::before {
+  display: none;
+}
+#shade #panel .sigils145 button {
+  background: linear-gradient(152deg, #281716c4 10%, #211712d6 61%, #061029fa);
+  box-shadow:
+    inset 0 0 0 1px #44291199,
+    0 3px 7px #12071585;
+  border: 1px solid #f4d291b0;
+  text-shadow: 0 2px 4px #170f09;
+  font-size: clamp(10px, min(3.5cqh, 1.82cqw), 24px);
+}
+#panel .sigils145 svg {
+  max-height: 7.5cqh;
+}
+.itile.ore146 {
+  background-image: url(icons/materials146.webp);
+  background-size: 400% 500%;
+}
+.itile.seal146 {
+  background-image: url(icons/seals146.webp);
+  background-size: 300% 322%;
+}
+.itile.recipe146 {
+  background: url(icons/book146.webp) center / 100% 100% no-repeat;
+  isolation: isolate;
+}
+.itile.recipe146 > svg,
+#panel .itile.recipe146 > svg {
+  position: absolute;
+  inset: 15% 18% auto;
+  width: 64%;
+  height: 56%;
+  color: #46220e;
+  filter: drop-shadow(0 1px 0 #fff3ad);
+  margin: 0;
+  padding: 0;
+}
+.itile.recipe146:after {
+  content: "";
+  position: absolute;
+  bottom: 10%;
+  right: 11%;
+  width: 17%;
+  height: 17%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #fff, var(--edge7) 30%, #40201f 89%);
+  box-shadow:
+    0 0 0 1px #8d4519,
+    0 1px 2px #170801;
+}
+#panel .need146 .itile {
+  width: 1.55em;
+  height: 1.55em;
+  border-radius: 4px;
+  vertical-align: middle;
+  margin: 2px 0.4em 2px 0;
+}
+
+.forge148 .chain146 {
+  grid-column: 1/-1;
+  padding: 1em 0.9em;
+  color: #c7d9ea;
+  font-size: var(--fs141);
+  background: linear-gradient(120deg, #40547738, transparent), #090f1a8c;
+  border: 1px solid #cbad663d;
+  border-radius: 7px;
+  margin-top: 0.45em;
+}
+.forge148 .chain146 b,
+.forge148 .chain146 div {
+  color: #f6d598;
+}
+.forge148 .chain146 div {
+  margin: 0.5em 0;
+}
+.forge148 .chain146 small {
+  color: #9baec6;
+  font-size: var(--small141);
+}
+.forge148 .chain146 .itile {
+  margin: 0 3px;
+  width: 2.2em;
+  height: 2.2em;
+}
+.short146 {color:#ffa18a}
+.gate146 {
+  display: grid;
+  grid-template-columns: minmax(0, 26fr) minmax(0, 38fr) minmax(0, 36fr);
+  gap: var(--gap141);
+  height: 100%;
+  font-size: var(--fs141);
+  line-height: 1.45;
+  color: #d8e6ff;
+  font-variant-numeric: tabular-nums;
+}
+.gate146 section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: var(--gap141);
+}
+.gate146 .from146,
+.gate146 .key146 {
+  color: #f5d596;
+  display: flex;
+  align-items: center;
+  min-height: var(--btn141);
+  white-space: nowrap;
+  border-bottom: 1px solid #d6af6750;
+  font-size: var(--fs141);
+}
+.from146 {
+  color: #97eafa !important;
+}
+.key146 b {
+  color: #97eafa;
+}
+#shade #panel .key146 button {
+  margin: 0 0 0 auto;
+  border: 1px solid #c9ad6a77;
+  padding: 0 0.95em;
+  font-size: var(--small141);
+  min-height: calc(var(--btn141) - 2px);
+}
+.destinations149,
+.payScroll146 {
+  overflow-y: auto;
+  overflow-x: hidden;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-color: #cbad6e70 transparent;
+  scrollbar-width: thin;
+  min-height: 0;
+  flex: 1;
+}
+#shade #panel .gate146 .destinations149 button,
+#shade #panel .gate146 .options146 button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  text-align: left;
+  min-height: calc(1.25 * var(--btn141));
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 var(--cellgap141);
+  font-size: var(--fs141);
+  padding: 0.4em 0.6em;
+  line-height: 1.4;
+  background: linear-gradient(136deg, #1b3046dc, #091730d4);
+  border: 1px solid #4d657b87;
+  border-radius: 6px;
+  color: #e9f1ff;
+  box-shadow: none;
+  touch-action: pan-y;
+}
+.gate146 .destinations149 small {
+  color: #b6c8d8;
+  font-size: var(--small141);
+  margin-left: auto;
+}
+#shade #panel .gate146 button[aria-pressed="true"] {
+  border-color: #e5c788;
+  color: #ffe2a6;
+  background: linear-gradient(110deg, #60401ddd, #261b1bde);
+  box-shadow: inset 0 0 10px #f4c77228;
+}
+.paper146 {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  container-type: size;
+  background:
+    linear-gradient(112deg, #1934557a, #07162adb),
+    url(icons/palace144.png) center/cover;
+  border: 1px solid #bc995566;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.route146 {
+  aspect-ratio: 1;
+  width: min(100cqw, 100cqh);
+  display: block;
+  box-shadow:
+    0 0 0 1px #aa9556ab,
+    0 1px 12px #0009;
+  overflow: hidden;
+}
+.route146 svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: manipulation;
+}
+.route146 g[data-do] {
+  cursor: pointer;
+  pointer-events: all;
+}
+.fee146 {
+  background: linear-gradient(150deg, #1a314a95, #071429cb);
+  border: 1px solid #baa0665c;
+  border-radius: 7px;
+  padding: var(--gap141);
+}
+.fee146 .payScroll146 > strong {
+  display: block;
+  font: 600 1.35em/1.4 serif;
+  color: #ffe3a4;
+}
+.fee146 .payScroll146 > div:not(.options146) {
+  font-size: var(--small141);
+}
+.payTitle146 {
+  color: #f2d39a;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5em 0;
+  margin-top: 0.5em;
+  border-top: 1px solid #c49d5d55;
+}
+.payTitle146 span {
+  color: #bbc9df;
+}
+.options146 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cellgap141);
+  margin: 0 0 var(--gap141);
+}
+#shade #panel .gate146 .options146 button {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  margin: 0;
+  font-size: var(--small141);
+  padding: 0.4em 0.25em;
+  white-space: nowrap;
+}
+#panel .options146 button .itile {
+  margin: 0 0.48em 0 0.15em;
+  width: clamp(18px, 3.45vw, 36px);
+  height: clamp(18px, 3.45vw, 36px);
+  border-radius: 5px;
+}
+.options146 span {
+  font-weight: 400;
+}
+.options146 small {
+  display: block;
+  font-weight: 600;
+  font-size: 1em;
+}
+.options146 .lack146 b {
+  color: #ffa696;
+}
+.explain146 {
+  color: #bac8e2;
+}
+#shade #panel .gate146 .fee146 > button {
+  margin: 0;
+  flex: none;
+  padding: 0.2em 0.3em;
+  font-size: var(--fs141);
+  min-height: var(--btn141);
+}
+#hud #transit14:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  pointer-events: none;
+  top: 24%;
+  font-size: clamp(10px, 1.6vw, 16px);
+  padding: 0.5em 0.8em;
+  border: 1px solid #bca7719e;
+}
+#transit14 .route146 {
+  width: clamp(55px, 18vh, 100px);
+  flex: none;
+  border-radius: 4px;
+  pointer-events: none;
+}
+#transit14 .route146 g {
+  pointer-events: none;
+}
+@media (max-width: 740px) {
+  .gate146 {
+    grid-template-columns: minmax(0, 26fr) minmax(0, 35fr) minmax(0, 39fr);
+  }
+  #panel .gate146 .from146,
+  #panel .gate146 .key146 {
+    font-size: var(--small141);
+  }
+  #shade #panel .gate146 .options146 button {
+    font-size: 10px;
+    padding: 3px 1px;
+  }
+  #panel .options146 button .itile {
+    width: 17px;
+    height: 17px;
+    margin: 0 4px 0 1px;
+  }
+  #shade #panel .key146 button {
+    padding: 0 0.4em;
+  }
+}
+
+#panel .cell141 .batch146 {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  font-weight: 700;
+  color: #fff0c7;
+  font-style: normal;
+  background: #091225db;
+  border: 1px solid #f2da9866;
+  border-radius: 5px;
+  padding: 0 0.26em;
+  line-height: 1.3;
+  font-size: clamp(9px, 1.22vw, 13px);
+  pointer-events: none;
+}
+#panel .cell141 .absent146 .amount141 {
+  font-size: var(--small141);
+}
+
+/* 工房の小さなマスは絵を優先し、選んだ品の名前は詳細欄に表示。 */
+.forge148 .c10 .label141 {display:none}
+.forge148 .bar141 .tip141 {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.forge148 .bar141 .switch141 {flex-shrink:0}
+.forge148 .bar141:has(.stones148) {align-items:center}
+.forge148 .bar141:has(.stones148) .tip141 {flex:1}
+@media(max-width:700px){
+  .forge148 .c10 .amount141 {font-size:9px}
+  .forge148 .bar141:not(:has(.stones148)) .tip141 {display:none}
+}
+
+#shade #panel .forge148 .bar141 .allPlans149 {
+  font-size: var(--small141);
+  white-space:nowrap;
+  padding:3px 7px;
+  min-height:25px;
+}
+#panel .forge148 .bar141 .known149 {font-size:var(--small141)}
+@media(max-width:610px) {
+  #panel .forge148 .bar141 .known149 {font-size:10px}
+  #shade #panel .forge148 .bar141 .switch141 button {min-width:3em}
+}

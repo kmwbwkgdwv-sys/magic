@@ -529,6 +529,7 @@ const headings = {
   inn: "宿屋",
   tavern: "酒場",
   trade: "交易所",
+  potion: "ポーション屋",
   guild: "冒険者ギルド",
   raid: "襲撃と警鐘",
   tailor: "仕立屋",
@@ -1339,7 +1340,7 @@ const pages = {
         ),
       ) +
       sub(
-        "スキルの光と粒子を減らし、画面の揺れを止めます。敵の予告範囲は残ります。",
+        "スキルの光と粒子を減らし、画面の揺れを止めます。死亡演出も短くなります。敵の予告範囲は残ります。",
       ) +
       "<h3>音</h3>" +
       slide("music", "BGM", 0, 100) +
@@ -1412,7 +1413,7 @@ function show(p, preserve = false) {
   if ($("shade").hidden) depth = 1;
   else if (p !== page) depth++;
   let scroll = preserve ? main.scrollTop : 0;
-  const packScroll = preserve && p === page && ["bag", "shop", "smith", "tomes","trade","supplies14","craft14","counter145"].includes(p)
+  const packScroll = preserve && p === page && ["bag", "shop", "smith", "tomes","trade","supplies14","craft14","counter145","forge","potion"].includes(p)
     ? main.querySelector(".pack-grid")?.scrollTop || 0 : 0;
   previous =
     {
@@ -1455,6 +1456,12 @@ function show(p, preserve = false) {
     $("panel").classList.toggle("store142", !!main.querySelector(".store142in"));
     main.scrollTop = scroll;
     if (packScroll) {const rack=main.querySelector(".pack-grid");if(rack)rack.scrollTop=packScroll;}
+    if(p==="forge") {
+      const tile=main.querySelector(".picked141"), rack=main.querySelector(".pack-grid");
+      if(tile && rack && (tile.getBoundingClientRect().top<rack.getBoundingClientRect().top || tile.getBoundingClientRect().bottom>rack.getBoundingClientRect().bottom)){
+        rack.scrollTop+=tile.getBoundingClientRect().top-rack.getBoundingClientRect().top-2;
+      }
+    }
     if (p === "map") {
       drawAtlas();
       Atlas13.apply(preserve);
@@ -1729,7 +1736,7 @@ const deeds = {
     sound("level");
   },
   copyErrors: () => {
-    let text = "ASTRAVEIL v14.7 不具合の記録\n" + navigator.userAgent + "\n\n" + Guard.report();
+    let text = "ASTRAVEIL v15.0 不具合の記録\n" + navigator.userAgent + "\n\n" + Guard.report();
     const done = () => toast("記録をコピーしました");
     const fallback = () => {
       let t = document.createElement("textarea");
@@ -1870,14 +1877,14 @@ function step(ms, dt) {
   }
   if (!P && Collection.draw(ms / 1000)) return;
   let borrowed = false;
-  if (P && page) guarded("mirror", () => (borrowed = Mirror.draw(ms)));
+  if (P && page && !Requiem146.active) guarded("mirror", () => (borrowed = Mirror.draw(ms)));
   chartWorld(P ? 3 : 7);
   if (!P) return; // タイトルは城の静止画。図鑑は上の Collection.draw で描画。
   guarded("update", () => {
     update(dt);
     flushDamage();
   });
-  if (!page || online || borrowed || openWorld.includes(page) || ms - lastBehind > 200) {
+  if (Requiem146.active || !page || online || borrowed || openWorld.includes(page) || ms - lastBehind > 200) {
     lastBehind = ms;
     guarded("draw", () => drawGame(ms / 1000, dt));
   }

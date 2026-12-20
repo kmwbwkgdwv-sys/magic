@@ -111,6 +111,7 @@ const speech = (name, text) =>
 const wallet = (extra = "") => '<b class="wallet7">' + Artwork.coin + "所持金　" + P.gold + " G</b>" + extra;
 // 住人の店で開く画面
 const services = {
+  potion: ["potion", "ポーションを買う"],
   shop: ["shop", "道具を見る"],
   smith: ["smith", "武器を見る", { smith: "weapon" }],
   armor: ["smith", "防具を見る", { smith: "armor" }],
@@ -322,6 +323,7 @@ Object.assign(pages, {
     if (n.id === "garudo" && P.quest >= 2) s = ["rest!", "村で休む ・ 全回復と食事"];
     // v14.2: 店の人との会話を見やすく。誰と話しているか、何ができるかを大きく出す。
     const hint = {
+      potion: "物々交換の品をゴールドで買う",
       shop: "回復薬・食料・戦闘用の道具を買う",
       kitchen: "料理を買う",
       smith: "武器の売り買い・試着",
@@ -347,6 +349,7 @@ Object.assign(pages, {
       tome: Artwork.tome(1, 7, false),
       inn: Artwork.bag,
       trade: Artwork.mat(n.town.zone ?? 0),
+      potion: Artwork.item(goods.hp1),
     }[n.shop] || (n.id.startsWith("adv_") ? Artwork.gear({ slot: 0, wt: 0, rank: 1 }) : Artwork.coin);
     const choice = (deed, title, note, style = "") =>
       button(deed, "<b>" + title + "</b>" + (note ? "<small>" + note + "</small>" : ""), "wide opt142 " + style);
@@ -452,7 +455,7 @@ Object.assign(pages, {
     return (
       wallet("　受注 " + have.length + " / 3") +
       sub("依頼板はあと " + Math.ceil(Saga.refreshIn() / 60000) + " 分で貼り替わります。報酬に、ときどき魔導書が付きます。") +
-      list
+      '<div class="guild150">'+list
         .map((id) => {
           let q = Saga.find(id),
             st = P.tasks[id] && Saga.stepOf(id);
@@ -465,7 +468,7 @@ Object.assign(pages, {
                 : button("q:take:" + id, "受ける", "gold", have.length >= 3),
           );
         })
-        .join("")
+        .join("") + "</div>"
     );
   },
   raid: () => {
@@ -515,7 +518,7 @@ Object.assign(pages, {
     if(view2.smith==="mend"&&Smith.estimating)return wallet()+Smith.list();
     let sell = view2.smith === "sell";
     return (
-      wallet("　鞄 " + P.items.length + " / 60") +
+      wallet("　鞄 " + P.items.length + " 個") +
       tabs("smith", view2.smith, [
         ["mend", "修理"],
         ["weapon", "武器"],
@@ -532,7 +535,7 @@ Object.assign(pages, {
               : "") +
               (fineShop() ? "" : sub("希少の品は、王都と鍛冶の町ボルカノで扱っています。")) +
               stock()
-                .map((g, i) => row(gearCard(g, true), tryButton("stock." + i) + button("buy:" + i, shopPrice(g) + " G", "", P.gold < shopPrice(g) || P.items.length >= 60)))
+                .map((g, i) => row(gearCard(g, true), tryButton("stock." + i) + button("buy:" + i, shopPrice(g) + " G", "", P.gold < shopPrice(g) || P.items.length >= BAG_MAX)))
                 .join(""),
           ))
     );
@@ -694,7 +697,7 @@ Object.assign(pages, {
     (Temper.town() && view2.townsTab !== 1 ? '<h3>'+Temper.town().name+'　店への道案内</h3>'+'<div class="guide146">'+grid(folk.filter(n=>n.town.id===Temper.town().id&&n.shop&&shopNames[n.shop]).map(n=>
       button("goto:"+n.id,n.shop==="smith"?"鍛冶屋（武器・修理・魔石工房）":shopNames[n.shop])).join(""))+"</div>":"") +
     (Temper.town() && view2.townsTab !== 1 ? "" :
-    "<p>町や村には<b>転移陣</b>があります。転移陣の上で魔石を使うと、一度訪れた町の転移陣へ飛べます。遠い町ほど上位の魔石が必要です。転移陣の外からは転移できません。</p>" +
+    "<p>町や村には<b>転移陣</b>があります。転移陣の上で魔石を使うと、一度訪れた町の転移陣へ飛べます。行き先を選ぶと地図と距離、魔石の必要数が表示されます。修理・転移ともに1ランク上の魔石なら必要数が4分の1になります（端数切り捨て、最低1個）。転移陣の外からは転移できません。</p>" +
     // v14.6: 町の一覧は横に並べ、下にスクロールしなくても見渡せるようにする。
     '<div class="towns146">' +
     towns
@@ -731,7 +734,7 @@ Object.assign(pages, {
     );
   },
   guide: () =>
-    '<h3>街の店を使う</h3><p>店員に近づいて話しかけてください。街の中では「町と転移陣」から店まで案内できます。鍛冶屋で修理・鍛造・魔石工房が使えます。素材と魔石は交易所、武器屋、防具屋、道具屋でまとめて売れます。道具屋の「強化」で経験値ポーションを買えます。</p>' +
+    '<h3>街の店を使う</h3><p>店員に近づいて話しかけてください。街の中では「町と転移陣」から店まで案内できます。鍛冶屋で修理・鍛造・魔石工房が使えます。地域素材と魔石は交易所、鍛造素材は交易所と鍛冶屋でまとめて売れます。ミルテと王都アストリアのポーション屋では交易所の品を素材の売値の合計で買えます。道具屋の「強化」で経験値ポーションを買えます。</p>' +
     '<p><a class="guide12" href="astraveil-v14-guide.html" target="_blank" rel="noopener">転職・魔物・シリーズの図鑑を別画面で開く ↗</a></p>'+
     "<b>◆ " +
     quest() +
@@ -788,7 +791,7 @@ function localTip143(n, k) {
       "だ。" +
       (left > 0 ? "少し前に倒されたから、あと" + Math.ceil(left / 60000) + "分ほどは戻ってこないよ。" : "今はまた奥に戻っているはずだ。"),
     z.enemies[0] + "の群れは、全部倒しても10秒ほどでまた集まってくる。離れてしまえば、倒しきれなかった分も元どおりさ。",
-    near ? "ここからいちばん近い町は" + near[0].name + "だ。転移陣を使うなら、遠いほど上等な魔石が要るぞ。" : "転移陣を使うなら、遠いほど上等な魔石が要るぞ。",
+    near ? "ここからいちばん近い町は" + near[0].name + "だ。遠くの町に転移するときは、上等な魔石なら数が少なくてすむぞ。" : "転移陣を使うなら、遠いほど上等な魔石が要るぞ。",
   ];
   return tips[k % tips.length];
 }
@@ -820,6 +823,21 @@ const barter = [
   [8, 6, "hp3", 1],
   [2, 6, "hp3", 1],
 ];
+// 交易所と同じ受取数。売却した場合に受け取れる総額で販売する。
+function potionCost146(i) {
+  const [zone, need] = barter[i];
+  return Atelier14.offer("mats", zone) * need;
+}
+pages.potion = () => Bazaar144.draw("potion");
+deeds.potionBuy146 = (i) => {
+  if (page !== "potion" || !Vendors145.valid("potion") || !Number.isInteger(+i) || !barter[i]) return;
+  const [, , id, count] = barter[i], cost = potionCost146(i);
+  if (P.gold < cost) return toast("ゴールドが足りません");
+  P.gold -= cost;
+  giveGood(id, count);
+  sound("coin");
+  toast(goods[id].name + " ×" + count + " を購入　−" + cost + " G");
+};
 Object.assign(deeds, {
   bye: () => (hide(), true),
   serve: (id) => {
@@ -958,7 +976,7 @@ Object.assign(deeds, {
   },
   strip: (i) => {
     let g = P.equip[+i];
-    if (g.plain || P.items.length >= 60) return;
+    if (g.plain || P.items.length >= BAG_MAX) return;
     P.items.push(g);
     if(page==='bag')Pack141.focusGear(g);
     P.equip[+i] = Temper.base(starter(+i ? 0 : (g.wt ?? 0))[+i]);
@@ -1012,7 +1030,7 @@ Object.assign(deeds, {
   },
   buy: (i) => {
     let g = stock()[+i];
-    if (!g || P.gold < shopPrice(g) || P.items.length >= 60) return;
+    if (!g || P.gold < shopPrice(g) || P.items.length >= BAG_MAX) return;
     P.gold -= shopPrice(g);
     stockKey="";
     delete g.premium146;

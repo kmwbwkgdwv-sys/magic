@@ -44,21 +44,6 @@ const Pack141 = (() => {
     state.picked.goods = first ? "goods." + first.id : "";
     show("bag");
   }
-  const tinyIcon = (shape, tone) =>
-    '<i aria-hidden="true" class="itile emblem141" style="--edge7:' +
-    tone +
-    ";color:" +
-    tone +
-    '"><svg viewBox="0 0 48 48" fill="currentColor" stroke="currentColor" stroke-linejoin="round">' +
-    shape +
-    "</svg></i>";
-  const emblems = [
-    '<path d="M10 7 18 11Q24 16 31 11L38 7 43 15Q31 24 40 35L31 42Q24 36 17 42L8 35Q17 24 5 15Z" fill-opacity=".55"/><path fill="none" stroke="#ffefc7" stroke-width="1.5" stroke-dasharray="3 2" d="M12 13Q24 23 36 13 M14 19Q20 26 14 33L18 37Q24 33 30 37L34 33Q28 26 34 19"/>',
-    '<path d="M4 30 12 19 17 20 24 7 33 12 34 20 42 24 40 36 24 42 9 37Z" fill-opacity=".43"/><path d="M12 19 19 31 33 12 27 29 42 24 24 41Z" fill-opacity=".88"/><path d="M16 24 24 7 33 12 23 13Z" fill="#fff6d8"/>',
-    '<path d="M12 11 22 5 41 31 29 40Z" fill-opacity=".42"/><path fill="none" stroke-width="4" d="M11 17 27 9M13 21 30 13M16 25 33 17M19 29 35 21M22 33 38 25M25 37 41 29"/><path fill="none" stroke="#ffe9b3" stroke-width="2" d="M8 13 24 4M26 43 44 32M12 20Q3 37 17 38L19 42"/>',
-    '<path d="M8 38Q31 30 35 5Q45 24 24 44Z" fill-opacity=".58"/><path fill="none" stroke-width="3" d="M11 37 22 44M18 33 27 39M24 29 32 34M29 24 36 28"/><path d="M33 12 36 4 38 13 34 22Z" fill="#fff"/>',
-    '<path d="M24 3 43 14 43 34 24 45 5 34 5 14Z" fill-opacity=".2" stroke-width="2"/><path d="M24 6 29 19 40 24 29 29 24 42 19 29 8 24 19 19Z"/><path d="M24 15 30 24 24 33 18 24Z" fill="#17263a"/>',
-  ];
   const makeGear = (g, i, worn = false) => ({
     kind: "gear",
     g,
@@ -91,12 +76,12 @@ const Pack141 = (() => {
         for (let [i, n] of Object.entries(P.ore14))
           if (n > 0 && Atelier14.materials[i]) {
             const tone = colors[i >> 2];
-            out.push({ kind: "ore14", key: i, n, name: Atelier14.materials[i], tone, art: tinyIcon(emblems[i % 4], tone) });
+            out.push({ kind: "ore14", key: i, n, name: Atelier14.materials[i], tone, art: Artwork.ore(i) });
           }
         for (let [i, n] of P.tokens12.entries())
           if (n > 0) {
             const tone = "#" + rims12[i].gem.toString(16).padStart(6, "0");
-            out.push({ kind: "tokens12", key: i, n, name: rims12[i].name + "の印", tone, art: tinyIcon(emblems[4], tone) });
+            out.push({ kind: "tokens12", key: i, n, name: rims12[i].name + "の印", tone, art: Artwork.seal(i) });
           }
       }
     } else if (cat === "tomes") {
@@ -116,13 +101,7 @@ const Pack141 = (() => {
           name: r.name,
           r,
           tone: colors[r.rank],
-          art: Artwork.gear({
-            slot: Math.max(0, r.i - 10),
-            wt: r.i < 10 ? r.i : 0,
-            axe: r.i === 10,
-            set: r.set?.id,
-            rank: r.rank,
-          }),
+          art: Artwork.recipe(r),
         });
       }
       out.sort((a, b) => b.r.rank - a.r.rank || b.r.lv - a.r.lv);
@@ -250,7 +229,7 @@ const Pack141 = (() => {
         : "") +
       (Temper.broken(g) ? button("anvil", "修理の見積もり", "wide", !town) : "");
     let actions = worn
-      ? (g.plain ? button("best", "おまかせ装備", "gold") : button("strip:" + i, "外す", "gold", P.items.length >= 60)) +
+      ? (g.plain ? button("best", "おまかせ装備", "gold") : button("strip:" + i, "外す", "gold", P.items.length >= BAG_MAX)) +
         button("look141", "装備姿・効果")
       : button("equip:" + i, barred(g) || "装備する", "gold", !wearable(g)) +
         tryButton("items." + i) +
@@ -366,7 +345,7 @@ const Pack141 = (() => {
             "。製法書を持っていれば何度でも鍛造できます。",
         ) +
         line("鍛造費", num(r.cost) + " G") +
-        r.needs.map(([k, q]) => line(Atelier14.materials[k], (P.ore14[k] || 0) + " / " + q)).join("") +
+        r.needs.map(([k, q]) => line('<span class="need146">'+Artwork.ore(k)+Atelier14.materials[k]+"</span>", (P.ore14[k] || 0) + " / " + q)).join("") +
         (!r.set ? desc("さらに" + FieldCore.tiers[+key[1]].name + "6個、地域素材2個が必要です。") : "");
       return wrap(
         recipe,
@@ -456,7 +435,7 @@ const Pack141 = (() => {
           ["new", "入手順"],
         ])
       : "";
-    const count = gear ? P.items.length + " / 60" : shown.length + " 種";
+    const count = gear ? "装備 " + P.items.length + " 個（上限なし）" : shown.length + " 種";
     let toolbar =
       '<div class="bar141">' +
       picker +
@@ -585,5 +564,5 @@ const Pack141 = (() => {
       return true;
     },
   });
-  return { render, quick, saleItems:()=>[...list("mats",false).filter(v=>v.kind!=="tokens12"),...list("stones",false)], focusGear, focusWorn, clearPreview,oreArt:k=>tinyIcon(emblems[k%4],colors[k>>2]),recipes:()=>list("recipes",false),recipeInfo:v=>info(v,false,"recipes") };
+  return { render, quick, saleItems:()=>[...list("mats",false).filter(v=>v.kind!=="tokens12"),...list("stones",false)], focusGear, focusWorn, clearPreview,oreArt:Artwork.ore,recipes:()=>list("recipes",false),recipeInfo:v=>info(v,false,"recipes") };
 })();

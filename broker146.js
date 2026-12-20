@@ -1,6 +1,5 @@
 "use strict";
 // v14.6: 取引の相場（Market146）と、王都の情報屋（Broker146）。
-// 情報料はマルチプレイでは nekojita という冒険者に届く（Tips146）。
 const Market146 = (() => {
   const fmt = (n) => Math.round(n).toLocaleString("ja-JP");
   // 見やすい数に丸める（上2桁）。
@@ -42,133 +41,6 @@ const Market146 = (() => {
   const note = (b) => (b && (b.gear || b.item || b.book) ? '<small class="worth146">相場 約 ' + fmt(bundle(b)) + " G</small>" : "");
   return { gear, book, item, bundle, range, note, round, fmt };
 })();
-
-// 情報料の受け渡し。払った側は先に保存してから台帳へ書く（失敗しても次の接続で送り直す）。
-// 受け取る側（nekojita）は、先に自分の金貨を保存してから台帳に「受取済み」を書く。
-const Tips146 = (() => {
-  const payee = "nekojita";
-  let busy = false,
-    timer = 0,
-    token = "";
-  const ref = (p) => fb.ref(db, p);
-  const ready = () => online && connected && fb && db && uid && P;
-  const key = () => fb.push(ref("tips146")).key;
-  function pay(amount, topic) {
-    if (!online) return;
-    P.owed146 = P.owed146 || {};
-    P.owed146[key()] = { a: amount, t: topic };
-  }
-  async function send() {
-    const list = Object.entries(P.owed146 || {});
-    for (const [id, o] of list) {
-      try {
-        await patience(
-          fb.set(ref("tips146/" + id), {
-            from: uid,
-            name: P.name,
-            amount: o.a,
-            topic: String(o.t).slice(0, 24),
-            room: String(room).slice(0, 18),
-            c: 0,
-            at: fb.serverTimestamp(),
-          }),
-          12000,
-        );
-        delete P.owed146[id];
-      } catch (e) {
-        // すでに書けている（前回の送信が届いていた）なら完了扱い。
-        try {
-          const v = (await patience(fb.get(ref("tips146/" + id)), 12000)).val();
-          if (v && v.from === uid) delete P.owed146[id];
-        } catch {}
-      }
-    }
-    if (list.length) await saveNow();
-  }
-  async function settle(id, a, k) {
-    try {
-      await patience(fb.update(ref("tips146/" + id), { c: 1, cb: k }), 12000);
-      return true;
-    } catch {
-      try {
-        const v = (await patience(fb.get(ref("tips146/" + id)), 12000)).val();
-        if (v && v.c === 1) return v.cb === k;
-        if (v && v.c === 0) return null; // まだ受け取れていない。あとで再試行
-        return false;
-      } catch {
-        return null;
-      }
-    }
-  }
-  async function claim() {
-    if (P.name !== payee) return;
-    if (!token) token = Math.random().toString(36).slice(2, 12);
-    let who = (await patience(fb.get(ref("payee146")), 12000)).val();
-    if (!who && playerRef) {
-      try {
-        await patience(fb.set(ref("payee146"), { uid, name: payee, room, slot: String(playerRef.key), at: fb.serverTimestamp() }), 12000);
-        who = { uid };
-      } catch {}
-    }
-    if (who?.uid !== uid) return;
-    P.claim146 = P.claim146 || {};
-    // 前回の途中で止まった受け取りを先に確かめる。
-    for (const [id, c] of Object.entries(P.claim146)) {
-      const r = await settle(id, c.a, c.k);
-      if (r === null) continue;
-      if (!r) P.gold -= c.a;
-      delete P.claim146[id];
-      await saveNow();
-    }
-    const q = fb.query(ref("tips146"), fb.orderByChild("c"), fb.equalTo(0), fb.limitToFirst(40));
-    const snap = (await patience(fb.get(q), 12000)).val() || {};
-    let got = 0,
-      n = 0;
-    for (const [id, t] of Object.entries(snap)) {
-      if (!t || t.c !== 0 || P.claim146[id] || !(t.amount >= 1000 && t.amount <= 50000)) continue;
-      P.claim146[id] = { a: t.amount, k: token };
-      P.gold += t.amount;
-      if ((await saveNow()) === false) {
-        P.gold -= t.amount;
-        delete P.claim146[id];
-        break;
-      }
-      const r = await settle(id, t.amount, token);
-      if (r === null) continue;
-      if (r) {
-        got += t.amount;
-        n++;
-        P.tipLog146 = [{ n: String(t.name || "").slice(0, 12), a: t.amount, t: String(t.topic || ""), at: now() }, ...(P.tipLog146 || [])].slice(0, 20);
-      } else P.gold -= t.amount;
-      delete P.claim146[id];
-      await saveNow();
-    }
-    if (got) {
-      toast("情報料 " + n + "件　" + Market146.fmt(got) + " G が届きました", Artwork.coin);
-      sound("coin");
-      updateHUD();
-    }
-  }
-  async function tick() {
-    if (busy || !ready()) return;
-    busy = true;
-    try {
-      if (Object.keys(P.owed146 || {}).length) await send();
-      if (P.name === payee) await claim();
-    } catch (e) {
-      console.warn("tips146", e);
-    } finally {
-      busy = false;
-    }
-  }
-  function start() {
-    if (timer) return;
-    timer = setInterval(tick, 45000);
-    setTimeout(tick, 6000);
-  }
-  return { pay, tick, start, payee };
-})();
-Tips146.start();
 
 const Broker146 = (() => {
   const fmt = Market146.fmt;
@@ -334,10 +206,7 @@ const Broker146 = (() => {
       body +=
         '<div class="fact141"><span>情報料</span><strong>' +
         fmt(price) +
-        " G</strong></div>" +
-        '<p class="story141">払った情報料は' +
-        (online ? "、情報の元締め「" + Tips146.payee + "」に届けられる。" : "情報屋のものになる（マルチプレイでは「" + Tips146.payee + "」に届く）。") +
-        "</p>";
+        " G</strong></div>";
     body += "</div>";
     let act = "";
     if (!have && !free)
@@ -373,10 +242,6 @@ const Broker146 = (() => {
         );
       })
       .join("");
-    const log =
-      P.name === Tips146.payee && P.tipLog146?.length
-        ? '<div class="log146"><b>届いた情報料</b>' + P.tipLog146.slice(0, 5).map((x) => "<span>" + safeText(x.n) + "　" + fmt(x.a) + " G</span>").join("") + "</div>"
-        : "";
     return (
       '<div class="pack141 store142in broker146"><div class="top141"><div class="tabs141">' +
       tabs.map(([k, name]) => button("info146tab:" + k, name, k === st.tab ? "chosen" : "")).join("") +
@@ -390,11 +255,16 @@ const Broker146 = (() => {
       ' 件</span><span class="tip141">元から知られている話で分からないときに</span></div><div class="grid146">' +
       rows +
       "</div>" +
-      log +
       '</div><section class="side141" aria-live="polite">' +
       side(st.pick) +
       "</section></div></div>"
     );
+  }
+  function redraw(reset = false) {
+    const prior = reset ? 0 : main.querySelector(".grid146")?.scrollTop || 0;
+    show("info146", true);
+    const grid = main.querySelector(".grid146");
+    if(grid) grid.scrollTop = prior;
   }
   let paying = false;
   async function buy(id) {
@@ -403,7 +273,7 @@ const Broker146 = (() => {
     const price = cost(id);
     if (st.sure !== id) {
       st.sure = id;
-      show("info146", true);
+      redraw();
       return;
     }
     st.sure = "";
@@ -413,7 +283,7 @@ const Broker146 = (() => {
     try {
       P.gold -= price;
       P.hints146 = [...new Set([...(P.hints146 || []), id])];
-      Tips146.pay(price, id);
+      const feeId = Post150.queue(price, id);
       sound("coin");
       updateHUD();
       if (online) {
@@ -421,13 +291,13 @@ const Broker146 = (() => {
           // 保存できなかったら、払う前に戻す。
           P.gold += price;
           P.hints146 = P.hints146.filter((x) => x !== id);
-          for (const [k, o] of Object.entries(P.owed146 || {})) if (o.t === id) delete P.owed146[k];
+          if (feeId) delete P.owed146[feeId];
           toast("保存できなかったので取り消しました");
-        } else Tips146.tick();
-      } else save();
+        } else Post150.tick();
+      } else { save(); Post150.tick(); }
     } finally {
       paying = false;
-      if (page === "info146") show("info146", true);
+      if (page === "info146") redraw();
     }
   }
   const guard = (fn) =>
@@ -445,12 +315,12 @@ const Broker146 = (() => {
     info146tab: guard((k) => {
       if (tabs.some(([t]) => t === k)) st.tab = k;
       st.sure = "";
-      show("info146", true);
+      redraw(true);
     }),
     info146pick: guard((id) => {
       st.pick = id;
       st.sure = "";
-      show("info146", true);
+      redraw();
     }),
     buyinfo146: guard((id) => {
       buy(id);

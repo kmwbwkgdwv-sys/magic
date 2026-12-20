@@ -6,6 +6,8 @@ const slotNames = ["武器", "頭", "胴", "膝", "靴", "アクセサリー"],
   colors = ["#ebeff5", "#8de8cb", "#8ec4ff", "#d9a0ff", "#ffce76"],
   gradeValue = [1, 1.18, 1.4, 1.66, 1.98],
   bands = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+// v14.8: バッグの装備は数の制限なし（どれだけでも持てる）。
+const BAG_MAX = Infinity;
 const bandOf = (lv) => clamp(Math.floor(lv / 10), 0, 10);
 const gearPower = (lv, rank) => Math.ceil((2 + lv * 0.92) * gradeValue[rank] * 10) / 10;
 // 追加効果。装備・セット・心得・固有特性はすべて同じ鍵で合算する。

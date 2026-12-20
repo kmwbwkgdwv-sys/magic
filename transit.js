@@ -28,6 +28,8 @@ const Transit14 = (() => {
   }
   const send = (d) => fb.set(fb.ref(db, rootRef + "warp/" + uid), d);
   function begin(g, id, o) {
+    const check = Routes146.quote(g,id,o?.t);
+    if (Waygate.here()!==g || !check || o?.n!==check.n) return;
     if (locked || local || !g || !o || P.stones[o.t] < o.n || (online && !connected)) return;
     let d = {
       at: Math.floor(now()),
@@ -76,7 +78,8 @@ const Transit14 = (() => {
       d = local?.d;
     if (local && !locked) {
       let o = local.o;
-      if (!inside(d) || P.stones[o.t] < o.n || (d.pa && (!connected || Crew.id() !== d.pa)) || n - d.at > 15000) {
+      const fresh = Routes146.quote(gate(d.from),d.to,o.t);
+      if (!fresh || fresh.n !== o.n || !inside(d) || P.stones[o.t] < o.n || (d.pa && (!connected || Crew.id() !== d.pa)) || n - d.at > 15000) {
         if (d.pa && connected) send(null).catch(() => {});
         local = null;
         d = null;
@@ -137,7 +140,13 @@ const Transit14 = (() => {
       "　" +
       Math.max(0, Math.ceil((d.at + 10000 - n) / 1000)) +
       " 秒";
-    if (word !== notice.textContent) notice.textContent = word;
+    const route = d.from + "/" + d.to;
+    if (notice.dataset.route !== route) {
+      notice.innerHTML = Routes146.map(gate(d.from),Routes146.where(d.to),true) + "<span></span>";
+      notice.dataset.route = route;
+    }
+    const caption = notice.lastElementChild;
+    if (word !== caption.textContent) caption.textContent = word;
   }
   function draw() {
     if (ring) ring.visible = false;

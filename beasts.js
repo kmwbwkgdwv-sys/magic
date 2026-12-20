@@ -1053,14 +1053,18 @@ function drawPeers(p, t, dt) {
       j = jobs[a.jid];
     o.visible = true;
     Wardrobe.dress(o, String(a.fit || ""), m.wt, m.el);
-    if (m.clip === "chant")
+    if(a.hp===0){
+      g.downSince146??=t;
+      m.fallen146=t-g.downSince146;
+    }else g.downSince146=null;
+    if (a.hp!==0 && m.clip === "chant")
       Arcana.circle(key, q, clamp(m.phase, 0, 1), a.mel || 0, a.life > 2.5);
     Arcana.hear(a, g);
     Stride.pose(o, q, t, dt, m);
     shadow(q, 1.31);
     tag(
       q,
-      "Lv." + a.lv + " " + a.name + (j ? "【" + j.name + "】" : ""),
+      (a.hp===0?"戦闘不能　":"Lv." + a.lv + " ") + a.name + (j ? "【" + j.name + "】" : ""),
       j ? ranks[j.rank].color : "#88ffed",
     );
   }

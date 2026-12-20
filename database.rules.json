@@ -436,69 +436,108 @@
         "$room": {
           ".read": "auth != null && auth.uid === $uid",
           ".write": "auth != null && auth.uid === $uid && newData.exists() && $room.matches(/^[A-Z0-9_-]{1,18}$/)",
-          ".validate": "newData.isString() && newData.val().length <= 120000"
+          ".validate": "newData.isString() && newData.val().length <= 3000000"
         }
       }
     },
-    "payee146": {
-      ".read": "auth != null",
-      ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && newData.child('name').val() === 'nekojita' && newData.child('room').isString() && newData.child('room').val().matches(/^[A-Z0-9_-]{1,18}$/) && newData.child('slot').isString() && newData.child('slot').val().matches(/^[0-7]$/) && root.child('worlds').child(newData.child('room').val()).child('slots').child(newData.child('slot').val()).child('uid').val() === auth.uid && root.child('worlds').child(newData.child('room').val()).child('slots').child(newData.child('slot').val()).child('name').val() === 'nekojita'",
-      ".validate": "newData.hasChildren(['uid','name','room','slot','at'])",
+    "admin150": {
+      ".read": "auth != null && root.child('admin150').val() === auth.uid",
+      ".write": false
+    },
+    "recipient150": {
+      ".read": "(auth != null && root.child('admin150').val() === auth.uid) || (auth != null && root.child('recipient150/uid').val() === auth.uid)",
+      ".write": "auth != null && root.child('admin150').val() === auth.uid && !data.exists() && newData.exists() && root.child('chars').child(newData.child('uid').val()).child(newData.child('room').val()).exists()",
+      ".validate": "newData.hasChildren(['uid','room'])",
       "uid": {
-        ".validate": "newData.isString()"
-      },
-      "name": {
-        ".validate": "newData.val() === 'nekojita'"
+        ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9_-]{1,128}$/)"
       },
       "room": {
-        ".validate": "newData.isString()"
+        ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9_-]{1,18}$/)"
       },
-      "slot": {
-        ".validate": "newData.isString()"
-      },
-      "at": {
-        ".validate": "newData.val() === now"
-      },
-      "$other": {
+      "$etc": {
         ".validate": false
       }
     },
-    "tips146": {
-      ".read": "auth != null && root.child('payee146/uid').val() === auth.uid",
+    "letters150": {
+      ".read": "auth != null && root.child('admin150').val() === auth.uid",
+      "$u": {
+        ".read": "auth != null && auth.uid === $u",
+        "$id": {
+          ".validate": "newData.hasChildren(['text','img','at','room','name','type','amount']) && (data.exists() || (newData.parent().parent().parent().child('fees150').child($id).child('amount').val()===newData.child('amount').val() && newData.parent().parent().parent().child('fees150').child($id).child('kind').val()==='post'))",
+          "text": {
+            ".validate": "newData.isString() && newData.val().length <= 1600"
+          },
+          "img": {
+            ".validate": "newData.isString() && newData.val().length <= 550000 && (newData.val() === '' || newData.val().beginsWith('data:image/jpeg;base64,'))"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() === now"
+          },
+          "room": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9_-]{1,18}$/)"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "type": {
+            ".validate": "newData.val()==='お問い合わせ' || newData.val()==='バグ報告'"
+          },
+          "amount": {
+            ".validate": "newData.isNumber() && newData.val()%1 === 0 && newData.val() >= 100 && newData.val() <= 9007199254740991"
+          },
+          "$other": {
+            ".validate": false
+          },
+          ".write": "auth != null && auth.uid===$u && !data.exists() && newData.exists() && !newData.hasChild('answers') && $id.matches(/^[-_A-Za-z0-9]{20}$/) && !root.child('fees150').child($id).exists()",
+          "answers": {
+            "$answer": {
+              ".write": "auth != null && root.child('admin150').val() === auth.uid && data.parent().parent().exists() && !data.exists() && newData.exists() && $answer.matches(/^[-_A-Za-z0-9]{20}$/)",
+              ".validate": "newData.hasChildren(['text','img','at'])",
+              "text": {
+                ".validate": "newData.isString() && newData.val().length <= 1600"
+              },
+              "img": {
+                ".validate": "newData.isString() && newData.val().length <= 550000 && (newData.val() === '' || newData.val().beginsWith('data:image/jpeg;base64,'))"
+              },
+              "at": {
+                ".validate": "newData.isNumber() && newData.val() === now"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "fees150": {
+      ".read": "auth != null && root.child('recipient150/uid').val() === auth.uid",
       ".indexOn": [
-        "c"
+        "paid"
       ],
       "$id": {
-        ".read": "auth != null && data.child('from').val() === auth.uid",
-        ".write": "auth != null && $id.matches(/^[-_A-Za-z0-9]{20}$/) && ((!data.exists() && newData.child('from').val() === auth.uid && newData.child('c').val() === 0) || (data.exists() && newData.exists() && root.child('payee146/uid').val() === auth.uid && data.child('c').val() === 0 && newData.child('c').val() === 1 && newData.child('from').val() === data.child('from').val() && newData.child('amount').val() === data.child('amount').val() && newData.child('name').val() === data.child('name').val() && newData.child('topic').val() === data.child('topic').val() && newData.child('at').val() === data.child('at').val()))",
-        ".validate": "newData.hasChildren(['from','name','amount','topic','c','at'])",
-        "from": {
-          ".validate": "newData.isString() && (newData.val() === auth.uid || newData.val() === data.val())"
-        },
-        "name": {
-          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 12"
+        ".validate": "newData.hasChildren(['kind','amount','at','paid','from']) && (data.exists() || ((newData.child('kind').val()==='post' && newData.parent().parent().child('letters150').child(auth.uid).child($id).child('amount').val()===newData.child('amount').val() && !root.child('letters150').child(auth.uid).child($id).exists()) || (newData.child('kind').val()==='info' && newData.child('amount').val()>=5000 && newData.child('amount').val()<=50000)))",
+        "kind": {
+          ".validate": "newData.val()==='post' || newData.val()==='info'"
         },
         "amount": {
-          ".validate": "newData.isNumber() && newData.val() >= 1000 && newData.val() <= 50000 && newData.val() % 1 === 0"
-        },
-        "topic": {
-          ".validate": "newData.isString() && newData.val().length <= 24"
-        },
-        "room": {
-          ".validate": "newData.isString() && newData.val().length <= 18"
-        },
-        "c": {
-          ".validate": "newData.val() === 0 || newData.val() === 1"
-        },
-        "cb": {
-          ".validate": "newData.isString() && newData.val().length <= 16"
+          ".validate": "newData.isNumber() && newData.val()%1 === 0 && newData.val() >= 100 && newData.val() <= 9007199254740991"
         },
         "at": {
-          ".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())"
+          ".validate": "newData.isNumber() && newData.val() === now"
+        },
+        "paid": {
+          ".validate": "newData.isBoolean()",
+          ".write": "auth != null && root.child('recipient150/uid').val() === auth.uid && data.val()===false && newData.val()===true"
+        },
+        "from": {
+          ".validate": "newData.val()===auth.uid"
         },
         "$other": {
           ".validate": false
-        }
+        },
+        ".read": "auth != null && data.child('from').val()===auth.uid",
+        ".write": "auth != null && !data.exists() && newData.exists() && $id.matches(/^[-_A-Za-z0-9]{20,32}$/) && newData.child('paid').val()===false"
       }
     }
   }

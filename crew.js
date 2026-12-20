@@ -25,7 +25,7 @@ const Crew = (() => {
   // 位置情報に載せる。入室の手続き中は P がまだないので、渡されたセーブから読む。
   function fields(p = P) {
     if (iv && now() - ivAt > 40000) iv = "";
-    let hp = p && p === P && A ? clamp(Math.round((100 * P.hp) / A.hp), 0, 100) : 100;
+    let hp = p && p === P && A ? clamp(Math.round((100 * P.hp) / A.hp), P.hp>0?1:0, 100) : 100;
     return { hp: Number.isFinite(hp) ? hp : 100, pa, iv, pt: Tamer.packet(p) };
   }
   function invite(sid) {

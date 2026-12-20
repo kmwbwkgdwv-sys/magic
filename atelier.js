@@ -29,11 +29,7 @@ const Atelier14 = (() => {
   }
   for (const s of setList) {
     const r =
-      s.from === "shop"
-        ? Math.min(2, Math.floor(s.id / 2))
-        : s.from === "outer"
-          ? 2 + s.path
-          : { field: 2, boss: 3, abyss: 4 }[s.from];
+      s.from === "shop" ? Math.min(2, Math.floor(s.id / 2)) : s.from === "outer" ? 2 + s.path : { field: 2, boss: 3, abyss: 4 }[s.from];
     add(s, r, "s" + s.id, s.name, s.lv);
   }
   ["白晶", "翠晶", "蒼晶", "紫晶", "緋金", "天星"].forEach((name, t) =>
@@ -46,30 +42,34 @@ const Atelier14 = (() => {
     return "製法書「" + recipes[id].name + "」";
   };
   const grade = (lv) => (lv >= 80 ? 4 : lv >= 50 ? 3 : lv >= 25 ? 2 : lv >= 10 ? 1 : 0);
-  function award(lv, bonus = 0) {
+  function award(lv, bonus = 0, addArt = () => {}) {
     let top = Math.min(4, grade(lv) + bonus),
       r = Math.random() < 0.79 ? top : Math.max(0, top - 1);
     let pool = all.filter((z) => z.rank === r && z.lv <= lv + 10);
     if (!pool.length) pool = all.filter((z) => z.rank === r);
     if (Math.random() < 0.6 && pool.some((z) => !P.rec14[z.id])) pool = pool.filter((z) => !P.rec14[z.id]);
-    return pool.length ? give(pool[Math.floor(Math.random() * pool.length)].id) : "";
+    if (!pool.length) return "";
+    const recipe = pool[Math.floor(Math.random() * pool.length)];
+    addArt(Artwork.recipe(recipe));
+    return give(recipe.id);
   }
-  function drop(e) {
+  function drop(e, addArt = () => {}) {
     if (e.minion) return "";
     let g = grade(e.lv),
       k = (e.kind || 0) % 4,
       amount = e.boss ? 4 : 1,
       line = [];
     const put = (r, type, n) => {
-      if(type===1)return; // 魔鉱石は鉱晶サソリ専用
+      if (type === 1) return; // 魔鉱石は鉱晶サソリ専用
 
       let id = r * 4 + type;
       P.ore14[id] = (P.ore14[id] || 0) + n;
+      addArt(Artwork.ore(id));
       line.push(materials[id] + "×" + n);
     };
-    if(!e.crystal144)put(g, Math.random() < 0.68 ? (k===1?0:k) : Math.floor(Math.random() * 4), amount);
+    if (!e.crystal144) put(g, Math.random() < 0.68 ? (k === 1 ? 0 : k) : Math.floor(Math.random() * 4), amount);
     if (!e.crystal144 && (e.boss || Math.random() < 0.27)) put(e.boss ? Math.min(4, g + 1) : Math.max(0, g - 1), (k + 1) % 4, amount);
-    if (Math.random() < (e.boss ? 0.75 : 0.018)) line.push(award(e.lv, e.boss ? 1 : 0));
+    if (Math.random() < (e.boss ? 0.75 : 0.018)) line.push(award(e.lv, e.boss ? 1 : 0, addArt));
     return "　" + line.join(" / ");
   }
   function quest(q) {
@@ -83,7 +83,7 @@ const Atelier14 = (() => {
       P.rec14[id] > 0 &&
       P.gold >= r.cost &&
       r.needs.every(([k, n]) => P.ore14[k] >= n) &&
-      P.items.length < 60
+      P.items.length < BAG_MAX
     );
   };
   function pay(id) {
@@ -103,8 +103,8 @@ const Atelier14 = (() => {
         r.needs.map(([k, n]) => materials[k] + " " + (P.ore14[k] || 0) + "/" + n).join("　"),
     );
   };
-  headings.craft14="鍛冶師の工房　/　製法書";
-  pages.craft14=()=>Bazaar144.draw("craft14");
+  headings.craft14 = "鍛冶師の工房　/　製法書";
+  pages.craft14 = () => Bazaar144.draw("craft14");
   deeds.pattern14 = (id) => {
     let r = recipes[id];
     if (r && !r.set) {
@@ -127,14 +127,14 @@ const Atelier14 = (() => {
     sound("coin");
   };
   // 魔石と同じく素材商の店頭価格は下取りの2倍。
-  const offer = (type, k) => (type === "mats" ? Math.max(3,Math.floor((6 + zones[k].lv)*.75)+(zones[k].lv<20?1:0)) : [5, 14, 33, 73, 160][k >> 2]);
+  const offer = (type, k) =>
+    type === "mats" ? Math.max(3, Math.floor((6 + zones[k].lv) * 0.75) + (zones[k].lv < 20 ? 1 : 0)) : [5, 14, 33, 73, 160][k >> 2];
   headings.supplies14 = "鍛冶師の素材商";
   townPages13.add("supplies14");
-  pages.supplies14 = () => Bazaar144.draw('supplies14');
+  pages.supplies14 = () => Bazaar144.draw("supplies14");
   deeds.oreDeal14 = (t, i, op) => {
     let k = +i;
-    if (!Temper.town() || !Number.isInteger(k) || !(t === "ore14" ? !!materials[k] : t === "mats" && P.echo9.areas.includes(k)))
-      return;
+    if (!Temper.town() || !Number.isInteger(k) || !(t === "ore14" ? !!materials[k] : t === "mats" && P.echo9.areas.includes(k))) return;
     let p = offer(t, k),
       n = P[t][k] || 0;
     if (op === "b" && P.gold >= 2 * p) {

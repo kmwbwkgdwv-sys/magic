@@ -109,7 +109,7 @@ const Journey12 = (() => {
     const fee =
       outfit === 2 && !P.done[q[1].id]
         ? "2件目の依頼を完了すると交換できます"
-        : P.items.length >= 60
+        : P.items.length >= BAG_MAX
           ? "鞄に空きがありません"
           : count < cost
             ? "地域の印があと" + (cost - count) + "個必要です"
@@ -150,7 +150,7 @@ const Journey12 = (() => {
       '<div class="fauna12">' +
       r.enemies.map((name, k) => "<span>" + name + " <small>+" + (k === 3 ? 3 : 1) + "</small></span>").join("") +
       "</div>" +
-      "<h3>装備交換　<span>この地域の印 " +
+      '<h3>装備交換　<span class="need146">' + Artwork.seal(chosen) + "この地域の印 " +
       count +
       " 個</span></h3>" +
       '<div class="sets12">' +
@@ -236,7 +236,7 @@ const Journey12 = (() => {
         s.rim !== chosen ||
         !Number.isInteger(part) ||
         !slotNames[part] ||
-        P.items.length >= 60 ||
+        P.items.length >= BAG_MAX ||
         !(P.tokens12[chosen] >= cost) ||
         (outfit === 2 && !P.done["oath" + chosen])
       )

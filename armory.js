@@ -120,7 +120,7 @@ const Armory = (() => {
       Pack141.focusWorn(d.slot);
     } else {
       if (P.equip[d.slot].plain) return toast("初期装備は外せません");
-      if (P.items.length>=60) return toast("バッグに空きがありません");
+      if (P.items.length >= BAG_MAX) return toast("バッグに空きがありません");
       deeds.strip(d.slot);
       Pack141.focusGear(P.items.at(-1));
     }

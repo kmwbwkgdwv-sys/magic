@@ -62,17 +62,20 @@ const Temper = (() => {
     const { life, stones } = plan(g),
       fee = g.value ? ((Math.ceil(price(g) * [5, 6, 10, 16, 25][g.rank] * (g.artisan144 || 1))) / 10) * 0.75 : plan(g).fee * 0.75, // v14.6: 修理代は価値の見直し前と同じ式
       d = life - left(g);
-    return { gold: d ? Math.max(1, Math.ceil((fee * d) / life)) : 0, n: d ? Math.max(g.rank + 1, Math.ceil((stones * d) / life)) : 0 };
+    return {
+      gold: d ? Math.max(1, Math.ceil((fee * d) / life)) : 0,
+      n: d ? Math.max(g.rank + 1, Math.ceil((stones * d) / life)) * 2 ** standard(g) : 0,
+    };
   }
-  // 等級ごとの標準石。
-  // v14.2: 上位の魔石は1段階ごとに必要数が半分（最低1個）になり、ゴールドも大きく下がる。
-  // 下位の魔石は1段階ごとに必要数が2倍になり、ゴールドも1.5倍ずつ上がる。
+  // 最低ランクでの支払額はv14.5と同じ。標準等級はゴールド料金の計算にも使用。
   const standard = (g) => [0, 0, 1, 2, 3][g.rank] ?? 0;
   const GOLD_UP = [1, 0.45, 0.2, 0.1, 0.05, 0.03];
-  const stonesFor = (n, d) => (d >= 0 ? Math.max(1, Math.ceil(n / 2 ** d)) : n * 2 ** -d);
   const goldFor = (gold, d) => (gold ? Math.max(1, Math.ceil(gold * (d >= 0 ? GOLD_UP[Math.min(5, d)] : 1.5 ** -d))) : 0);
   function costAt(q, t) {
-    return q.list.reduce((sum, x) => sum + stonesFor(x.n, t - standard(x.g)), 0);
+    return FieldCore.stoneCost(
+      q.list.reduce((sum, x) => sum + x.n, 0),
+      t,
+    );
   }
   function goldAt(q, t) {
     return q.list.reduce((sum, x) => sum + goldFor(x.gold, t - standard(x.g)), 0);
@@ -134,11 +137,13 @@ const Temper = (() => {
       }
     return { ...unitsOf(townAt(t, 0, t.big ? -33 : 0)), angle: 0, inn: false };
   }
-  function rescue() {
+  function rescue(immediate = false) {
     if (!P || P.hp > 0) return;
+    if (!immediate && Requiem146.active) return;
     let t = townOf(P.shelter11) || townOf("mirte"),
       spot = doorstep(t),
       cost = loss(P.gold);
+    if (!immediate) return Requiem146.begin(t.name + (spot.inn ? "の宿屋" : "の拠点"), cost);
     P.gold -= cost;
     P.hp = A.hp;
     P.mp = A.mp;

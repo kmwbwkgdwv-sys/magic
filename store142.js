@@ -150,7 +150,7 @@ const Store142 = (() => {
               : g.artisan144
                 ? desc(Temper.town().name + "の銘品。土地の属性に合わせた特別な細工が施されています。")
                 : desc("町ごとに特産のシリーズが並びます。王都・鍛冶の町・外縁の港町には至宝の逸品も入荷します。")),
-        button("buy:" + i, P.items.length >= 60 ? "鞄がいっぱい" : P.gold < p ? "ゴールドが足りない" : "購入 " + num(p) + " G", "gold", P.gold < p || P.items.length >= 60) +
+        button("buy:" + i, P.items.length >= BAG_MAX ? "鞄がいっぱい" : P.gold < p ? "ゴールドが足りない" : "購入 " + num(p) + " G", "gold", P.gold < p || P.items.length >= BAG_MAX) +
           tryButton("stock." + i),
       );
     }
@@ -161,7 +161,7 @@ const Store142 = (() => {
           "</div>" +
           desc("いま身につけている装備です。売るときは、先に外して鞄に入れてください。") +
           line("売値", num(sellPrice(g)) + " G"),
-        button("strip:" + i, P.items.length >= 60 ? "鞄がいっぱい" : "外す", "gold", P.items.length >= 60) + button("bag", "バッグを開く"),
+        button("strip:" + i, P.items.length >= BAG_MAX ? "鞄がいっぱい" : "外す", "gold", P.items.length >= BAG_MAX) + button("bag", "バッグを開く"),
       );
     const precious = Temper.broken(g) || g.sig !== undefined || g.eclipse || g.plus;
     return wrap(
@@ -255,7 +255,7 @@ const Store142 = (() => {
         "</select>";
     if (tab === "sell") tools = button("dumpgear:0", "普通をまとめて売る") + button("dumpgear:1", "上質以下をまとめて売る");
     const count =
-      tab === "sell" ? "買取 " + shown.length + " 品 ・ 鞄 " + P.items.length + " / 60" : tab === "lvup" ? "上限 Lv." + Math.min(100, P.lv) + "（自分のレベルまで）" : shown.length + " 品";
+      tab === "sell" ? "買取 " + shown.length + " 品 ・ 鞄 " + P.items.length + " 個" : tab === "lvup" ? "上限 Lv." + Math.min(100, P.lv) + "（自分のレベルまで）" : shown.length + " 品";
     const toolbar =
       '<div class="bar141">' +
       tools +

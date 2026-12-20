@@ -97,6 +97,11 @@ const FieldCore = (() => {
     bonus,
     color,
   }));
+  // 修理・転移は最低ランクの合計を一度だけ換算。無料の場合以外は1個が下限。
+  function stoneCost(base, rank) {
+    if (!Number.isSafeInteger(base) || base < 0 || !Number.isInteger(rank) || !tiers[rank]) return Infinity;
+    return base ? Math.max(1, Math.floor(base / 4 ** rank)) : 0;
+  }
   const tier = (lv) => tiers.findIndex((t) => lv >= t.min && lv <= t.max);
   const init = () => ({ stones: tiers.map(() => 0), gold: 0 });
   function enough(b, t, n) {
@@ -143,6 +148,6 @@ const FieldCore = (() => {
     item.bonusPct = (item.bonusPct || 0) + q.bonus;
     return true;
   }
-  return { field, tiers, tier, init, drop, sell, fuse, craft, need, upgrade };
+  return { field, tiers, tier, stoneCost, init, drop, sell, fuse, craft, need, upgrade };
 })();
 if (typeof module !== "undefined") module.exports = FieldCore;

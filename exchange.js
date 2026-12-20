@@ -320,7 +320,7 @@ const Exchange14 = (() => {
       if (a) return toast("自分の出品は買えません");
       if (d.stage !== "open") return toast("この品はもう売れました");
       if (P.gold < d.min) return toast("ゴールドが足りません");
-      if (parse(d.give)?.gear && P.items.length >= 60) return toast("鞄の装備がいっぱいです");
+      if (parse(d.give)?.gear && P.items.length >= BAG_MAX) return toast("鞄の装備がいっぱいです");
       const book = parse(d.give)?.book,
         rare = book && lines[book.l]?.rank >= 2;
       if (rare && P.books.some((x) => x.l === book.l)) return toast("同じ書をすでに持っています");
@@ -354,7 +354,7 @@ const Exchange14 = (() => {
   function pickup(id) {
     let d = groundList().find(([k]) => k === id)?.[1];
     if (!d || distance(P, d) > 3 * U || !parse(d.give)) return;
-    if (parse(d.give).gear && P.items.length >= 60) return toast("装備の空きがありません");
+    if (parse(d.give).gear && P.items.length >= BAG_MAX) return toast("装備の空きがありません");
     if (!online) {
       credit(parse(d.give));
       delete P.ground14[id];
@@ -503,7 +503,8 @@ const Exchange14 = (() => {
               : t === "tomes"
                 ? tomeIcon(tomes[k])
                 : t === "rec14"
-                  ? Artwork.gear({ slot: Math.max(0, Atelier14.recipes[k].i - 10), wt: Atelier14.recipes[k].i < 10 ? Atelier14.recipes[k].i : 0, rank: Atelier14.recipes[k].rank })
+                  ? Artwork.recipe(Atelier14.recipes[k])
+                  : t === "tokens12" ? Artwork.seal(+k)
                   : Artwork.coin;
     const tone = t === "goods" ? goods[k].color : t === "stones" ? FieldCore.tiers[k].color : t === "tomes" ? tomeRanks[tomes[k].rank].color : "#b0e1d3";
     return { art, name, tone, kind: "item" };

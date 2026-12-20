@@ -1,0 +1,378 @@
+/* 戦闘不能。画面演出中もiOSのアプリ表示領域内に操作ボタンを置く。 */
+body.fallen146on :is(#hud, #ink, #shade, #toast, #announce, #scrim, #reticle, #chat14, #posePanel) {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+body.fallen146on #view {
+  animation: still146 1.35s both ease-out;
+}
+#requiem146 {
+  position: fixed;
+  inset: 0;
+  z-index: 600;
+  isolation: isolate;
+  width: var(--gameW, 100vw);
+  height: var(--gameH, 100dvh);
+  color: #fff1da;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+  pointer-events: auto;
+  touch-action: none;
+  container-type: size;
+  line-height: 1.4;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif;
+}
+#requiem146[hidden] {
+  display: none !important;
+}
+#requiem146:before,
+.night146,
+.ash146 {
+  content: "";
+  position: absolute;
+  inset: 0;
+  height: var(--paintH, 100%);
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+#requiem146:before {
+  background: radial-gradient(ellipse at 50% 52%, transparent 13%, #380b1436 49%, #5c0c1cce 84%, #160813 100%);
+  animation: bruise146 1.36s ease-out both;
+}
+.night146 {
+  background:
+    linear-gradient(180deg, #060817f5, transparent 32%, transparent 68%, #040918f5),
+    radial-gradient(ellipse at 50% 46%, #0b0b1680 5%, #100b19ce 54%, #05081aff 95%);
+  animation: night146 var(--duration) both;
+}
+.ash146 i {
+  position: absolute;
+  width: clamp(2px, 0.3vw, 5px);
+  aspect-ratio: 1;
+  transform: rotate(45deg);
+  background: #ffdc8b;
+  box-shadow:
+    0 0 5px #ff6825,
+    0 0 10px #ff961f99;
+  top: 90%;
+  left: var(--x);
+  animation: ember146 var(--fall) linear var(--delay) infinite;
+}
+.eulogy146 {
+  text-align: center;
+  margin-top: -3.5cqh;
+  text-shadow:
+    0 3px 9px #010211,
+    0 0 24px #01010c;
+  animation: lost146 var(--duration) both;
+}
+.crestDead146 {
+  width: 20cqh;
+  height: 20cqh;
+  display: block;
+  margin: 0 auto 1.3cqh;
+  color: #ffdba2;
+  filter: drop-shadow(0 0 6px #ed632a85);
+}
+.fallen146 {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1.5em;
+  color: #f3b68c;
+  font-size: clamp(10px, 3cqh, 20px);
+  letter-spacing: 0.51em;
+}
+.fallen146 span {
+  padding-left: 0.51em;
+}
+.fallen146 svg {
+  margin: 0;
+  width: 14cqw;
+  height: 5cqh;
+}
+.fallen146 svg:last-child {
+  transform: scaleX(-1);
+}
+#requiem146 h2 {
+  color: #fff3de;
+  font-weight: 500;
+  font-size: clamp(26px, 10.5cqh, 78px);
+  line-height: 1.35;
+  letter-spacing: 0.32em;
+  padding-left: 0.32em;
+  margin: 0.6cqh 0 2.8cqh;
+  max-width: none;
+  text-shadow:
+    0 3px 8px #000,
+    0 0 0.7em #ea957780;
+}
+#requiem146 .lost146 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #dfd3c9;
+  font-size: clamp(13px, 4.1cqh, 30px);
+  gap: 0.35em;
+}
+#requiem146 .lost146 .itile {
+  margin: 0 0.12em 0 0;
+  width: 1.45em;
+  height: 1.45em;
+  border-radius: 50%;
+}
+#requiem146 .lost146 strong {
+  color: #ffbc94;
+  font-weight: 600;
+}
+.inn146 {
+  color: #ece6d7;
+  letter-spacing: 0.065em;
+  font-size: clamp(12px, 3.8cqh, 24px);
+  margin-top: 3.3cqh;
+}
+.thread146 {
+  width: 64%;
+  max-width: 49cqw;
+  height: 1px;
+  background: #ebc08944;
+  margin: 3.3cqh auto 0;
+}
+.thread146 i {
+  display: block;
+  transform-origin: left;
+  width: 100%;
+  height: 1px;
+  background: #ffdd99;
+  box-shadow: 0 0 6px #ffb563;
+  animation: goHome146 var(--duration) linear both;
+}
+#requiem146 button {
+  position: absolute;
+  bottom: max(5cqh, env(safe-area-inset-bottom));
+  right: max(4cqw, env(safe-area-inset-right));
+  background: #0b0d1bbd;
+  color: #efdfcc;
+  border: 1px solid #f3d1a677;
+  border-radius: 2em;
+  padding: 0.5em 1.4em;
+  min-height: 36px;
+  letter-spacing: 0.08em;
+  font-size: clamp(12px, 3.4cqh, 19px);
+}
+#requiem146.dawn146 {
+  background: #090e20;
+  pointer-events: none;
+  animation: dawn146 0.48s ease-in both;
+}
+#requiem146.dawn146 > * {
+  display: none;
+}
+#requiem146.dawn146:before {
+  background: radial-gradient(ellipse, #76513944, #030917);
+  animation: none;
+}
+#requiem146.soft146:before,
+#requiem146.soft146 .ash146 {
+  display: none;
+}
+#requiem146.soft146 .night146,
+#requiem146.soft146 .eulogy146 {
+  animation: none;
+}
+body.fallen146on:has(.soft146) #view {
+  animation: none;
+}
+@keyframes bruise146 {
+  0% {
+    opacity: 0.88;
+  }
+  33% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.4;
+  }
+}
+@keyframes night146 {
+  0% {
+    opacity: 0;
+  }
+  23% {
+    opacity: 0.42;
+  }
+  44% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes lost146 {
+  0%,
+  20% {
+    opacity: 0;
+    transform: translateY(4cqh);
+  }
+  39%,
+  94% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0.55;
+  }
+}
+@keyframes ember146 {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.8;
+  }
+  80% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate(var(--drift), -75vh) rotate(230deg);
+  }
+}
+@keyframes goHome146 {
+  0%,
+  30% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+@keyframes dawn146 {
+  0%,
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* v14.7 光が昇る側を空け、右側の陰影に帰還の情報を置く。 */
+#requiem146:not(.soft146, .dawn146) .night146 {
+  background:
+    linear-gradient(0deg, #060713ee, transparent 27%, transparent 77%, #080817c7),
+    linear-gradient(90deg, #0e0a1c28 24%, #110b1d35 39%, #140d1de8 64%, #0d0917f7 95%),
+    radial-gradient(ellipse at 28% 51%, transparent 21%, #17081086 63%, #100819ef);
+}
+#requiem146:not(.soft146, .dawn146):before {
+  background: radial-gradient(ellipse at 33% 50%, transparent 18%, #4e051744 60%, #67081ee6 88%, #280414);
+}
+#requiem146:not(.soft146) .eulogy146 {
+  position: absolute;
+  left: 52cqw;
+  right: 6cqw;
+  top: 9cqh;
+  margin: 0;
+}
+#requiem146:not(.soft146) .crestDead146 {
+  width: 21cqh;
+  height: 21cqh;
+  filter: drop-shadow(0 0 6px #ffc06455) drop-shadow(0 0 20px #f45d1238);
+}
+#requiem146:not(.soft146) .fallen146 {
+  gap: 1em;
+  font-size: clamp(9px, min(1.55cqw, 2.8cqh), 20px);
+}
+#requiem146:not(.soft146) .fallen146 svg {
+  width: 10cqw;
+}
+#requiem146:not(.soft146) h2 {
+  font-size: clamp(24px, min(5.5cqw, 10.7cqh), 96px);
+  font-weight: 500;
+  margin: 0.6cqh 0 3.2cqh;
+  letter-spacing: 0.21em;
+  padding-left: 0.21em;
+}
+#requiem146:not(.soft146) .lost146 {
+  font-size: clamp(12px, min(2.3cqw, 4cqh), 28px);
+}
+#requiem146:not(.soft146) .inn146 {
+  font-size: clamp(11px, min(2.12cqw, 3.8cqh), 26px);
+  letter-spacing: 0.06em;
+  margin-top: 3.8cqh;
+  color: #fff0d8;
+}
+#requiem146 .place147 {
+  display: block;
+  letter-spacing: 0.33em;
+  color: #dcac75;
+  margin-bottom: 1cqh;
+  font-size: clamp(10px, min(1.5cqw, 2.8cqh), 19px);
+}
+#requiem146 .place147:before,
+#requiem146 .place147:after {
+  content: "";
+  display: inline-block;
+  width: 3.3em;
+  height: 1px;
+  margin: 0 0.95em 0.42em;
+  background: linear-gradient(90deg, transparent, #dbad6580);
+}
+#requiem146 .place147:after {
+  transform: scaleX(-1);
+}
+#requiem146:not(.soft146) .thread146 {
+  width: 70%;
+  height: 2px;
+  background: #c68c474a;
+  margin: 3.47cqh auto 0;
+}
+#requiem146:not(.soft146) .thread146 i {
+  position: relative;
+  box-shadow: 0 0 10px #ff9433;
+}
+#requiem146:not(.soft146) .thread146 i:after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -2px;
+  width: 5px;
+  height: 5px;
+  background: #ffefcc;
+  box-shadow: 0 0 8px 2px #ffad5099;
+  transform: rotate(45deg);
+}
+#requiem146:not(.soft146) .ash146 {
+  opacity: 0.47;
+}
+#requiem146:not(.soft146, .dawn146):after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(#060612 0%, #0d0d20 72%, #251924);
+  animation: nightfall147 var(--duration) linear both;
+}
+@keyframes nightfall147 {
+  0%,
+  88% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes still146 {
+  from {
+    filter: saturate(1);
+  }
+  to {
+    filter: saturate(0.74) brightness(0.97);
+  }
+}
+#requiem146 button {
+  bottom: max(3cqh, env(safe-area-inset-bottom));
+  min-height: clamp(32px, 9cqh, 60px);
+}

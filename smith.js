@@ -40,8 +40,8 @@ const Smith = (() => {
   const risk = () =>
     "死亡時 −" + Temper.loss(P.gold) + " G（20%）　帰還先　" + (townOf(P.shelter11) || townOf("mirte")).name + "の宿屋";
   const rate = (q) => {
-    const t = q.list ? Math.max(...q.list.map((x) => Temper.standard(x.g))) : Temper.standard(q.g || q);
-    return '<span class="rate11">' + q.gold + " G ＋ " + FieldCore.tiers[t].name + " ×" + q.n + "</span>";
+    const bill=q.list?q:{list:[{...q,g:q.g||q}]};
+    return '<span class="rate11">' + Temper.goldAt(bill,0) + " G ＋ 微かな魔石 ×" + Temper.costAt(bill,0) + "</span>";
   };
   function summary() {
     const count = P.equip.filter(broken).length;
@@ -133,7 +133,7 @@ const Smith = (() => {
           (label==="装備中"?'<em class="flag141">装</em>':"")+'</span><span class="label141">'+safeText(g.name)+(g.plus?" +"+g.plus:"")+'</span><span class="sub141" style="color:'+(left(g)?"#f8d9a7":"#ff9880")+'">耐久 '+left(g)+' / '+max(g)+'</span></button>'
         ).join("")+'</div>' :
         "<p>すべての装備が万全です。</p>") +
-      "<details><summary>修理料金と耐久のしくみ</summary><p>耐久0では装備の効果が止まり、武器は素手に切り替わります。修理後は装備中の効果が戻ります。全損で新品価格の約7.5％と魔石が必要です。消耗度に比例して安くなります。上位の魔石で払うと魔石の数もゴールドも大きく減り、下位の魔石では両方が増えます。下表はLv.10・標準の魔石の例です。</p>" +
+      "<details><summary>修理料金と耐久のしくみ</summary><p>耐久0では装備の効果が止まり、武器は素手に切り替わります。修理後は装備中の効果が戻ります。消耗度に応じて必要な魔石とゴールドが変わります。上位の魔石で払うと金額も下がります。下表はLv.10の装備を微かな魔石で全損から修理する例です。</p>" +
       grades
         .map(
           (name, i) =>
@@ -153,7 +153,6 @@ const Smith = (() => {
   }
   function confirm() {
     const q = { ...pending, n: Temper.costAt(pending, tier), gold: Temper.goldAt(pending, tier) },
-      rec = Math.max(...q.list.map((x) => Temper.standard(x.g))),
       s = FieldCore.tiers[tier],
       lack = P.stones[tier] < q.n || P.gold < q.gold;
     return (
@@ -171,7 +170,7 @@ const Smith = (() => {
               '<small class="' +
               (P.stones[i] < Temper.costAt(q, i) ? "down" : "up") +
               '">' +
-              (rec === i ? "標準 " : "") +
+              (i === 0 ? "基準 " : "") +
               "必要 " +
               Temper.costAt(q, i) +
               " / 所持 " +
@@ -206,7 +205,7 @@ const Smith = (() => {
       "</small></div>" +
       button("no11", "戻る") +
       button("pay11", "修理する", "gold", lack) +
-      "</div><small>標準の魔石より1段階上の魔石なら必要数は半分（最低1個）、ゴールドは45％に。2段階上なら20％、3段階上なら10％です。1段階下の魔石では必要数が2倍、ゴールドが1.5倍になり、下がるほど増えます。一括時は各品ごとに計算して合計します。</small>" +
+      "</div><small>微かな魔石で合計 " + pending.n + " 個分。1ランク上がるごとに4で割り、余りは切り捨てます（最低1個）。一括修理は合計後に換算します。</small>" +
       q.list
         .map(
           (x) =>
@@ -215,9 +214,7 @@ const Smith = (() => {
             '<span class="rate11">' +
             Temper.goldAt({ list: [x] }, tier) +
             " G ＋ " +
-            s.name +
-            " ×" +
-            Temper.costAt({ list: [x] }, tier) +
+            "微かな魔石換算 ×" + x.n +
             "</span>" +
             "</div>",
         )
@@ -229,7 +226,7 @@ const Smith = (() => {
     let bill = Temper.bill(id);
     if (!town() || !bill.n) return;
     pending = bill;
-    tier = Math.max(...bill.list.map((x) => Temper.standard(x.g)));
+    tier = 0;
     note = "";
     show("smith");
     return true;

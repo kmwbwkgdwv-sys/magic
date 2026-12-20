@@ -1,6 +1,6 @@
 "use strict";
 // v13 町の転移陣。転移はここからだけできる。
-// 一度訪れた町の転移陣へ、魔石を払って飛ぶ。遠いほど上位の魔石が多く要る。
+// 一度訪れた町の転移陣へ、魔石を払って飛ぶ。距離に応じて必要数が増える。
 const Waygate = (() => {
   const gates = [];
   const fixtures = [];
@@ -85,14 +85,28 @@ const Waygate = (() => {
       addLod(base, 230, 6);
       let glow = new T.Mesh(
         new T.PlaneGeometry(R * 2, R * 2),
-        new T.MeshBasicMaterial({ map: sigil(), color: 0x8fe9ff, transparent: true, opacity: 0.85, depthWrite: false, blending: T.AdditiveBlending }),
+        new T.MeshBasicMaterial({
+          map: sigil(),
+          color: 0x8fe9ff,
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+        }),
       );
       glow.rotation.x = -Math.PI / 2;
       glow.position.y = 0.14;
       base.add(glow);
       let pillar = new T.Mesh(
         new T.CylinderGeometry(R * 0.82, R * 0.95, 4.2, 28, 1, true),
-        new T.MeshBasicMaterial({ color: 0x7fe0ff, transparent: true, opacity: 0.1, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }),
+        new T.MeshBasicMaterial({
+          color: 0x7fe0ff,
+          transparent: true,
+          opacity: 0.1,
+          depthWrite: false,
+          side: T.DoubleSide,
+          blending: T.AdditiveBlending,
+        }),
       );
       pillar.position.y = 2.2;
       base.add(pillar);
@@ -115,77 +129,26 @@ const Waygate = (() => {
       .filter((g) => g.town.zone === Z.id || distance(g, P) < 500)
       .map((g) => ({ x: g.x, y: g.y, name: "転移陣　" + g.town.name.split(" ").pop(), act: "waygate", reach: (R + 1) * U }));
   const here = () => (P && P.d < 0 ? gates.find((g) => distance(g, P) < (R + 1) * U) : null);
-  // 距離に応じた料金。450 m ごとに魔石の等級が1つ上がり、その中で2〜4個。
+  // v14.6 距離料金を最下位の魔石の個数で確定して、支払う等級へ換算する。
   function fee(a, b) {
-    let m = Math.hypot(a.wx - b.wx, a.wz - b.wz),
-      tier = Math.min(4, Math.floor(m / 450)),
-      n = 2 + Math.min(2, Math.floor((m % 450) / 150));
-    return { m, tier, n };
+    const m = Math.hypot(a.wx - b.wx, a.wz - b.wz);
+    const tier = Math.min(4, Math.floor(m / 450));
+    const n = 2 + Math.min(2, Math.floor((m - tier * 450) / 150));
+    return { m, tier, n, base: n * 4 ** tier };
   }
-  // 支払える組み合わせ。上位の石は同じ数、下位の石は1段階ごとに4倍（工房の合成と同じ比率）。
-  function options(cost) {
-    let out = [];
-    for (let t = 0; t < FieldCore.tiers.length; t++) {
-      let n = t >= cost.tier ? cost.n : cost.n * 4 ** (cost.tier - t);
-      if (n > 999) continue;
-      out.push({ t, n, ok: (P.stones[t] || 0) >= n });
-    }
-    // 推奨の石を先頭に、持っているものを優先して並べる。
-    return out.sort((a, b) => (b.t === cost.tier) - (a.t === cost.tier) || b.ok - a.ok || Math.abs(a.t - cost.tier) - Math.abs(b.t - cost.tier)).slice(0, 3);
-  }
-  const stoneChip = (t, n) =>
-    '<b style="color:' + FieldCore.tiers[t].color + '">' + FieldCore.tiers[t].name + "</b> ×" + n;
   function page() {
-    let g = here();
-    if (!g) return "<p>転移陣の上で使えます。</p>";
-    let own =
-      FieldCore.tiers
-        .map((t, i) => (P.stones[i] ? '<span style="color:' + t.color + '">' + t.name + " " + P.stones[i] + "</span>" : ""))
-        .filter(Boolean)
-        .join("　") || "魔石を持っていません";
-    let rows = towns
-      .filter((t) => t !== g.town)
-      .map((t) => {
-        let to = gates.find((q) => q.town === t),
-          known = P.towns.includes(t.id);
-        if (!known) return row("<b>まだ訪れていない町</b>" + sub((t.port!=null?rims12[t.port]:zones[t.zone]).name + " Lv." + (t.difficulty||zones[t.zone].lv) + "　歩いて訪れると行き先に加わります"), "");
-        let cost = fee(g, to);
-        return row(
-          "<b>" + t.name + "</b>" + sub(Math.round(cost.m) + " m　必要 " + stoneChip(cost.tier, cost.n)),
-          options(cost)
-            .map((o) => button("tp13:" + t.id + ":" + o.t, FieldCore.tiers[o.t].name.replace("の魔石", "").replace("魔石", "") + " ×" + o.n, o.t === cost.tier ? "gold" : "", !o.ok))
-            .join(""),
-        );
-      })
-      .join("");
-    let altar = P.echo9?.claims?.includes(1)
-      ? row("<b>星蝕の祭壇</b>" + sub("必要 " + stoneChip(2, 3)), button("altar13", "祭壇へ", "gold", (P.stones[2] || 0) < 3))
-      : "";
-    return (
-      "<p><b>" +
-      g.town.name +
-      "の転移陣</b>　10秒後、半径6 m内のパーティー全員が転移。発動者だけが魔石を支払います。発動者が範囲を出ると中止します。遠い町ほど上位の魔石が必要です（450 m ごとに1段階）。下位の魔石は1段階につき4倍で代わりにできます。</p>" +
-      '<p class="stones13">所持　' +
-      own +
-      "</p>" +
-      rows +
-      altar
-    );
+    return Routes146.page(here());
   }
   function jump(id, tier) {
-    let g = here(),
-      t = townOf(id),
-      to = gates.find((q) => q.town === t);
-    if (!g || !to || to === g || !P.towns.includes(id)) return;
-    let cost = fee(g, to),
-      o = options(cost).find((o) => o.t === +tier) || { t: +tier, n: +tier >= cost.tier ? cost.n : cost.n * 4 ** (cost.tier - +tier) };
-    if (!(+tier >= 0) || (P.stones[o.t] || 0) < o.n) return toast("魔石が足りません");
-    Transit14.begin(g,id,o);
+    const g = here(),
+      o = Routes146.quote(g, id, +tier);
+    if (!o || !Routes146.selected(id, +tier)) return toast("転移先と魔石を選び直してください");
+    if ((P.stones[o.t] || 0) < o.n) return toast("魔石が足りません");
+    Transit14.begin(g, id, o);
   }
   function altar() {
     if (!here()) return toast("転移陣の上で使えます");
-    if ((P.stones[2] || 0) < 3) return toast("蒼の魔石が3個必要です");
-    if(P.echo9.claims.includes(1))Transit14.begin(here(),"altar",{t:2,n:3});
+    if (P.echo9.claims.includes(1)) Routes146.choose("altar");
   }
   // 画面の登録は、すべてのファイルを読み込んだあとに行う（この部品は描画の準備より先に読み込む）。
   addEventListener("DOMContentLoaded", () => {

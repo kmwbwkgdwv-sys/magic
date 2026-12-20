@@ -218,10 +218,11 @@ const Forge = (() => {
     slot = 0,
     tab = "trade",
     note = "",
-    confirmSale = false;
+    confirmSale = false,
+    ek = "e0"; // v14.8: 強化する装備（e＝装備中の部位、i＝鞄の番号）
   function smith() {
     if (
-      P.items.length >= 60 ||
+      P.items.length >= BAG_MAX ||
       !P.echo9.areas.includes(z) ||
       P.mats[z] < 2 ||
       P.stones[t] < 6 ||
@@ -276,7 +277,7 @@ const Forge = (() => {
     if (tab === "make") {
       let lv = clamp(P.lv, s.min, s.max),
         gRank = [1, 1, 2, 2, 3, 4][t],
-        can = Atelier14.can("f"+t+"_"+item)&&P.echo9.areas.includes(z) && n >= 6 && P.mats[z] >= 2 && P.items.length < 60;
+        can = Atelier14.can("f"+t+"_"+item)&&P.echo9.areas.includes(z) && n >= 6 && P.mats[z] >= 2 && P.items.length < BAG_MAX;
       let preview = gearPreview(lv, gRank);
       return (
         '<div class="form9"><label>装備' +
@@ -315,7 +316,7 @@ const Forge = (() => {
           Atelier14.text("f"+t+"_"+item)+          button("f9:make", "鍛造", "gold", !can),
         ) +
         "<p>" +
-        (P.items.length >= 60
+        (P.items.length >= BAG_MAX
           ? "鞄に空きがありません。"
           : !P.echo9.areas.includes(z)
             ? "その地方で魔物を倒して刻印を手に入れ、製法書と素材をそろえましょう。"
@@ -401,39 +402,210 @@ const Forge = (() => {
       "</select>"
     );
   }
-  function page9() {
+  // v14.8: 魔石工房はバッグや店と同じ大きな画面にし、横6列・10列の一覧と右の詳しい説明で操作する。
+  const target = () => (ek[0] === "i" ? P.items[+ek.slice(1)] : P.equip[+ek.slice(1)]) || P.equip[0];
+  function tile(key, art, name, note, on, tone, flag = "", extra = "") {
     return (
-      '<div class="f9"><div class="head9">' +
-      icon(8) +
-      "<b>星炉　" +
-      P.gold +
-      " G</b><small>魔石　" +
-      total() +
-      " 個</small></div>" +
-      '<div class="stones9">' +
-      tiers
-        .map((s, i) =>
-          button(
-            "f9:t:" + i,
-            icon(i) + "<span>" + s.name + "</span><strong>×" + P.stones[i] + "</strong>",
-            i === t ? "chosen" : "",
-          ),
+      '<button type="button" class="cell141 fg148' +
+      (on ? " picked141" : "") +
+      extra +
+      '" style="--accent:' +
+      tone +
+      '" data-do="' +
+      key +
+      '" title="' +
+      safeText(name) +
+      '"><span class="pic141">' +
+      art +
+      (flag ? '<em class="flag141">' + flag + "</em>" : "") +
+      '</span><span class="label141">' +
+      safeText(name) +
+      '</span><span class="amount141">' +
+      note +
+      "</span></button>"
+    );
+  }
+  let columns149 = 10, allPlans149 = false;
+  const forgeGrid = (cells, guide) =>
+    '<div class="pack-grid c' + columns149 + '" style="--cols:' + columns149 + '">' +
+    cells.join("") +
+    '<div aria-hidden="true" class="empty141"></div>'.repeat((columns149 - (cells.length % columns149)) % columns149) + guide +
+    "</div>";
+  const fact = (k, v) => '<div class="fact141"><span>' + k + "</span><strong>" + v + "</strong></div>";
+  const req146 = (art, name, n, need) =>
+    fact(
+      '<span class="need146">' + art + name + "</span>",
+      '<span class="' + (n < need ? "short146" : "") + '">' + n + " / " + need + "</span>",
+    );
+  const stoneBar = () =>
+    '<div class="stones148">' +
+    tiers
+      .map((x, i) => button("f9:t:" + i, icon(i) + "<span>×" + P.stones[i] + "</span>", i === t ? "chosen" : ""))
+      .join("") +
+    "</div>";
+  function tradeView() {
+    const cells = tiers.map((x, i) => tile("f9:t:" + i, icon(i), x.name, "×" + P.stones[i], i === t, x.color));
+    const x = tiers[t],
+      n = P.stones[t];
+    const side =
+      '<div class="text141"><div class="headline141">' +
+      icon(t) +
+      "<div><strong>" +
+      x.name +
+      "</strong><small>所持 " +
+      n +
+      " 個</small></div></div>" +
+      fact("使うレベル帯", "Lv." + x.min + "〜" + x.max) +
+      fact("売値 ／ 買値", x.price + " G ／ " + x.price * 2 + " G") +
+      fact("強化の補正", "＋" + x.bonus + "%") +
+      (t < 5 ? fact("合成", "4個 → " + tiers[t + 1].name + " ×1") : fact("合成", "最高級の魔石です")) +
+      '<p class="story141">魔物は1個、群れの長と巨獣は2個、ボスは5個落とします。下位の魔石は4個で1つ上の魔石になります。</p></div>' +
+      '<div class="act141">' +
+      button("f9:buy:1", "1個買う " + x.price * 2 + " G", "gold", P.gold < x.price * 2) +
+      button("f9:buy:10", "10個買う " + x.price * 20 + " G", "", P.gold < x.price * 20) +
+      button("f9:sell:1", "1個売る +" + x.price + " G", "", !n) +
+      button("f9:bulk", confirmSale ? "確定 +" + x.price * n + " G" : "全部売る", "", n < 2) +
+      (t < 5 ? button("f9:fuse", "合成（4→1）", "gold", n < 4) + button("f9:fuseall", "合成できるだけ", "", n < 4) : "") +
+      "</div>";
+    return { cells, side, bar: "<b>魔石 " + total() + " 個</b><span class=\"tip141\">押して選ぶ → 右で売買・合成</span>" };
+  }
+  function makeView() {
+    const s = tiers[t],
+      lv = clamp(P.lv, s.min, s.max),
+      gRank = [1, 1, 2, 2, 3, 4][t];
+    const r = Atelier14.recipes["f" + t + "_" + item];
+    const tierPlans = h => pieces.map((_, i) => Atelier14.recipes["f" + h + "_" + i]);
+    const plans = allPlans149 ? tiers.flatMap((_, h) => tierPlans(h)) : tierPlans(t);
+    const known = plan => (P.rec14[plan.id] || 0) > 0;
+    if (allPlans149) plans.sort((a, b) => Number(known(b)) - Number(known(a)));
+    const cells = plans.map(plan => {
+      const h = +plan.id[1], book = known(plan);
+      const ready = Atelier14.can(plan.id) && P.echo9.areas.includes(z) && P.stones[h] >= 6 && P.mats[z] >= 2;
+      const key = allPlans149 ? "f9:plan:" + (h * pieces.length + plan.i) : "f9:item:" + plan.i;
+      return tile(key, Artwork.recipe(plan), plan.name, allPlans149 ? names[h] : "Lv." + lv,
+        plan === r, tiers[h].color, !book ? "×" : ready ? "▲" : "", book ? "" : " lack148");
+    });
+    const preview = gearPreview(lv, gRank),
+      n = P.stones[t],
+      can = Atelier14.can("f" + t + "_" + item) && P.echo9.areas.includes(z) && n >= 6 && P.mats[z] >= 2 && P.items.length < BAG_MAX;
+    const side =
+      '<div class="text141"><div class="headline141">' +
+      (forms(item).axe ? axeIcon() : Artwork.gear({ ...forms(item), rank: gRank })) +
+      '<div><strong style="color:' +
+      colors[gRank] +
+      '">' +
+      names[t] +
+      "の" +
+      pieces[item] +
+      "</strong><small>Lv." +
+      lv +
+      "　" +
+      grades[gRank] +
+      "</small></div></div>" +
+      '<label class="zone148">素材の産地' +
+      select(
+        "zone",
+        zones.map((a) => a.name + (P.echo9.areas.includes(a.id) ? "" : "・未開放")),
+        z,
+      ) +
+      "</label>" +
+      fact("性能", gearText(preview)) +
+      fact("産地の効果", perkText(traits[z])) +
+      fact("製法書", Artwork.recipe(r) + (known(r) ? " 入手済み" : " 未入手")) +
+        req146(icon(t), s.name, n, 6) +
+        req146(Artwork.mat(z), zones[z].mat, P.mats[z] || 0, 2) +
+        r.needs.map(([k, q]) => req146(Artwork.ore(k), Atelier14.materials[k], P.ore14[k] || 0, q)).join("") +
+      '<p class="story141">' +
+      (!P.echo9.areas.includes(z)
+        ? "その地方で魔物を倒して刻印を手に入れると、その産地の素材で作れます。"
+        : barred(preview)
+          ? "装着は" + barred(preview) + "。"
+          : "完成品は鞄の装備欄へ。戦斧は剣士系の適性を使います。上の魔石を選ぶと作れる装備の等級が変わります。") +
+      "</p></div>" +
+      '<div class="act141">' +
+      button("f9:make", "鍛造 " + r.cost.toLocaleString("ja-JP") + " G", "gold", !can) +
+      button("craft14", "製法書・鍛造素材") +
+      "</div>";
+    return { cells, side, bar: stoneBar() +
+      button("f9:plans", allPlans149 ? "選択中の魔石のみ" : "全ランク", "allPlans149" + (allPlans149 ? " chosen" : "")) +
+      '<b class="known149">製法書 ' + plans.filter(known).length + '/' + plans.length + '</b>' +
+      '<span class="tip141">▲ 作成可　× 未入手</span>' };
+  }
+  function enhanceView() {
+    const list = [
+      ...P.equip.map((g, i) => ["e" + i, g]),
+      ...P.items.map((g, i) => ["i" + i, g]).filter(([, g]) => !g.plain),
+    ];
+    if (!list.some(([k]) => k === ek)) ek = "e0";
+    const cells = list.map(([k, g]) => {
+      const q = upNeed(g),
+        canUp = q && !Temper.broken(g) && P.stones[q.t] >= q.n;
+      return tile("f9:ek:" + k, Artwork.gear(g), g.name, g.plus ? "＋" + g.plus : k[0] === "e" ? slotNames[+k.slice(1)] : "Lv." + g.lv, k === ek, colors[g.rank] || "#dfe7f0", k[0] === "e" ? "装" : canUp ? "▲" : "", k[0] === "e" ? " worn142" : "");
+    });
+    const g = target(),
+      step = g.plus || 0,
+      q = upNeed(g),
+      lack = q && P.stones[q.t] < q.n;
+    const side =
+      '<div class="text141">' +
+      gearName(g) +
+      Smith.meter(g) +
+      fact("性能", gearText(g)) +
+      fact("強化補正", "＋" + (g.bonusPct || 0) + "%" + (q ? " → ＋" + ((g.bonusPct || 0) + q.bonus) + "%" : "（最大）")) +
+      (q ? fact("次に必要な魔石", icon(q.t) + FieldCore.tiers[q.t].name + " ×" + q.n + '　<em class="' + (lack ? "down" : "up") + '">所持 ' + P.stones[q.t] + "</em>") : "") +
+      '<div class="ladder142">' +
+      ladder(g)
+        .map(
+          (r, i) =>
+            '<div class="' +
+            (i < step ? "done142" : i === step ? "now142" : "") +
+            '"><b>＋' +
+            (i + 1) +
+            "</b>" +
+            icon(r.t) +
+            "<span>×" +
+            r.n +
+            "</span><small>＋" +
+            r.bonus +
+            "%</small></div>",
         )
         .join("") +
       "</div>" +
-      seg(
-        [
-          ["trade", "売買・合成"],
-          ["make", "装備を作る"],
-          ["enhance", "装備を強化"],
-        ]
-          .map(([k, title]) => button("f9:tab:" + k, title, k === tab ? "chosen" : ""))
-          .join(""),
-      ) +
+      '<p class="story141">最大5回強化できます。使う魔石は装備のレベルで決まり、強化するたびに1等級上の魔石が必要になります。外しても補正は残ります。</p></div>' +
+      '<div class="act141">' +
+      button("f9:up", Temper.broken(g) ? "先に修理" : !q ? "最大まで強化済み" : "強化 ＋" + (step + 1), "gold", Temper.broken(g) || !q || lack) +
+      "</div>";
+    return { cells, side, bar: "<b>装備 " + list.length + " 点</b><span class=\"tip141\">装＝装備中　▲＝今の魔石で強化できる</span>" };
+  }
+  function page9() {
+    const v = tab === "make" ? makeView() : tab === "enhance" ? enhanceView() : tradeView();
+    return (
+      '<div class="pack141 store142in forge148"><div class="top141"><div class="tabs141">' +
+      [
+        ["trade", "売買・合成"],
+        ["make", "装備を作る"],
+        ["enhance", "装備を強化"],
+      ]
+        .map(([k, title]) => button("f9:tab:" + k, title, k === tab ? "chosen" : ""))
+        .join("") +
+      '</div><span class="gold141">' +
+      Artwork.coin +
+      P.gold.toLocaleString("ja-JP") +
+      ' G</span></div><div class="body141"><div class="list141">' +
       (note ? '<div class="msg9">' + note + "</div>" : "") +
-      design() +
-      button("craft14","製法書・鍛造素材を確認","wide")+button("bag", "鞄を見る", "wide") +
-      "</div>"
+      '<div class="bar141">' +
+      v.bar +
+      '<div class="switch141">' +
+      [6, 10].map(n => button("f9:cols:" + n, n + "列", columns149 === n ? "chosen" : "")).join("") +
+      "</div></div>" +
+      forgeGrid(v.cells, tab === "trade" ?
+        '<div class="chain146"><b>魔石の合成</b>' +
+        (t < 5 ? "<div>" + icon(t) + tiers[t].name + " ×4　→　" + icon(t+1) + tiers[t+1].name + " ×1</div>" :
+          "<div>天星の魔石は最高ランクです。</div>") +
+        "<small>修理・転移では、1ランク上の魔石なら必要数は4分の1になります（端数切り捨て、最低1個）。</small></div>" : "") +
+      '</div><section class="side141" aria-live="polite">' +
+      v.side +
+      "</section></div></div>"
     );
   }
   function change(k, v) {
@@ -444,18 +616,53 @@ const Forge = (() => {
     show("forge", true);
   }
   function act9(k, v) {
+    if (k === "cols") {
+      columns149 = +v === 6 ? 6 : 10;
+      return;
+    }
     let confirm = confirmSale;
     confirmSale = false;
     note = "";
-    if (k === "tab") {
-      tab = v;
-      return;
-    }
     if (k === "t") {
+      allPlans149 = false;
       if (tiers[v]) t = +v;
       return;
     }
-    if(k==="buy" && P.gold>=tiers[t].price*2){P.gold-=tiers[t].price*2;P.stones[t]++;note=tiers[t].name+"を購入しました";}
+    if (k === "plans") {
+      allPlans149 = !allPlans149;
+      return;
+    }
+    if (k === "plan" && Number.isInteger(+v) && +v >= 0 && +v < tiers.length * pieces.length) {
+      t = Math.floor(+v / pieces.length);
+      item = +v % pieces.length;
+      return;
+    }
+    if (k === "tab" && ["trade", "make", "enhance"].includes(v)) {
+      tab = v;
+      return;
+    }
+    if (k === "item") {
+      if (pieces[v]) item = +v;
+      return;
+    }
+    if (k === "ek") {
+      if (/^[ei]\d+$/.test(v)) ek = v;
+      return;
+    }
+    if (k === "buy") {
+      const n = clamp(+v || 1, 1, 10),
+        cost = tiers[t].price * 2 * n;
+      if (P.gold >= cost) {
+        P.gold -= cost;
+        P.stones[t] += n;
+        note = tiers[t].name + " ×" + n + " を購入しました　−" + cost + " G";
+      }
+    }
+    if (k === "fuseall" && t < 5) {
+      let n = 0;
+      while (FieldCore.fuse(P, t)) n++;
+      if (n) note = tiers[t + 1].name + " を" + n + "個合成しました";
+    }
     if (k === "bulk" && !confirm) {
       confirmSale = true;
       note = "全ての" + tiers[t].name + "を売ります。もう一度押すと確定します。";
@@ -471,16 +678,16 @@ const Forge = (() => {
       let g = smith();
       if (g) note = g.name + " を鍛造しました";
     }
-    let q = k === "up" ? upNeed(P.equip[slot]) : null;
-    if (k === "up" && q && !Temper.broken(P.equip[slot]) && FieldCore.upgrade(P, q.t, P.equip[slot], upLevel(P.equip[slot]))) {
+    const tg = target();
+    let q = k === "up" ? upNeed(tg) : null;
+    if (k === "up" && q && !Temper.broken(tg) && FieldCore.upgrade(P, q.t, tg, upLevel(tg))) {
       // 通常は着替え時に捨てる初期装備も強化したら保管する。
-      let g = P.equip[slot];
-      if (g.plain) {
-        delete g.plain;
-        g.initial9 = 1;
+      if (tg.plain) {
+        delete tg.plain;
+        tg.initial9 = 1;
       }
       refresh();
-      note = P.equip[slot].name + " を強化しました（" + FieldCore.tiers[q.t].name + " −" + q.n + "）";
+      note = tg.name + " を強化しました（" + FieldCore.tiers[q.t].name + " −" + q.n + "）";
     }
     if (note) sound("coin");
   }
@@ -575,7 +782,7 @@ const Forge = (() => {
     change,
     act9,
     recipe(tier,index) {
-      t=tier;item=index;tab="make";z=P.echo9.areas[0]??4;
+      t=tier;item=index;tab="make";allPlans149=false;z=P.echo9.areas[0]??4;
     },
     reset() {
       confirmSale = false;

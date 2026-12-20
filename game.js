@@ -314,6 +314,7 @@ function refresh(heal = false) {
 function start(profile) {
   Vendors145.begin(null);
   P = migrate(profile);
+  delete P.tipLog146;
   $("scrim").hidden = true;
   hero = {
     dir: 1,
@@ -353,7 +354,7 @@ function start(profile) {
   Stride.init();
   Stride.hud();
   updateHUD();
-  if (P.hp <= 0) return Temper.rescue();
+  if (P.hp <= 0) return Temper.rescue(true);
   save();
   if (P.quest === 0 && nearby?.act === "elder") show("elder");
 }
@@ -578,7 +579,7 @@ function gain(n) {
   return "";
 }
 function obtain(item, force = false) {
-  if (P.items.length >= 60 && !force) {
+  if (P.items.length >= BAG_MAX && !force) {
     P.gold += sellPrice(item);
     return "鞄満杯・自動売却 " + sellPrice(item) + " G";
   }
@@ -693,8 +694,8 @@ function reward(e, r) {
   let msg = "+" + personalXp141(xp) + " EXP　+" + money + " G" + (mates ? "　パーティー +" + Math.round(mates * 100) + "%" : ""),
     up = gain(xp);
   msg += Tamer.gain(xp);
-  if(e.rim!==undefined&&!e.crystal144)msg+=Outlands12.drop(e);
-  msg+=Atelier14.drop(e);
+  if(e.rim!==undefined&&!e.crystal144){msg+=Outlands12.drop(e);icons+=Artwork.seal(e.rim);}
+  msg+=Atelier14.drop(e,art=>icons+=art);
   if (A.killMp) P.mp = Math.min(A.mp, P.mp + A.mp * A.killMp);
   const treasure144=Expanse144.drop(e);
   if(treasure144){msg+="　"+treasure144.name+" ×1";icons+=treasure144.art}
@@ -1395,6 +1396,7 @@ function regenMP14(dt){
  if(n){P.mp=Math.min(A.mp,P.mp+n);hero.regen14-=n}
 }
 function update(dt) {
+  if (Requiem146.active) { sendPosition(); return; }
   Transit14.tick();Exchange14.tick();
   if (P.hp <= 0) return Temper.rescue();
   const paused = !!page;

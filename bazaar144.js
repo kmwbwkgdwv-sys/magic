@@ -12,9 +12,17 @@ const Bazaar144 = (() => {
       '%"></i>'
     );
   }
-  function menu(){return Aurora145.menu()}
-  function open(){}
+  function menu() {
+    return Aurora145.menu();
+  }
+  function open() {}
   const views = {
+    potion: [
+      ["gold146", "すべて"],
+      ["cure146", "回復"],
+      ["buff146", "強化・補助"],
+      ["foe146", "戦闘道具"],
+    ],
     trade: [
       ["swap", "物々交換"],
       ["counter145", "素材・魔石を売る"],
@@ -34,9 +42,34 @@ const Bazaar144 = (() => {
   const wrap = (body, buttons) => '<div class="text141">' + body + '</div><div class="act141">' + buttons + "</div>";
   const fact = (l, r) => '<div class="fact141"><span>' + l + "</span><strong>" + r + "</strong></div>";
   function rows(tab) {
-    if (tab === "swap")
+    const kinds = { cure146: ["heal", "mana"], buff146: ["buff"], foe146: ["foe"] };
+    if (kinds[tab]) return rows("gold146").filter((x) => kinds[tab].includes(x.type));
+    if (tab === "swap" || tab === "gold146")
       return barter.map(([zone, need, id, count], k) => {
         const g = goods[id];
+        if (tab === "gold146") {
+          const cost = potionCost146(k);
+          return {
+            k,
+            type: g.type,
+            count,
+            name: g.name + " ×" + count,
+            art: Artwork.item(g),
+            tone: g.color,
+            n: money(cost),
+            body:
+              fact("所持数", (P.goods[id] || 0) + " 個") +
+              fact(
+                '<span class="need146">' + Artwork.mat(zone) + zones[zone].mat + "</span>",
+                money(Atelier14.offer("mats", zone)) + " × " + need,
+              ) +
+              fact("セット価格", money(cost)) +
+              '<p class="story141">' +
+              g.text +
+              "</p><small>素材の売値で換算。支払いはゴールドのみ。</small>",
+            action: button("potionBuy146:" + k, count + "個購入　" + money(cost), "gold", P.gold < cost),
+          };
+        }
         return {
           k,
           name: g.name,
@@ -44,8 +77,9 @@ const Bazaar144 = (() => {
           tone: g.color,
           n: "×" + count,
           body:
-            fact("必要素材", zones[zone].mat + " ×" + need) +
+            fact("必要素材", '<span class="need146">' + Artwork.mat(zone) + zones[zone].mat + " ×" + need + "</span>") +
             fact("素材の所持数", P.mats[zone] || 0) +
+            fact("ポーション屋の価格", money(potionCost146(k))) +
             fact("受取数", count + " 個") +
             '<p class="story141">' +
             g.text +
@@ -58,11 +92,7 @@ const Bazaar144 = (() => {
       const ore = tab === "ore",
         type = ore ? "ore14" : "mats";
       return (
-        ore
-          ? Object.keys(Atelier14.materials)
-          : tab === "mat"
-            ? P.echo9.areas
-            : zones.map((z) => z.id).filter((i) => P.mats[i])
+        ore ? Object.keys(Atelier14.materials) : tab === "mat" ? P.echo9.areas : zones.map((z) => z.id).filter((i) => P.mats[i])
       ).map((i) => {
         const k = +i,
           n = P[type][i] || 0,
@@ -107,7 +137,9 @@ const Bazaar144 = (() => {
     const head =
       '<div class="top141"><div class="tabs141">' +
       tabs
-        .map(([id, t]) => button(views[id] || id === "forge" || id === "counter145" ? id : "baz144:tab:" + id, t, tab === id ? "chosen" : ""))
+        .map(([id, t]) =>
+          button(views[id] || id === "forge" || id === "counter145" ? id : "baz144:tab:" + id, t, tab === id ? "chosen" : ""),
+        )
         .join("") +
       '</div><span class="gold141">' +
       Artwork.coin +
@@ -116,7 +148,8 @@ const Bazaar144 = (() => {
     const tool =
       '<div class="bar141"><b>' +
       items.length +
-      ' 種</b><span class="tip141">' +
+      (p === "potion" ? " セット" : " 種") +
+      '</b><span class="tip141">' +
       (p === "craft14" ? "製法書は繰り返し使用可" : tab === "mat" ? "刻印を手にした地方から入荷" : "選んで詳細を表示") +
       '</span><div class="switch141">' +
       [6, 10].map((q) => button("baz144:col:" + q, q + "列", q === n ? "chosen" : "")).join("") +
@@ -140,6 +173,7 @@ const Bazaar144 = (() => {
           x.tone +
           '"><span class="pic141">' +
           x.art +
+          (x.count ? '<em class="batch146">×' + x.count + "</em>" : "") +
           "</span>" +
           (n === 6 ? '<span class="label141">' + safeText(x.name) + "</span>" : "") +
           '<span class="amount141">' +
@@ -169,7 +203,7 @@ const Bazaar144 = (() => {
             '<div class="headline141">' +
               v.art +
               "<div><small>" +
-              tabs.find((x) => x[0] === tab)[1] +
+              (p === "potion" ? "ポーション屋　／　1セット" : tabs.find((x) => x[0] === tab)[1]) +
               "</small><strong>" +
               safeText(v.name) +
               "</strong></div></div>" +

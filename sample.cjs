@@ -1,6 +1,22 @@
 // Node.js で node sample.cjs を実行。ブラウザ版は astraveil-lab.html。
-const { field, init, drop, sell, fuse, craft, need, upgrade, tiers } = require("./field-core.js");
+const { field, init, drop, sell, fuse, craft, need, upgrade, tiers, stoneCost } = require("./field-core.js");
 const assert = require("node:assert/strict");
+assert.deepEqual(
+  tiers.map((_, t) => stoneCost(20, t)),
+  [20, 5, 1, 1, 1, 1],
+);
+for (const [n, t, k] of [
+  [0, 5, 0],
+  [3, 1, 1],
+  [4, 1, 1],
+  [15, 1, 3],
+  [31, 2, 1],
+  [32, 2, 2],
+  [48, 2, 3],
+  [2048, 5, 2],
+])
+  assert.equal(stoneCost(n, t), k);
+for (const t of [-1, 0.5, 6, NaN]) assert.equal(stoneCost(20, t), Infinity);
 
 // 100×100 の地図に9つの中心を置く。小数座標でも同じ式を使える。
 const centers = [48, 74, 92, 10, 1, 30, 20, 60, 84].map((lv, i) => ({
@@ -62,6 +78,9 @@ tiers.forEach((s, i) => {
   assert.equal(need(g), null);
   assert.equal(upgrade(bag, 5, g), false);
   assert.equal(g.bonusPct, bonus);
-  assert.equal(bag.stones.reduce((a, b) => a + b, 0), 24 + 60 * 6 - used);
+  assert.equal(
+    bag.stones.reduce((a, b) => a + b, 0),
+    24 + 60 * 6 - used,
+  );
 });
-console.log("分布・ランク境界・売却・合成・強化を確認しました。");
+console.log("分布・ランク境界・売却・合成・強化・修理と転移の魔石換算を確認しました。");

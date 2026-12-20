@@ -89,7 +89,7 @@ function failed(e) {
       "network/timeout":
         "通信に時間がかかっています。電波の良い場所で再試行してください。",
       PERMISSION_DENIED:
-        "接続を拒否されました。Firebase のルールを v14.7のもの（同梱の database.rules.json）に更新してください。",
+        "接続を拒否されました。Firebase のルールを v15.0のもの（同梱の database.rules.json）に更新してください。",
       "auth/operation-not-allowed":
         "Firebase のメール認証を有効にしてください。",
     }[e?.code?.startsWith?.("PERMISSION") ? "PERMISSION_DENIED" : e?.code] ||
@@ -194,6 +194,7 @@ $("enter").onsubmit = async (ev) => {
     try{localStorage.setItem("astraveil.lastWorld",room)}catch{}
     Passport14.clear();Community14.start();Exchange14.start();Transit14.start();
     sendPosition(true);
+    setTimeout(()=>Post150.tick(),1500);
   } catch (e) {
     console.error(e);
     for (let fn of unsubscribe.splice(0)) fn();

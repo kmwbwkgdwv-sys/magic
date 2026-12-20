@@ -1875,6 +1875,9 @@ function render(t, dt, title = false) {
   vault.visible = inside;
   updateWeather(p, t, inside, id);
   let a = title ? -1.08 + 0.065 * sin(t * 0.13) : cameraYaw;
+  const falling146=!title && Requiem146.active && !Requiem146.soft;
+  const drift146=falling146?Requiem146.cameraMove():0;
+  if(falling146)a+=drift146*0.67;
   if (!title && !page) {
     let turn = (keys.KeyL ? 1 : 0) - (keys.KeyK ? 1 : 0);
     cameraYaw += turn * dt * 2.13;
@@ -1901,6 +1904,11 @@ function render(t, dt, title = false) {
         ? 2.12
         : zoom + danger * (foe ? 3.14 : 0.9),
     air = h.z / 26;
+  if(falling146){
+    pitch=lerp(pitch,.22,drift146);
+    len=lerp(Stride.first?2.55:len,3.34,drift146);
+    side=lerp(side,Math.min(2.05,.196*camera.aspect*len),drift146);
+  }
   let pivot = p
     .clone()
     .add(
@@ -1913,6 +1921,7 @@ function render(t, dt, title = false) {
         cos(a) * side,
       ),
     );
+  if(falling146)pivot.y=lerp(pivot.y,p.y+1.0,drift146);
   let fwd = V(cos(a) * cos(pitch), -sin(pitch), sin(a) * cos(pitch));
   let eye = pivot.clone().addScaledVector(fwd, -len);
   if (inside) {
@@ -1937,7 +1946,7 @@ function render(t, dt, title = false) {
     }
     eye.y = Math.max(0.43, eye.y);
   }
-  if (!title && Stride.first) {
+  if (!title && !falling146 && Stride.first) {
     eye.copy(Stride.cameraEye(p));
     pitch = tilt;
     fwd.set(cos(a) * cos(pitch), -sin(pitch), sin(a) * cos(pitch));
@@ -1956,7 +1965,7 @@ function render(t, dt, title = false) {
   camera.updateMatrixWorld();
   sky.position.copy(camera.position);
   waterTime.value = t;
-  sight.value = !title && Stride.first ? 0 : eye.distanceTo(pivot);
+  sight.value = !title && !falling146 && Stride.first ? 0 : eye.distanceTo(pivot);
   sun.position.copy(p).add(V(-27, 35, -21));
   sun.target.position.copy(p);
   sun.intensity = inside ? 1.15 : 2.53;
@@ -2038,6 +2047,7 @@ function render(t, dt, title = false) {
   for (let i = shadowCount; i < shadowPool.length; i++)
     shadowPool[i].visible = false;
   Dawn.tick(p, t, title, inside, id);
+  Starlight147.draw(title);
   Magic.tick();
   renderer.render(scene, camera);
 }

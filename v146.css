@@ -457,3 +457,72 @@
   font-size: 0.9em;
   min-height: 0;
 }
+/* v14.8: 魔石工房（横6列の一覧＋右の説明） */
+.forge148 .stones148 {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--cellgap141);
+}
+#shade #panel .forge148 .stones148 button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 2px 4px;
+  min-height: 0;
+  font-size: var(--small141);
+}
+#panel .forge148 .stones148 .itile,
+#panel .forge148 .headline141 .itile.gem9,
+#panel .forge148 .fact141 .itile {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  flex: none;
+}
+#panel .forge148 .headline141 .itile {
+  width: 44px;
+  height: 44px;
+}
+#panel .forge148 .pic141 .itile {
+  width: 70%;
+  height: auto;
+  aspect-ratio: 1;
+  margin: auto;
+}
+.forge148 .pic141 {
+  position: relative;
+}
+.forge148 .cell141.lack148 .pic141 {
+  opacity: 0.55;
+}
+.forge148 .zone148 {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0;
+  font-size: var(--small141);
+  color: #acc3dc;
+}
+#panel .forge148 .zone148 select {
+  width: 100%;
+  padding: 5px 6px;
+}
+.forge148 .msg9 {
+  flex: none;
+  margin: 0;
+}
+.forge148 .fact141 strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.forge148 .ladder142 {
+  margin: 6px 0;
+}
+.forge148 .bar141:has(.stones148) {
+  flex-wrap: wrap;
+}

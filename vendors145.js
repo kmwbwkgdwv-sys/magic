@@ -20,6 +20,7 @@ const Vendors145 = (() => {
   allow("smith", "craft14 pattern14 order14 forge f9 stone141 lvup146 lvgo146");
   // v14.6: 修理は鍛冶屋だけ。防具屋と宝飾店は自分の品の売り買いだけ。
   allow("smith", "anvil estimate ore11 pay11");
+  allow("potion", "potion potionBuy146");
   allow("trade", "trade trade12 barter");
   allow("smith trade", "supplies14 oreDeal14");
   // v14.6: 買い取りは店ごとに品が違う（交易所＝素材と魔石、鍛冶屋＝鍛造素材、道具屋＝道具、食堂と酒場＝食べ物）。

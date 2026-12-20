@@ -420,7 +420,7 @@ const Stride = (() => {
       flutter: 0,
       seq: m.seq,
     });
-    const localFirst = mine && first;
+    const localFirst = mine && first && !(Requiem146.active && !Requiem146.soft);
     const attack = ["attack", "cast", "shoot"].includes(m.clip),
       air = limit(m.z * 7),
       roll = sin((PI * m.roll) / 0.23);
@@ -688,6 +688,37 @@ const Stride = (() => {
         b.arm.rotation.y -= 0.051 * b.d;
       }
     } else for (let b of limbs) b.arm.position.set(0.225 * b.d, 0.41, 0);
+    // 脚の長さを保ったまま片膝から崩れ、遅れて上体・武器・マントが沈む。
+    const fallen = mine ? (Requiem146.active && !Requiem146.soft ? Requiem146.elapsed() : null) : m.fallen146;
+    if (fallen != null) {
+      const flinch=Math.sin(Math.PI*clamp(fallen/.36,0,1));
+      const k=smooth(.13,.77,fallen), fold=smooth(.43,1.24,fallen);
+      const drop=smooth(.05,.39,fallen);
+      o.position.y=p.y + Math.max(0,m.z-5*fallen*fallen);
+      const hips=lerp(pelvic,.51,k)-.018*Math.sin(PI*k);
+      rig.position.y=hips;
+      rig.rotation.x=lerp(rig.rotation.x,.35+.82*fold,k)-.21*flinch;
+      rig.rotation.z=lerp(rig.rotation.z,-.14,k);
+      rig.rotation.y*=1-k;
+      head.rotation.x=lerp(head.rotation.x,.41,k)-.13*flinch;
+      head.rotation.z=.13*fold;
+      for (const {b,foot,norm} of solved) {
+        const side=b.d, behind=side>0;
+        const rear=behind?-.40:lerp(.18,-.31,smooth(.56,1.08,fallen));
+        const x=.16*side, worldX=x*s+rear*c, worldZ=-x*c+rear*s;
+        const y=clamp(height(p.x+worldX,p.z+worldZ)-p.y,-.15,.15)+.085;
+        foot.lerp(V(x,y,rear),k);
+        solve(b,foot,norm,hips-.014);
+        b.foot.rotateX(.91*(behind?k:fold));
+        b.arm.rotation.x=lerp(b.arm.rotation.x,-rig.rotation.x+(behind?.34:-.21),drop);
+        b.arm.rotation.y*=1-drop;
+        b.arm.rotation.z=lerp(b.arm.rotation.z,side*(.24+.3*flinch),drop);
+        b.elbow.rotation.x=lerp(b.elbow.rotation.x,behind?-.6:-.22,drop);
+      }
+      u.prop.rotation.x=lerp(u.prop.rotation.x,.88,k);
+      u.prop.rotation.z=lerp(u.prop.rotation.z,.76,k);
+      cloak.rotation.x=lerp(cloak.rotation.x,-rig.rotation.x+.26*flinch,k);
+    }
   }
   function local(o, p, t, dt) {
     let s = hero.stride;
