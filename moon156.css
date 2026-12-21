@@ -59,3 +59,66 @@
   width: 31px;
   height: 31px;
 }
+
+/* 所持素材の鑑賞。拡大ボタンには元のアイコンと同じ面積だけを使う。 */
+#shade #panel .headline141 button.inspect1562 {
+  position:relative;
+  box-sizing:border-box; aspect-ratio:1; flex:0 0 26%; min-width:0;
+  width:26%; height:auto; min-height:0; display:block;
+  margin:0; border:0; padding:0; background:none; overflow:visible;
+  cursor:zoom-in;
+}
+#panel .headline141 .inspect1562 i.itile {
+  display:block; width:100%; height:auto; margin:0;
+  box-shadow:0 0 0 1px var(--edge7), 0 0 0 3px #081124, 0 0 12px #92cefa25;
+}
+#panel .headline141 .inspect1562 svg {
+  box-sizing:border-box;
+  display:block;position:absolute;right:-4px;bottom:-4px;
+  width:clamp(17px,5.3cqh,26px);height:auto;aspect-ratio:1;
+  padding:2px;margin:0;border-radius:50%;color:#ffdf95;
+  stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;
+  background:#09162a;border:1px solid #e7c784;
+}
+#gemView1562 {
+  padding:0; color:#eff5ff;
+  --dim:min(34vw,63vh,304px);
+  width:min(calc(var(--dim) + 348px),87vw);
+  max-height:90vh;
+  margin:auto;
+  background:linear-gradient(107deg,#050f20 35%,#111f34 85%,#0b182b);
+  border:1px solid #d5ac70;
+  border-radius:14px;box-shadow:0 14px 64px #0009,0 0 0 4px #0b142eef,inset 0 0 0 4px #02091370;
+}
+#gemView1562[open] {display:grid;grid-template-columns:var(--dim) 1fr;align-items:center}
+#gemView1562::backdrop {background:#020817cc;}
+#gemPicture1562 {position:relative;display:grid;place-items:center;}
+#gemPicture1562 .itile {width:89%;height:auto;aspect-ratio:1;margin:0;border-radius:0;box-shadow:none;}
+#gemPicture1562:after {
+  content:"";position:absolute;
+  background:linear-gradient(transparent,var(--tint),transparent);
+  width:1px;height:96%;right:0;
+}
+.gemFacts1562 {padding:clamp(12px,4.65vh,26px) clamp(16px,3.3vw,28px);font-size:clamp(12px,3.4vh,15px)}
+#gemType1562 {display:block;font-weight:600;color:var(--tint);letter-spacing:.18em}
+#gemName1562 {font:600 1.65em/1.25 "Yu Mincho","Hiragino Mincho ProN",serif;color:#ffe9b3;margin:.33em 0;letter-spacing:.06em;}
+#gemStory1562 {margin:.7em 0;line-height:1.7;color:#d5e0f0;}
+.gemFacts1562 dl {margin:0;padding-top:.55em;border-top:1px solid #a08a5a66;}
+.gemFacts1562 dl div {display:flex;justify-content:space-between;align-items:baseline;gap:5px;}
+.gemFacts1562 dd {margin:0;color:#ffedc9}
+.gemFacts1562 dt {font-size:.88em;color:#adbed4;white-space:nowrap;}
+#gemNav1562 {display:flex;align-items:center;justify-content:center;margin-top:.85em;gap:1.4em;}
+#gemIndex1562 {font-variant-numeric:tabular-nums;min-width:4em;text-align:center;color:#b8cbdf;}
+#gemView1562 button {
+  display:grid;place-items:center;padding:0;color:#ffdf9c;
+  font:26px/1 system-ui,sans-serif;border-radius:50%;
+  width:clamp(34px,9vh,43px);height:auto;aspect-ratio:1;
+  border:1px solid #ad9664;background:#081425;touch-action:manipulation;
+}
+#closeGem1562 {position:absolute;right:9px;top:9px;}
+#gemView1562 button:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
+@media (max-height:335px) {
+  .gemFacts1562{padding:11px 17px}
+  #gemNav1562 {margin-top:6px}
+  #gemStory1562 {margin:.35em 0}
+}

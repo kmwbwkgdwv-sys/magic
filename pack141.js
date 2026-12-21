@@ -127,7 +127,7 @@ const Pack141 = (() => {
       if (v.r) tag = "Lv." + v.r.lv;
       note = shop && v.kind === "goods" ? num(goodPrice(g.id)) + " G" : "×" + num(v.n);
     }
-    if(v.kind==="bell")note=shop?"500 G":v.n+"回";
+    if(v.kind==="bell")note=shop?Expanse144.bellCost:v.n+"回";
     const name = safeText(v.name);
     return (
       '<button type="button" class="cell141' +
@@ -269,7 +269,7 @@ const Pack141 = (() => {
       '<div class="headline141" style="--accent:' +
       v.tone +
       '">' +
-      v.art +
+      (kind === "ore14" && Harvest156.exclusive(key) ? Harvest156.previewButton(key) : v.art) +
       "<div><small>" +
       category +
       "</small><strong>" +

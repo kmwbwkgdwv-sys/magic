@@ -46,18 +46,99 @@ const Harvest156 = (() => {
   trophies.forEach((n, i) => register(29 + i, n, realms[i].boss, true, realms[i].lv));
   borders.forEach((n, i) => register(42 + i, n, rims12[i].name, false, rims12[i].lv));
   const exclusive = (k) => Object.hasOwn(items, k);
+  // 最初のレアドロップの通知が消える前に描けるよう、共通シートを先に読み込む。
+  const sheetURL = "icons/harvest1562.webp";
+  const sheet = new Image();
+  sheet.fetchPriority = "low";
+  sheet.decoding = "async";
+  sheet.src = sheetURL;
   function art(k) {
     const i = k - 20;
     return (
       '<i class="itile harvest156" aria-hidden="true" style="--edge7:' +
       items[k].color +
-      ";background-image:url(icons/harvest156.svg);background-size:600% 500%;background-position:" +
+      ";background-image:url(" + sheetURL + ");background-size:600% 500%;background-position:" +
       20 * (i % 6) +
       "% " +
       25 * Math.floor(i / 6) +
       '%"></i>'
     );
   }
+  // 装備の性能や抽選とは独立した、所持素材の鑑賞用テキスト。
+  const stories = {
+    20: "六枚の花びらを透かすと、氷の中にさらに細い雪の結晶が見える。",
+    21: "紫の稲光が走るたび、小さな鉄片が星のように軌道を巡る。",
+    22: "金の羽軸をひと筋の雷が駆け抜ける。耳を近づけると遠雷が響く。",
+    23: "翡翠の葉に結んだ一滴の朝露は、真昼を過ぎてもこぼれない。",
+    24: "束ねてもなお風を呼び、穂先がさらさらと草原の音を立てる。",
+    25: "見る角度を変えると、薄い硝子の奥に砂丘と沈みゆく日が浮かぶ。",
+    26: "幾重もの花びらが、沼の夜霧にも消えない小さな灯を包んでいる。",
+    27: "黒い岩肌の裂け目から、紅蓮の炎がゆっくりと立ち上る。",
+    28: "銀糸を幾重にも巻いた繭。奥に眠る三日月が薄絹を照らす。",
+    29: "白い毛を残す金の口輪。透き通る牙の先に蒼い冷気が宿る。",
+    30: "黒い核を巡る星屑が、ときおり光の尾を引いて闇へと消える。",
+    31: "欠けた王冠の縁に刻まれた紋様と、夕暮れの色を宿す紅玉。",
+    32: "幾百もの年輪の隙間から、若葉色の樹液がにじみ出ている。",
+    33: "傷だらけの戦角には、王が最後の戦に掲げた赤布が結ばれている。",
+    34: "金の爪に抱かれた宝珠。澄んだ青の底で小さな砂嵐が渦を巻く。",
+    35: "喉元に一枚だけ逆向きに生えた鱗。緑の表面を金の筋が走る。",
+    36: "黒い角に守られた心臓は、主を失っても赤々と脈打つ。",
+    37: "三日月に星と小花をあしらった金のかんざし。紫の雫が揺れる。",
+    38: "黒い骨の間に張られた薄い翼膜には、紫の光が血管のように走る。",
+    39: "砕けた輪の隙間に、小さな金片が星座のように留まっている。",
+    40: "深い瑠璃の台座に、波をかき分ける黄金の竜が彫り込まれている。",
+    41: "殻が欠けた今も、金色の瞳孔は見る者を静かに追いかける。",
+    42: "青い枝は先端に近づくほど白く凍り、触れると澄んだ音を立てる。",
+    43: "鋭い銀の断面には、夜空を切り裂いた頃の熱がまだ残る。",
+    44: "朝焼けの桃色から空の青へ。折り目に沿って光の色が移ろう。",
+    45: "琥珀色の蜜の中で、黄金樹の小さな葉が時を止めている。",
+    46: "砂をかぶった紅い結晶が、薔薇の花びらのように幾重にも重なる。",
+    47: "蓮に抱かれた大粒の真珠。白い光沢の中に月の影が映っている。",
+    48: "灰色の厚い鋼塊。その割れ目から、溶けた鋼の火花が散る。",
+    49: "夜の桜から舞い落ちた一片。紫の細い花脈に金の花粉が輝く。",
+  };
+  function previewButton(k) {
+    return '<button type="button" class="inspect1562" data-do="inspect1562:' + k +
+      '" aria-label="' + items[k].name + 'を拡大">' + art(k) +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6M10 7v6"/></svg></button>';
+  }
+  const viewer = $("gemView1562");
+  let currentKey;
+  function inspect(k, step = 0) {
+    const owned = Object.keys(items).map(Number).filter(id => P.ore14[id] > 0);
+    if (page !== "bag" || !owned.includes(k)) {
+      if (viewer.open) viewer.close();
+      return true;
+    }
+    const i = (owned.indexOf(k) + step + owned.length) % owned.length;
+    currentKey = owned[i];
+    const item = items[currentKey];
+    viewer.style.setProperty("--tint", item.color);
+    $("gemPicture1562").innerHTML = art(currentKey);
+    $("gemType1562").textContent = item.boss ? "ボス希少素材" : currentKey >= 42 ? "外縁限定素材" : "地域限定素材";
+    $("gemName1562").textContent = item.name;
+    $("gemStory1562").textContent = stories[currentKey];
+    $("gemFrom1562").textContent = item.boss ? "討伐対象" : "入手地域";
+    $("gemPlace1562").textContent = item.source;
+    $("gemQty1562").textContent = P.ore14[currentKey].toLocaleString("ja-JP") + " 個";
+    $("gemNav1562").hidden = owned.length < 2;
+    $("gemIndex1562").textContent = (i + 1) + " / " + owned.length;
+    if (!viewer.open) viewer.showModal();
+    return true;
+  }
+  deeds.inspect1562 = raw => inspect(Number(raw));
+  $("prevGem1562").onclick = () => inspect(currentKey, -1);
+  $("nextGem1562").onclick = () => inspect(currentKey, 1);
+  $("closeGem1562").onclick = () => viewer.close();
+  viewer.onclick = e => {
+    if (e.target === viewer) viewer.close();
+  };
+  viewer.onkeydown = e => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      inspect(currentKey, e.key === "ArrowRight" ? 1 : -1);
+    }
+  };
   function detail(k) {
     const x = items[k];
     return (
@@ -171,5 +252,5 @@ const Harvest156 = (() => {
     }
     return result;
   }
-  return { items, exclusive, art, detail, guide, roll, needs, pinButton };
+  return { items, exclusive, art, detail, guide, roll, needs, pinButton, previewButton };
 })();

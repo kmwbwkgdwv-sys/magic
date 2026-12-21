@@ -174,6 +174,8 @@ const Expanse144 = (() => {
     return hp;
   }
   let sending = false;
+  const bellPrice = 3000;
+  const bellCost = bellPrice.toLocaleString("ja-JP") + " G";
   const charges = () => P.bells144 || 0;
   function reason() {
     if (sending) return "通信中";
@@ -193,18 +195,18 @@ const Expanse144 = (() => {
       Bazaar144.icon(20) +
       "<div><small>特殊道具</small><strong>再臨の鐘</strong>残り " +
       charges() +
-      ' 回</div></div><p class="story141">倒したボスの復活待ちを解除し、その場で再出現させます。1回の使用で残り回数を1消費します。</p><b>500 G ／ 3回分</b>' +
+      ' 回</div></div><p class="story141">倒したボスの復活待ちを解除し、その場で再出現させます。1回の使用で残り回数を1消費します。</p><b>' + bellCost + ' ／ 3回分</b>' +
       (left > 0 ? "<p>" + b.name + "　残り約 " + Math.ceil(left / 60) + " 分</p>" : "") +
       '<p class="story141">宝箱があるときは先に開けてください。マルチでは同じダンジョン全員に反映されます。</p></div><div class="act141">' +
       (shop
-        ? button("buyBell144", "3回分を購入　500 G", "gold", P.gold < 500)
+        ? button("buyBell144", "3回分を購入　" + bellCost, "gold", P.gold < bellPrice)
         : button("ring144", why || "鐘を鳴らす　1回", "gold", !!why)) +
       "</div>"
     );
   }
   deeds.buyBell144 = () => {
-    if (!Temper.town() || P.gold < 500) return;
-    P.gold -= 500;
+    if (!Temper.town() || P.gold < bellPrice) return;
+    P.gold -= bellPrice;
     P.bells144 = charges() + 3;
     sound("coin");
     toast("再臨の鐘　残り" + charges() + "回");
@@ -276,6 +278,7 @@ const Expanse144 = (() => {
     phaseHP,
     summoned,
     charges,
+    bellCost,
     bell,
     ring,
     resetRecord,

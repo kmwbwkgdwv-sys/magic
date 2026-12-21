@@ -54,6 +54,7 @@ const Requiem146 = (() => {
   }
   function begin(name, loss) {
     if (scene) return;
+    if ($("gemView1562").open) $("gemView1562").close();
     const soft = quiet(),
       duration = soft ? 1750 : 3300;
     scene = { at: performance.now(), who: P, soft };

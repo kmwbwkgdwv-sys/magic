@@ -609,6 +609,7 @@ addEventListener("popstate", () => {
   } else hide();
 });
 function hide() {
+  if ($("gemView1562").open) $("gemView1562").close();
   Vendors145.begin(null);
   if (!P || P.hp <= 0) return;
   if (page==="smith") Smith.reset();
@@ -1381,6 +1382,7 @@ let selected = -1;
 const townPages13 = new Set(["shop", "smith", "tomes", "inn", "tavern", "trade", "guild", "tailor", "job", "confirm", "forge", "auction", "sellbook", "usebook", "retreat11", "waygate"]);
 const townDeeds13 = new Set(["sell", "buy", "selltome", "buytome", "dumpbook", "listbook", "openbook", "usebook", "sleep", "rumor", "good", "mat", "f9", "trade12", "pay11", "estimate", "anvil", "dumpall", "sellall", "dumpgear", "mats13"]);
 function show(p, preserve = false) {
+  if (p !== "bag" && $("gemView1562").open) $("gemView1562").close();
   if (!P) return;
   if (P.hp <= 0) return Temper.rescue();
   if (!pages[p]) return;
