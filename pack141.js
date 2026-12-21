@@ -430,6 +430,7 @@ const Pack141 = (() => {
     let top =
       '<div class="top141"><div class="tabs141">' +
       tabs.map(([id, name]) => button("cat141:" + id, name, id === active ? "chosen" : "")).join("") +
+      (shop ? "" : button("spoils1561","討伐履歴")) +
       '</div><span class="gold141">' +
       Artwork.coin +
       num(P.gold) +

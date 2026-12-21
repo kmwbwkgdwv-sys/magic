@@ -58,7 +58,7 @@ const Atelier14 = (() => {
     const rare = Harvest156.roll(e,stamp);
     if (rare !== null) {
       P.ore14[rare] = (P.ore14[rare] || 0) + 1;
-      addArt(Artwork.ore(rare));
+      addArt(Artwork.ore(rare),rare,1);
       line.push("【"+(e.boss?"ボス希少":"地域限定")+"】"+materials[rare]+" ×1");
     }
     const put = (r, type, n) => {
@@ -66,7 +66,7 @@ const Atelier14 = (() => {
 
       let id = r * 4 + type;
       P.ore14[id] = (P.ore14[id] || 0) + n;
-      addArt(Artwork.ore(id));
+      addArt(Artwork.ore(id),id,n);
       line.push(materials[id] + "×" + n);
     };
     if (!e.crystal144) put(g, Math.random() < 0.68 ? (k === 1 ? 0 : k) : Math.floor(Math.random() * 4), amount);

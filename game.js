@@ -316,6 +316,7 @@ function start(profile) {
   Vendors145.begin(null);
   P = migrate(profile);
   delete P.tipLog146;
+  Spoils1561.reset();
   $("scrim").hidden = true;
   hero = {
     dir: 1,
@@ -693,17 +694,23 @@ function reward(e, r) {
   P.gold += money;
   const oldBag = P.items.length,
     beforeGoods = { ...P.goods };
-  let icons = "";
+  let icons = "", materialCount = 0, exclusive = null;
   let mates = Crew.bonus(e);
   xp = Math.round(xp * (1 + mates));
-  let msg = "+" + personalXp141(xp) + " EXP　+" + money + " G" + (mates ? "　パーティー +" + Math.round(mates * 100) + "%" : ""),
+  const xpAward = personalXp141(xp);
+  let msg = "+" + xpAward + " EXP　+" + money + " G" + (mates ? "　パーティー +" + Math.round(mates * 100) + "%" : ""),
     up = gain(xp);
-  msg += Tamer.gain(xp);
+  const petGrowth=Tamer.gain(xp);
+  msg += petGrowth;
   if(e.rim!==undefined&&!e.crystal144){msg+=Outlands12.drop(e);icons+=Artwork.seal(e.rim);}
-  msg+=Atelier14.drop(e,art=>icons+=art,r.dead);
+  msg+=Atelier14.drop(e,(art,k,n=0)=>{
+    icons+=art;
+    materialCount+=n;
+    if(k!=null && Harvest156.exclusive(k)) exclusive=k;
+  },r.dead);
   if (A.killMp) P.mp = Math.min(A.mp, P.mp + A.mp * A.killMp);
   const treasure144=Expanse144.drop(e);
-  if(treasure144){msg+="　"+treasure144.name+" ×1";icons+=treasure144.art}
+  if(treasure144){materialCount++;msg+="　"+treasure144.name+" ×1";icons+=treasure144.art}
   if(e.boss && Z.secret){
     P.bossT13[Z.id]=now();P.clears[12]++;hazards=[];shots=[];sound("clear");
   }else if (e.boss) {
@@ -728,12 +735,17 @@ function reward(e, r) {
   const stone=Forge.reward(e);
   icons=stone.icon+icons;
   msg=stone.text+"　"+msg;
-  fly(e, "+" + personalXp141(xp) + " EXP", "#8fffd5");
   for (let id in goods)
     if ((P.goods[id] || 0) > (beforeGoods[id] || 0))
       icons += Artwork.item(goods[id]);
   for (let g of P.items.slice(oldBag)) icons += Artwork.gear(g);
-  toast(msg + up, (e.boss ? Artwork.chest : "") + icons);
+  // 一般の操作通知と分け、画面中央には討伐報酬を重ねない。
+  const headline = e.boss && !Z.secret ? "踏破！ 北の宝箱へ" :
+    up.trim() || (petGrowth ? "仲間が成長しました" : "");
+  Spoils1561.record({
+    who:e.name, xp:xpAward, gold:money, materials:materialCount, rare:exclusive,
+    headline, details:msg+up, icons:(e.boss ? Artwork.chest : "")+icons
+  });
   save();
 }
 function fly(a, txt, col, size = 19) {

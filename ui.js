@@ -1410,6 +1410,7 @@ function show(p, preserve = false) {
   previous =
     {
       confirm: "job",
+      spoils1561: "bag",
       travel: "map",
       help: "guide",
       usebook: "book",
