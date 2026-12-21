@@ -284,7 +284,7 @@ function updateHazards(dt, play) {
           h.src.boss ? 22 : 9,
           2,
         );
-      if (play && inHazard(h, P)) {
+      if (play && !h.src?.calm151 && inHazard(h, P)) {
         let hit = strikeHero(h, h.k);
         if (hit && h.bind) hero.bind = h.bind;
       }
@@ -293,7 +293,7 @@ function updateHazards(dt, play) {
       h.next = clock + 500;
     } else if (h.done && h.life && play && clock >= h.next) {
       h.next = clock + 500;
-      if (inHazard(h, P)) {
+      if (!h.src?.calm151 && inHazard(h, P)) {
         take(A.hp * 0.035, { ground: true, foe: true });
         if (h.ail) {
           hero.status = h.ail;
@@ -319,7 +319,7 @@ function updateHazards(dt, play) {
     if (Tamer.shot(s)) s.life = 0;
     s.life -= dt;
     if (P.d >= 0 && !inCrypt(s.x, s.y)) s.life = 0;
-    if (play && distance(s, P) < s.r + 11 && strikeHero(s, s.k) && !s.pierce)
+    if (play && !s.src?.calm151 && distance(s, P) < s.r + 11 && strikeHero(s, s.k) && !s.pierce)
       s.life = 0;
   }
   shots = shots.filter((s) => s.life > 0);
@@ -452,7 +452,8 @@ function patrol(e, t) {
 }
 // 戻り値は新しく攻撃の構えに入った数。
 function updateMob(e, t, dt, list, winding) {
-  let [near, d] = nearest(e, list);
+  // v15.5.5: 自分よりずっと強い襲撃の群れは、この端末の冒険者を狙わない。
+  let [near, d] = nearest(e, e.calm151 ? list.filter((a) => a !== P) : list);
   if (e.dash) {
     let k = clamp((clock - e.dash.t0) / (e.dash.t1 - e.dash.t0), 0, 1);
     if (clock >= e.dash.t0) {
@@ -524,7 +525,7 @@ function updateMob(e, t, dt, list, winding) {
 const jabReach = (e) => 34 + 26 * (e.size || 1) + (e.boss ? 46 : 0);
 function jab(e, dt) {
   e.jabCd = (e.jabCd ?? 0.9 + (e.slot || 0) * 0.3) - dt;
-  if (e.jabCd > 0 || e.pvp14 || e.asleep14 || e.dash || !open(e) || P.hp <= 0) return;
+  if (e.jabCd > 0 || e.pvp14 || e.asleep14 || e.dash || e.calm151 || !open(e) || P.hp <= 0) return;
   if (e.boss ? !e.awake : e.mode !== "chase") return;
   if (distance(e, P) > jabReach(e)) return;
   e.jabCd = (e.boss ? 2.8 : 2) + ((e.n + (e.slot || 0)) % 4) * 0.25;

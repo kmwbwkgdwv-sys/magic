@@ -1,11 +1,14 @@
 "use strict";
-// 町への襲撃。25分ごとにサーバー時刻から決まる町へ群れが押し寄せる。
+// 町への襲撃。30分ごとにサーバー時刻から決まる町へ群れが押し寄せる。
 // 同じ時刻なら全員の端末で同じ町、同じ群れになる。敵のHPはほかの魔物と同じ仕組みで共有する。
+// v15.5.5: マルチでは低・中・高のレベル帯ごとに1か所ずつ、その土地に合った強さの群れが来る。
+// 王都は低レベルの群れだけ。推奨 Lv. が自分より6以上高い群れは、その人を狙わない（巻き込まれない）。
 const Raid = (() => {
-  const PERIOD = 1500000,
+  const PERIOD = 1800000,
     LENGTH = 420000,
-    NOTICE = 60000,
-    REST = 480000;
+    NOTICE = 180000,
+    REST = 480000,
+    SAFE = 5;
   const ring = (n, role, kind, extra = {}) => Array.from({ length: n }, () => ({ role, kind, ...extra }));
   const script = [
     [...ring(5, "grunt", 0), ...ring(2, "archer", 0)],
@@ -31,12 +34,13 @@ const Raid = (() => {
     r();
     r();
     if (online) {
-      let low2 = [["astria", 16], ["elfin", 14], ["mistra", 24], ["safran", 34]],
-        high = [["astria", [52, 70, 88][Math.floor(r() * 3)]], ["nordheim", 52], ["volcano", 64], ["stella", 78], ["lunaria", 88], ["celestia", 95]],
-        a = low2[Math.floor(r() * low2.length)],
-        b = high.filter((h) => h[0] !== a[0]);
-      b = b[Math.floor(r() * b.length)];
-      list = [a, b].map(([id, lv]) => target2(townOf(id), lv));
+      // 低・中・高の帯から1か所ずつ。強さはその町の土地に合わせる（王都は低い帯だけ）。
+      const tiers = [
+        [["astria", 10], ["elfin", 14], ["mistra", 24], ["safran", 34]],
+        [["nordheim", 52], ["volcano", 64]],
+        [["stella", 78], ["lunaria", 88], ["celestia", 96]],
+      ];
+      list = tiers.map((tier) => tier[Math.floor(r() * tier.length)]).map(([id, lv]) => target2(townOf(id), lv));
     } else {
       let fits = towns.filter((t) => t.id !== "mirte" && (t.big || zones[t.zone].lv <= P.lv + 1)).slice(0, 9),
         near2 = fits.sort((a, b) => zones[b.zone].lv * !b.big - zones[a.zone].lv * !a.big).slice(0, 3);
@@ -92,8 +96,11 @@ const Raid = (() => {
     return waveNow;
   }
   const marching = (e) => e.wave === wave();
+  // 推奨 Lv. が自分より SAFE を超えて高い群れは、この人を狙わず、攻撃も当たらない。
+  const calm = (q) => online && q.lv > P.lv + SAFE;
   function spawn(q) {
     cur = q;
+    const quiet2 = calm(q);
     if (mineKey !== q.key) mine = 0;
     mineKey = q.key;
     let n = 0,
@@ -135,6 +142,7 @@ const Raid = (() => {
         });
         e.name ||= Z.enemies[m.kind] + (roleTable[m.role]?.suffix || "");
         e.speed *= 1.1;
+        if (quiet2) e.calm151 = true;
         n++;
       }),
     );
@@ -201,19 +209,32 @@ const Raid = (() => {
   function felled() {
     mine++;
   }
+  const short2 = (t) => t.name.replace(/^.*[　 ]/, "");
+  // 自分のレベルに合う襲撃（推奨 Lv. が自分より 20 下〜5 上）。
+  const fits = (q) => q.lv <= P.lv + SAFE && q.lv >= P.lv - 20;
   function announceSoon(t) {
-    if (!unlocked() || !Temper.town()) return;
+    if (!unlocked()) return;
     let idx = Math.floor(t / PERIOD),
       left2 = (idx + 1) * PERIOD - t;
     if (left2 < NOTICE && warned !== "n" + idx) {
-      let list = plan(idx + 1).filter((q) => local(q) && q.lv <= P.lv + 10);
-      if(list.length)warned="n"+idx;
-      if (list.length) toast("遠くで笛の音……。まもなく" + list.map((q) => q.town.name.replace(/^.*[　 ]/, "")).join("と") + "が襲われる");
-      if(list.length)$("toast").dataset.raidTown=list[0].town.id;
+      // 予告は、襲われる町にいる人にだけ出す（遠くの予定は騎士団の「襲撃と警鐘」で見られる）。
+      let here = plan(idx + 1).filter((q) => local(q));
+      if (here.length) {
+        warned = "n" + idx;
+        const q = here[0];
+        toast("遠くで笛の音……。まもなく" + short2(q.town) + "が襲われる（推奨 Lv." + q.lv + (calm(q) ? "。いまのあなたは狙われない" : "") + "）");
+        $("toast").dataset.raidTown = q.town.id;
+      }
     }
     for (let q of running())
-      if (local(q) && !told.includes("[" + q.key + "]") && q.lv <= P.lv + 14) {
+      if (local(q) && !told.includes("[" + q.key + "]")) {
         told += "[" + q.key + "]";
+        if (calm(q)) {
+          toast("推奨 Lv." + q.lv + " の群れが" + short2(q.town) + "を襲っている。いまのあなたは狙われない。倒すのは強い冒険者にまかせよう");
+          $("toast").dataset.raidTown = q.town.id;
+          continue;
+        }
+        if (q.lv > P.lv + 14) continue;
         sound("horn");
         announce("襲撃！　" + q.town.name, "推奨 Lv." + q.lv + "　3つの波をすべて退けよう", "#ff9a7a");
         $("announce").dataset.raidTown=q.town.id;
@@ -255,10 +276,11 @@ const Raid = (() => {
     if (local(cur)) {
       let w = wave(),
         n = foes().filter((e) => e.wave === w && infoHP(e) > 0).length;
+      if (calm(cur)) return "⚔ 襲撃中　推奨 Lv." + cur.lv + "　あなたは狙われない　" + clockText(Math.max(0, cur.end - now()));
       return "⚔ 襲撃　第" + Math.min(w + 1, 3) + "波 / 3　残り " + n + "体　" + clockText(Math.max(0, cur.end - now()));
     }
     if (!unlocked()) return "";
-    let q = running().find((v) => local(v) && v.lv <= P.lv + 14);
+    let q = running().find((v) => local(v) && v.lv <= P.lv + SAFE);
     return q ? "⚔ " + q.town.name.split(" ").pop() + "が襲撃されている　Lv." + q.lv + "　道案内 ›" : "";
   }
   return {
@@ -273,9 +295,12 @@ const Raid = (() => {
             .sort((a, b) => distance(a, P) - distance(b, P))[0]
         : null,
     place: () => {
-      let q = running().find((v) => v.lv <= P.lv + 14);
+      let q = running().find((v) => fits(v)) || running().find((v) => v.lv <= P.lv + SAFE);
       return q ? unitsOf({ x: q.town.cx, z: q.town.cz }) : null;
     },
+    calm,
+    fits,
+    upcoming: () => plan(Math.floor(now() / PERIOD) + 1),
     nextIn: () => PERIOD - (now() % PERIOD),
     plan,
     PERIOD,

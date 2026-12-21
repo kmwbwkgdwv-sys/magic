@@ -482,10 +482,11 @@ Object.assign(pages, {
       t = townOf(view2.town) || townOf("astria"),
       wait = Raid.bellLeft();
     return (
-      "<p>25分ごとに、どこかの町へ魔物の群れが押し寄せます。3つの波をすべて退けると、金貨と経験値、装備、ときどき魔導書が手に入ります。制限時間は7分です。</p>" +
+      "<p>30分ごとに、町へ魔物の群れが押し寄せます。マルチでは低・中・高のレベル帯ごとに1か所ずつ、その土地に合った強さで来ます（王都は低い帯だけ）。3つの波をすべて退けると、金貨と経験値、装備、ときどき魔導書が手に入ります。制限時間は7分です。推奨 Lv. が自分より6以上高い群れには狙われません（ほかの冒険者にまかせましょう）。</p>" +
       (Raid.unlocked()
-        ? (live2.map((q) => row("<b class=down>⚔ " + q.town.name + "</b>" + sub("推奨 Lv." + q.lv + " ・ 残り " + Raid.clockText(q.end - now())), button("rush:" + q.town.id, "道案内", "gold"))).join("") ||
-            "<p>いま襲われている町はありません。次の襲撃まで、およそ " + Math.ceil(Raid.nextIn() / 60000) + " 分。</p>") +
+        ? (live2.map((q) => row("<b class=down>⚔ " + q.town.name + "</b>" + sub("推奨 Lv." + q.lv + " ・ 残り " + Raid.clockText(q.end - now()) + (Raid.calm(q) ? " ・ いまのあなたには強すぎる" : Raid.fits(q) ? " ・ あなたに合う強さ" : "")), button("rush:" + q.town.id, "道案内", "gold"))).join("") ||
+            "<p>いま襲われている町はありません。</p>") +
+          "<p>次の襲撃は約 " + Math.ceil(Raid.nextIn() / 60000) + " 分後：" + Raid.upcoming().map((q) => q.town.name.replace(/^.*[　 ]/, "") + "（推奨 Lv." + q.lv + "）").join("・") + "</p>" +
           button("bell", wait ? "警鐘はあと " + Math.ceil(wait / 60000) + " 分で鳴らせる" : "警鐘を鳴らし、ここで迎え撃つ　Lv." + (t.big || t.id === "mirte" ? clamp(P.lv, 5, 100) : zones[t.zone].lv + 4), "wide gold", !!wait)
         : "<p>まだ群れは動いていません。メインストーリーを進めるか、Lv.18になると始まります。</p>")
     );
