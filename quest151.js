@@ -96,7 +96,7 @@ async function settle151() {
         announce("書は、もう誰かの手に渡っていた", "別の冒険者がひと足先に「" + line.name + "」の書を手にした。代わりに " + g.toLocaleString() + " G。書が世界に還れば、もう一度挑める。", "#c9b7ff");
       } else {
         // 再接続時、台帳の復元処理が先に書を返している場合もある。
-        if (line.rank < 2 || !P.books.some(b => b.l === line.id))
+        if (line.rank < 2 || !localCopy1564(line.id))
           P.books.push({ l: line.id, k: bookKey() });
         if (!P.known.includes(line.id)) P.known.push(line.id);
         sound("book");

@@ -50,9 +50,14 @@ const Resume151 = (() => {
     }
   }
   const active = () => online && configured && !off && list.length > 0;
+  const homeOf=x=>/^[A-Z0-9_-]{1,18}$/.test(x.home||"")?x.home:x.world;
+  const history=id=>list.filter(x=>x.uid===id).map(x=>({...x,home:homeOf(x)}));
   function remember() {
     if (!online || !P || !uid || !room) return;
-    list = [{ world: room, uid, name: String(P.name || "").slice(0, 12), lv: P.lv, at: Date.now() }, ...list.filter((x) => !(x.world === room && x.uid === uid))].slice(0, 4);
+    const home=Travel1564.home();
+    const recent={world:room,uid,home,name:String(P.name||"").slice(0,12),lv:P.lv,at:Date.now()};
+    list=[recent,...list.filter(x=>!(x.world===room && x.uid===uid && homeOf(x)===home))
+      .map(x=>x.uid===uid&&homeOf(x)===home?{...x,home,lv:P.lv,name:recent.name}:x)].slice(0,4);
     try {
       localStorage.setItem(key, JSON.stringify(list));
     } catch {}
@@ -61,16 +66,18 @@ const Resume151 = (() => {
     const el = $("resume151");
     if (!el) return;
     el.innerHTML =
-      "<b>前回のワールドに戻る</b>" +
-      list
-        .map((x, i) => '<button type="button" data-w151="' + i + '"' + (i ? "" : ' class="gold"') + ">" + clean(x.world) + " に戻る<small>" + clean(x.name) + "　Lv." + (x.lv | 0) + "</small></button>")
-        .join("") +
+      "<b>冒険者を選ぶ</b>" +
+      list.map((x,i)=>'<div class="routeRow1564"><button type="button" data-w151="'+i+'"'+(i?'':' class="gold"')+'><strong>'+clean(x.world)+
+        '</strong><small>'+clean(x.name)+'　Lv.'+(x.lv|0)+(x.world!==homeOf(x)?'　元 '+clean(homeOf(x)):'')+
+        '</small></button><button type="button" data-move1564="'+i+'"><span aria-hidden="true">↗</span> 別のルームへ</button></div>').join("") +
       '<div class="links151"><button type="button" id="other151">別のコードで入る・新しく作る</button><button type="button" id="forget151">この端末の記録を消す</button></div>';
     for (const b of el.querySelectorAll("[data-w151]"))
       b.onclick = () => {
         pick = +b.dataset.w151;
         $("enter").requestSubmit();
       };
+    for(const b of el.querySelectorAll("[data-move1564]"))
+      b.onclick=()=>Travel1564.open(list[+b.dataset.move1564]);
     $("other151").onclick = () => {
       off = true;
       choose(true);
@@ -97,12 +104,12 @@ const Resume151 = (() => {
     if (!on) return;
     render();
     pick = 0;
-    $("hint").textContent = "保存した冒険者で、前回の続きから参加できます。";
+    $("hint").textContent = "左で再開。友達の世界には「別のルームへ」から参加できます。";
     $("play").textContent = list[0].world + " に戻る";
   }
   return {
     sync,
-    remember,
+    remember,history,
     target: () => (active() ? list[pick] || list[0] : null),
     lost() {
       off = true;
@@ -137,6 +144,7 @@ function choose(net) {
       ? "冒険を続ける　✦"
       : "冒険を始める　✦";
   Passport14.display(net);
+  if(net&&!creating)$("hint").textContent="同じコードで冒険を引き継ぎます。以前のキャラを指定する場合は、移動元にそのルームIDを入力してください。";
   Resume151.sync(net);
 }
 $("multi").onclick = () => choose(true);
@@ -152,6 +160,13 @@ function failed(e) {
   console.warn(e?.code || "connection failed");
   return (
     {
+      "travel/cancel":"冒険者の選択を取り消しました。",
+      "travel/id":"移動元のIDは半角英数字・_・- で18文字までです。",
+      "travel/missing":"指定した移動元にこのアカウントのキャラが見つかりません。元のルームIDとコードを確認してください。",
+      "travel/origin":"育てたキャラの保存先が分かりません。「移動元のルームID」に以前遊んだIDを入れてください。",
+      "travel/unreadable":"冒険者の記録を読み込めませんでした。新しいキャラで上書きせず中止しました。",
+      "travel/conflict":"別の端末で記録が更新されました。タイトルから入り直してください。",
+      "travel/size":"セーブが保存容量を超えたため移動を中止しました。",
       "bad-code":"発行した40文字のコードを確認してください。",
       "resume/lost":"この端末のログインが切れていました。引き継ぎコードを入れて参加してください（次からはまたボタン1つで戻れます）。",
       "auth/user-not-found":"コードが見つかりません。",
@@ -202,7 +217,7 @@ $("enter").onsubmit = async (ev) => {
   if (joining||P) return;
   if(loading){$("hint").textContent="読み込み中です。完了後にもう一度お試しください。";return}
   let name = $("nick").value.trim();
-  const resumeTo = online ? Resume151.target() : null;
+  const resumeTo = online ? (Travel1564.take() || Resume151.target()) : null;
   if (resumeTo) $("world").value = resumeTo.world;
   if (online && !/^[A-Za-z0-9_-]{1,18}$/.test($("world").value)) {
     $("hint").textContent = "ワールド ID は半角英数字・_・- で18文字までです。";
@@ -241,7 +256,7 @@ $("enter").onsubmit = async (ev) => {
       user = auth.currentUser;
       if (!user || user.uid !== resumeTo.uid) throw { code: "resume/lost" };
     } else user = (await patience(Passport14.login())).user;
-    // 別のワールドへ入ったときも、同じ名前で始められるようにする。
+    // 新規登録した名前だけをアカウントに記録する。
     if (creating && !resumeTo)
       fb.updateProfile?.(user, { displayName: name }).catch(() => {});
     creating = false;
@@ -249,25 +264,14 @@ $("enter").onsubmit = async (ev) => {
     uid = user.uid;
     room = targetWorld;
     rootRef = "worlds/" + room + "/";
-    // ワールドごとに1人の冒険者。転職の書は世界に1冊なので、別の世界へは持ち出せない。
-    saveRef = fb.ref(db, "chars/" + uid + "/" + room);
-    let data = (await patience(fb.get(saveRef))).val(),
-      profile = data && JSON.parse(data);
-    const oldRef=fb.ref(db,"saves/"+uid);
-    let legacy=null;
-    if(!profile){
-      let value=(await patience(fb.get(oldRef))).val(),old=value&&JSON.parse(value);
-      if(old&&!old.movedTo){
-        legacy=old;
-        profile=JSON.parse(value);
-      }else profile=fresh(name||old?.name||user.displayName||"旅人");
-    }
-    profile=migrate(profile);
+    const selection=await Travel1564.load(resumeTo,wasCreating&&!resumeTo,name);
+    saveRef=fb.ref(db,Travel1564.path());
+    let profile=selection.profile;
     // 通常の再参加・コードでの引き継ぎの両方で、作成済みなら直接入室する。
     if(Maker153.completed(profile)){
       face=null;
     }else if(!face){
-      face=await Maker153.open(profile,room,data||legacy?"return":"join");
+      face=await Maker153.open(profile,room,selection.raw||selection.upgrading?"return":"join");
       if(!face)return back();
     }
     $("hint").textContent="ワールドに参加中…";
@@ -281,19 +285,15 @@ $("enter").onsubmit = async (ev) => {
         ),
       );
     watch(".info/serverTimeOffset", (x) => (origin = x || 0));
-    await Party.claim(profile);
-    // 入室できた後だけ初回の姿を保存する。編集中にほかの端末が作成を完了していればそちらを優先。
-    if(!data||face){
-      const result=await patience(fb.runTransaction(saveRef,current=>{
-        if(!current)return JSON.stringify(profile);
-        const saved=JSON.parse(current);
-        if(!face||Maker153.completed(saved))return current;
-        return JSON.stringify({...saved,face});
-      },{applyLocally:false}));
-      if(!result.committed)throw {code:"network/timeout"};
-      profile=migrate(JSON.parse(result.snapshot.val()));
-      if(legacy)await patience(fb.set(oldRef,JSON.stringify({...legacy,movedTo:room})));
+    Crew.enterRoom();
+    try {
+      await Party.claim(profile);
+    } catch(e) {
+      if(wasCreating&&!resumeTo&&!selection.raw&&e.code==="world/full")
+        await Travel1564.keepDraft(profile);
+      throw e;
     }
+    profile=await Travel1564.commit(selection);
     watch(rootRef + "slots", Party.receive);
     watch(".info/connected", Party.connection);
     watch(rootRef + "books", (v) => {
@@ -319,7 +319,7 @@ $("enter").onsubmit = async (ev) => {
     await Party.release().catch(() => {});
     joining = false;
     // v15.1: 前回のログインが切れていたら、コードで引き継ぐ画面にする（ワールドIDは入ったまま）。
-    if (e?.code === "resume/lost") Passport14.restore();
+    if (e?.code === "resume/lost") {Passport14.restore();Travel1564.restore(resumeTo)}
     choose(true);
     $("nick").value=name;
     $("hint").textContent = failed(e);
@@ -486,8 +486,8 @@ function saveNow() {
     return Promise.resolve(true);
   }
   Community14.publish();
-  let mine = fb.set(saveRef, packSave()).then(
-    () => true,
+  let mine = Travel1564.save(packSave()).then(
+    ok => ok,
     (e) => {
       dirty = true;
       toast("未保存　" + failed(e));

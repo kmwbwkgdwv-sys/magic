@@ -14,6 +14,9 @@ const Passport14 = (() => {
   function display(net) {
     const legacy = mode === "old",
       fresh = mode === "new";
+    $("sourceBox1564").hidden = fresh;
+    $("source1564").disabled = !net||fresh;
+    $("destLabel1564").textContent = fresh ? "ルームID" : "参加するルームID";
     $("new14").hidden = !fresh;
     $("restore14").hidden = mode !== "restore";
     $("issued14").disabled = !(net && fresh);

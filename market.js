@@ -1,6 +1,6 @@
 "use strict";
 // 転職の書の所有とオークション。
-// ユニーク以上はワールドの台帳（books）に1冊ずつ登録し、同じ役職が2人現れないようにする。
+// ユニーク以上の転職の書は発行元の台帳に1冊ずつ。来訪者の職業は移動先の枠を使わない。
 const working = new Set();
 const bookKey = () => Math.random().toString(36).slice(2, 10);
 const ownerOf = (id) =>
@@ -39,6 +39,25 @@ async function setLine(id, s, allow, extra) {
 const isMine = (a) => a?.uid === uid;
 const release = (line) =>
   line?.rank >= 2 ? setLine(line.id, null, isMine) : Promise.resolve(true);
+// 他の世界で手に入れた書や職は、その発行元だけで台帳を変更する。
+// 持ち出した書も使用可能。元の台帳はその世界に再入室したときにだけ整合させる。
+const bookWorld1564=b=>online && /^[A-Z0-9_-]{1,18}$/.test(b?.from1564||"") ? b.from1564 : room;
+const localBook1564=b=>bookWorld1564(b)===room;
+const localJob1564=()=>!online || (P.journey1564?.jobWorld||room)===room;
+const localCopy1564=id=>P.books.some(b=>b.l===id&&localBook1564(b));
+function deferLine1564(world,id) {
+  const pending=P.journey1564.bookSync??={};
+  pending["@"+world+"."+id]=true;
+}
+async function markUsed1564(book){
+  const origin=bookWorld1564(book);
+  if(origin===room)return setLine(book.l,"used",a=>isMine(a)&&a.s==="held");
+  const key=fb.ref(db,"worlds/"+origin+"/books/b"+book.l);
+  const a=(await patience(fb.get(key))).val();
+  if(!isMine(a)||a.s!=="held")return false;
+  deferLine1564(origin,book.l);
+  return true;
+}
 async function findBook(kind) {
   let rank = rollBookRank(kind),
     line = null;
@@ -81,14 +100,20 @@ async function useBook(k) {
   working.add(k);
   let line = lines[P.books[i].l];
   try {
-    if (line.rank >= 2 && !(await setLine(line.id, "used", isMine))) {
+    const origin=bookWorld1564(P.books[i]),former=P.journey1564?.jobWorld||room;
+    if (line.rank >= 2 && !(await markUsed1564(P.books[i]))) {
       toast("この書は使えません。ほかの冒険者が継いでいます。");
       return;
     }
     i = P.books.findIndex((b) => b.k === k);
+    if(i<0)return;
     P.books.splice(i, 1);
     let [g, old, lost] = applyBook(line);
-    if (old && old.id !== line.id) release(old).catch(console.warn);
+    if(online)P.journey1564.jobWorld=line.rank>=2?origin:null;
+    if (old?.rank>=2 && (old.id!==line.id || former!==origin)) {
+      if(online&&former!==room)deferLine1564(former,old.id);
+      else await release(old).catch(()=>{if(online)deferLine1564(room,old.id)});
+    }
     await saveNow();
     hide();
     sound("level");
@@ -107,6 +132,7 @@ async function useBook(k) {
 async function sellBook(k) {
   let i = P.books.findIndex((b) => b.k === k);
   if (i < 0 || working.has(k)) return;
+  if(!localBook1564(P.books[i]))return toast("売却は発行元のルームで行えます");
   working.add(k);
   let line = lines[P.books[i].l];
   try {
@@ -132,7 +158,7 @@ async function sellBook(k) {
 const auctionRef = (id) => fb.ref(db, rootRef + "auction/" + id);
 async function listBook(k, min, hours) {
   let i = P.books.findIndex((b) => b.k === k);
-  if (!online || !connected || i < 0 || working.has(k)) return;
+  if (!online || !connected || i < 0 || working.has(k) || !localBook1564(P.books[i])) return;
   working.add(k);
   let book = P.books[i],
     line = lines[book.l],
@@ -251,7 +277,7 @@ async function settleOne(id, a) {
       return;
     await patience(fb.update(auctionRef(id), { got: true }));
     delete P.holds[id];
-    if (line.rank < 2 || !P.books.some((b) => b.l === line.id))
+    if (line.rank < 2 || !localCopy1564(line.id))
       P.books.push({ l: line.id, k: bookKey() });
     if (!P.known.includes(line.id)) P.known.push(line.id);
     await saveNow();
@@ -266,7 +292,7 @@ async function settleOne(id, a) {
   } else if (a.seller === uid && !a.bidder) {
     await patience(fb.remove(auctionRef(id)));
     if (line.rank >= 2) await setLine(line.id, "held", isMine);
-    if (line.rank < 2 || !P.books.some((b) => b.l === line.id))
+    if (line.rank < 2 || !localCopy1564(line.id))
       P.books.push({ l: line.id, k: bookKey() });
     await saveNow();
     toast(bookName(line) + " は入札がなく、手元に戻りました");
@@ -275,28 +301,41 @@ async function settleOne(id, a) {
 }
 let reconciled = false;
 async function reconcile() {
-  reconciled = true;
+  const deferred=P.journey1564?.bookSync||{};
+  for(const key of Object.keys(deferred)){
+    if(!key.startsWith("@"+room+"."))continue;
+    const id=Number(key.split(".")[1]),a=ownerOf(id);
+    if(isMine(a)&&(a.s==="held"||a.s==="used")){
+      const use=localJob1564()&&myLine()?.id===id;
+      if(!await setLine(id,use?"used":null,v=>isMine(v)&&v.at===a.at&&v.s===a.s))continue;
+    }
+    delete deferred[key];
+  }
   for (let [key, a] of Object.entries(registry)) {
     let id = +key.slice(1),
       line = lines[id];
     if (a.uid !== uid || !line) continue;
-    let has = P.books.some((b) => b.l === id);
+    if(deferred["@"+room+"."+id])continue;
+    // 同じアカウントがこの世界に以前作った別キャラの書は復元・解放しない。
+    if(!Travel1564.canRecover()&&!localCopy1564(id))continue;
+    let has = localCopy1564(id);
     if (a.s === "held" && !has) P.books.push({ l: id, k: bookKey() });
     // v14.7: 「sale」は競売所（即決）に出品中。品は取引の預かりにあるので触らない。
     if (a.s === "listed" && !auctions[a.a]) {
       await setLine(id, "held", isMine);
       if (!has) P.books.push({ l: id, k: bookKey() });
     }
-    if (a.s === "used" && myLine()?.id !== id) await release(line);
+    if (a.s === "used" && localJob1564() && myLine()?.id !== id && Travel1564.canRecover()) await release(line);
   }
   // 手元にある特別な書は、台帳に自分の名前で載っているものだけが有効。
   for (let b of P.books.slice())
-    if (lines[b.l].rank >= 2 && ownerOf(b.l)?.uid !== uid)
+    if (localBook1564(b) && lines[b.l].rank >= 2 && ownerOf(b.l)?.uid !== uid)
       if (!(await setLine(b.l, "held", (a) => !a)))
         P.books = P.books.filter((c) => c !== b);
   let mine = myLine();
-  if (mine?.rank >= 2 && !ownerOf(mine.id))
+  if (mine?.rank >= 2 && localJob1564() && !ownerOf(mine.id))
     await setLine(mine.id, "used", (a) => !a);
+  reconciled=true;
 }
 function marketChanged() {
   if (

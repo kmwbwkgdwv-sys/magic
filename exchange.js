@@ -105,7 +105,7 @@ const Exchange14 = (() => {
     if (b.book) {
       const l = lines[b.book.l];
       // ワールドに1冊の書は二重に増やさない。
-      if (l && (l.rank < 2 || !P.books.some((x) => x.l === l.id))) P.books.push({ l: l.id, k: b.book.k });
+      if (l && (l.rank < 2 || !localCopy1564(l.id))) P.books.push({ l: l.id, k: b.book.k });
       if (l && !P.known.includes(l.id)) P.known.push(l.id);
     }
     if (b.item) {
@@ -119,7 +119,7 @@ const Exchange14 = (() => {
       b.gold > P.gold ||
       (b.gear && !P.items.includes(b.gear)) ||
       (b.item && !(P[b.item.t][b.item.k] >= b.item.n)) ||
-      (b.book && !P.books.some((x) => x.k === b.book.k && x.l === b.book.l)) ||
+      (b.book && !P.books.some((x) => x.k === b.book.k && x.l === b.book.l && localBook1564(x))) ||
       P.hold14[id]
     )
       throw Error("所持品と数量を確認してください");
@@ -142,9 +142,13 @@ const Exchange14 = (() => {
       return toast(e.message);
     }
     let data = { [rootRef + "deals/" + id]: d, ...(extra || {}) };
-    if (role) data["chars/" + uid + "/" + room] = packSave();
-    pending = Promise.resolve()
-      .then(() => fb.update(fb.ref(db), data))
+    // 参加中のルームとは別に、冒険者の元の保存先を取引と同時に更新する。
+    pending = Promise.resolve(saving)
+      .then(() => {
+        if (!Travel1564.active()||!connected||exiting)throw Error("session");
+        if (role) data[Travel1564.path()]=packSave();
+        return fb.update(fb.ref(db),data);
+      })
       .then(() => {
         records[id] = d;
         if (d.kind === "drop" && d.stage === "open") {
@@ -323,7 +327,7 @@ const Exchange14 = (() => {
       if (parse(d.give)?.gear && P.items.length >= BAG_MAX) return toast("鞄の装備がいっぱいです");
       const book = parse(d.give)?.book,
         rare = book && lines[book.l]?.rank >= 2;
-      if (rare && P.books.some((x) => x.l === book.l)) return toast("同じ書をすでに持っています");
+      if (rare && localCopy1564(book.l)) return toast("同じ書をすでに持っています");
       return write(
         id,
         { ...d, stage: "done", winner: uid, bid: d.min },
@@ -540,7 +544,7 @@ const Exchange14 = (() => {
     P.items.forEach((g, i) => out.push({ key: "g" + i, b: { gold: 0, gear: g } }));
     for (const t of ["goods", "stones", "mats", "ore14", "rec14", "tomes", "tokens12"])
       for (const [k, n] of Object.entries(P[t] || {})) if (n > 0 && label(t, k)) out.push({ key: "t" + t + "." + k, b: { gold: 0, item: { t, k, n } } });
-    for (const x of P.books) out.push({ key: "b" + x.k, b: { gold: 0, book: { l: x.l, k: x.k } } });
+    for (const x of P.books) if(localBook1564(x))out.push({ key: "b" + x.k, b: { gold: 0, book: { l: x.l, k: x.k } } });
     return out;
   }
   const kindOf = (b) => (b.gear ? "gear" : b.book ? "book" : "item");

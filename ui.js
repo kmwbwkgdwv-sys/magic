@@ -961,8 +961,8 @@ const pages = {
         [
           "ノーマルにも隠し役職と英雄職があります。",
           "派生のレアとは別の、隠れたレア役職です。",
-          "1つのワールドに1人だけ。Lvが5上がるごとに +2 ポイント。",
-          "1つのワールドに1人だけ。レベルはそのままで、レベルごとの成長が3倍以上。Lvが5上がるごとに +3 ポイント（それまでのレベルのぶんも転職したときにもらえる）。",
+          "転職の書は各ルームに1冊。別ルームから同職で参加可能。Lvが5上がるごとに +2 ポイント。",
+          "転職の書は各ルームに1冊。別ルームから同職で参加可能。レベルはそのままで、レベルごとの成長が3倍以上。Lvが5上がるごとに +3 ポイント（それまでのレベルのぶんも転職したときにもらえる）。",
         ][r] +
         "</p>" +
         lines
@@ -1022,6 +1022,7 @@ const pages = {
                 "</b> " +
                 rankChip(l.rank) +
                 sub(
+                  (localBook1564(b)?"":"発行元 "+safeText(bookWorld1564(b))+" ・ 使用可能。売買は発行元のみ<br>")+
                   l.steps.map((i) => jobs[i].name).join(" → ") +
                     "<br>" +
                     weaponNames[l.type] +
@@ -1033,8 +1034,8 @@ const pages = {
                     Market146.range(Market146.book(l)),
                 ),
               button("openbook:" + b.k, "使う", "gold") +
-                button("listbook:" + b.k, "競売所に出品", "", !online) +
-                button("dumpbook:" + b.k, "売る " + bookPrice[l.rank] + " G"),
+                button("listbook:" + b.k, "競売所に出品", "", !online||!localBook1564(b)) +
+                button("dumpbook:" + b.k, "売る " + bookPrice[l.rank] + " G","",!localBook1564(b)),
             );
           })
           .join("") +
@@ -1084,7 +1085,7 @@ const pages = {
           ((() => { P.rankAp151 ??= jobRank() * Math.floor(P.lv / 5); const owe = l.rank * Math.floor(P.lv / 5) - P.rankAp151; return owe > 0 ? "<br><br><b>これまでのレベルのぶんの能力値 +" + owe + "</b>（Lvが5上がるたびのレア度ぶん。この職で Lv." + P.lv + " まで育てた場合と同じになります）。" : ""; })()) +
           "</div>" +
       (old?.rank >= 2
-        ? "<p>今の役職の書は世界に還り、また誰かが見つけられるようになります。</p>"
+        ? "<p>今の役職の書は発行元の世界に還ります。別のルームで転職したときは、発行元に戻ると反映されます。</p>"
         : "") +
       "<p>書は1度使うと無くなります。</p>" +
       button("usebook!", "書を使って転職する", "wide gold") +

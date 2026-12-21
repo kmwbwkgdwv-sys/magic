@@ -11,12 +11,15 @@ const Crew = (() => {
     ivAt = 0,
     asked = null,
     declined = {};
-  try {
-    pa = sessionStorage.getItem("av.party13") || "";
-  } catch {}
+  let partyKey="av.party13";
+  function enterRoom() {
+    partyKey="av.party13."+uid+"."+room+"."+Travel1564.home();
+    pa=iv="";asked=null;declined={};
+    try{pa=sessionStorage.getItem(partyKey)||""}catch{}
+  }
   const keep = () => {
     try {
-      sessionStorage.setItem("av.party13", pa);
+      sessionStorage.setItem(partyKey, pa);
     } catch {}
   };
   const me = () => Party.id?.() || "";
@@ -159,5 +162,5 @@ const Crew = (() => {
     crewinvite13: (sid) => invite(sid),
     crewleave13: () => leave(),
   });
-  return { fields, tick, shares, bonus, hud, members, invite, leave, id: () => pa };
+  return {enterRoom,  fields, tick, shares, bonus, hud, members, invite, leave, id: () => pa };
 })();
