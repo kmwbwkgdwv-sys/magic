@@ -130,7 +130,7 @@ for (let [k, s] of [
   ["jump", "跳躍"],
   ["dodge", "回避"],
 ])
-  pads[k] = pad($("actions"), k, icon(k) + "<span>" + s + "</span><em></em>");
+  pads[k] = pad($("actions"), k, (k==="hit" ? '<i class="hit1563"></i>' : icon(k)) + "<span>" + s + "</span><em></em>");
 for (let k of ["s1", "s2", "s3", "s4", "ult"])
   pads[k] = pad($("actions"), k, "<strong></strong><span></span><em></em>");
 for (let [k, s] of [
@@ -144,7 +144,7 @@ for (let [k, s] of [
     k,
     "<strong>" + s + "</strong><span></span><em></em>",
   );
-for (let b of document.querySelectorAll("#nav button"))
+for (let b of document.querySelectorAll("#nav button:not(#crew13)"))
   b.innerHTML = icon(b.dataset.go);
 for (let b of document.querySelectorAll("[data-go]"))
   b.onclick = () => show(b.dataset.go);
@@ -270,6 +270,7 @@ function fill(el, v) {
   if (el.style.width !== s) el.style.width = s;
 }
 function updateHUD() {
+  GearArt1563.attack(pads.hit, P.equip[0]);
   Smith.hud();
   Tamer.cards();
   Crew.hud();
@@ -629,8 +630,8 @@ $("close").onclick = hide;
 $("shade").onclick = (e) => {
   if (e.target === $("shade")) hide();
 };
-const gearName = (g) =>
-  Artwork.gear(g) +
+const gearName = (g, inspectKey) =>
+  (inspectKey ? Harvest156.gearPreview(g,inspectKey) : Artwork.gear(g)) +
   '<span style="color:' +
   colors[g.rank] +
   '">' +
@@ -645,7 +646,7 @@ const fitText = (g) => {
       ? "<span class=" + (why ? "down" : "up") + ">必要 Lv." + needLv(g) + "</span>"
       : "";
 };
-function gearCard(g, compare) {
+function gearCard(g, compare, inspectKey) {
   let diff = "";
   if (compare) {
     let d = fitScore(g) - fitScore(P.equip[g.slot]);
@@ -658,7 +659,7 @@ function gearCard(g, compare) {
   }
   let fit = g.slot || !job() || g.wt === job().type;
   return (
-    gearName(g) +
+    gearName(g,inspectKey) +
     diff +
     Smith.meter(g) + (Temper.broken(g)?'<b class="down"> 効果停止中</b>':"") +
     sub(

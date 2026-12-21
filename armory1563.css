@@ -1,0 +1,32 @@
+:root {
+  --sheet1563-0:url(icons/armory1563-0.webp);
+  --sheet1563-1:url(icons/armory1563-1.webp);
+  --sheet1563-2:url(icons/armory1563-2.webp);
+  --sheet1563-3:url(icons/armory1563-3.webp);
+  --sheet1563-4:url(icons/armory1563-4.webp);
+  --sheet1563-5:url(icons/armory1563-5.webp);
+  --sheet1563-6:url(icons/armory1563-6.webp);
+  --sheet1563-7:url(icons/armory1563-7.webp);
+  --sheet1563-8:url(icons/armory1563-8.webp);
+  --sheet1563-9:url(icons/armory1563-9.webp);
+}
+.itile.gear1563 {background-repeat:no-repeat; aspect-ratio:1; font-style:normal}
+.gear1563 b {background:#081120ed;border-radius:5px;padding:0 2px;color:#fff3cd}
+#actions .hit1563 {display:block;width:54%;aspect-ratio:1;margin:0 auto;pointer-events:none;line-height:0}
+#actions .hit1563 .gear1563 {
+  width:100%;height:100%;display:block;margin:0;border-radius:50%;box-shadow:0 0 0 1px #ffdc913f;
+}
+.rank14 .gear1563 {width:33px;height:33px;vertical-align:middle;margin:2px 5px 2px 0}
+
+#shade #panel .gearinfo141 button.inspect1563 {
+  display:inline-block;position:relative;width:clamp(38px,11cqh,62px);aspect-ratio:1;
+  height:auto;min-width:0;min-height:0;vertical-align:middle;margin:2px 9px 4px 1px;
+  border:0;padding:0;background:none;overflow:visible;cursor:zoom-in;
+}
+#shade #panel .gearinfo141 button.inspect1563 .gear1563 {display:block;width:100%;height:100%;margin:0}
+#shade #panel .inspect1563 svg {
+  position:absolute;right:-4px;bottom:-4px;width:43%;height:auto;
+  border:1px solid #e7c784;background:#09162a;border-radius:50%;padding:2px;
+  fill:none;stroke:#ffe8ab;stroke-width:2.1;stroke-linecap:round;pointer-events:none;
+}
+#gemPicture1562 .gear1563 {border-radius:10%;width:min(87%,226px)}

@@ -491,7 +491,7 @@ const Forge = (() => {
       can = Atelier14.can("f" + t + "_" + item) && P.echo9.areas.includes(z) && n >= 6 && P.mats[z] >= 2 && P.items.length < BAG_MAX;
     const side =
       '<div class="text141"><div class="headline141">' +
-      (forms(item).axe ? axeIcon() : Artwork.gear({ ...forms(item), rank: gRank })) +
+      Artwork.gear({ ...forms(item), rank: gRank, forged:t }) +
       '<div><strong style="color:' +
       colors[gRank] +
       '">' +

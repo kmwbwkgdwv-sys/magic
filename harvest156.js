@@ -103,7 +103,42 @@ const Harvest156 = (() => {
       '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6M10 7v6"/></svg></button>';
   }
   const viewer = $("gemView1562");
-  let currentKey;
+  let currentKey, viewingGear=false;
+  const magnifier='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6M10 7v6"/></svg>';
+  function gearPreview(g,key){
+    return '<button type="button" class="inspect1563" data-do="inspect1563:'+key+
+      '" aria-label="装備の絵を拡大">'+Artwork.gear(g)+magnifier+'</button>';
+  }
+  function mode(gear){
+    viewingGear=gear;
+    $("gemUnit1563").textContent=gear?"耐久値":"所持数";
+    const what=gear?"装備":"素材";
+    $("prevGem1562").setAttribute("aria-label","前の"+what);
+    $("nextGem1562").setAttribute("aria-label","次の"+what);
+  }
+  function inspectGear(key,step=0){
+    const worn=key[0]==="e";
+    const entries=worn?P.equip.map((g,i)=>[g,i]):Armory.list();
+    const at=entries.findIndex(([,i])=>i===Number(key.slice(1)));
+    if(page!=="bag"||at<0){if(viewer.open)viewer.close();return true}
+    const i=(at+step+entries.length)%entries.length,[g,id]=entries[i];
+    mode(true);
+    currentKey=(worn?"e":"i")+id;
+    viewer.style.setProperty("--tint",colors[g.rank]);
+    $("gemPicture1562").innerHTML=GearArt1563.tile(GearArt1563.index(g),g.rank);
+    $("gemType1562").textContent=(worn?"装備中":"バッグ")+" ・ "+grades[g.rank];
+    $("gemName1562").textContent=g.name+(g.plus?" ＋"+g.plus:"");
+    $("gemStory1562").textContent=(g.slot?slotNames[g.slot]:g.axe?"戦斧":weaponNames[g.wt])+"　Lv."+(g.grow?P.lv:g.lv)+(g.el?"　"+elements[g.el]+"属性":"");
+    $("gemFrom1562").textContent="必要レベル";
+    $("gemPlace1562").textContent="Lv."+needLv(g);
+    $("gemQty1562").textContent=Temper.left(g)+" / "+Temper.max(g);
+    $("gemIndex1562").textContent=(i+1)+" / "+entries.length;
+    $("gemNav1562").hidden=entries.length<2;
+    if(!viewer.open)viewer.showModal();
+    return true;
+  }
+  deeds.inspect1563=key=>inspectGear(key);
+  const move=step=>(viewingGear?inspectGear:inspect)(currentKey,step);
   function inspect(k, step = 0) {
     const owned = Object.keys(items).map(Number).filter(id => P.ore14[id] > 0);
     if (page !== "bag" || !owned.includes(k)) {
@@ -111,6 +146,7 @@ const Harvest156 = (() => {
       return true;
     }
     const i = (owned.indexOf(k) + step + owned.length) % owned.length;
+    mode(false);
     currentKey = owned[i];
     const item = items[currentKey];
     viewer.style.setProperty("--tint", item.color);
@@ -127,8 +163,8 @@ const Harvest156 = (() => {
     return true;
   }
   deeds.inspect1562 = raw => inspect(Number(raw));
-  $("prevGem1562").onclick = () => inspect(currentKey, -1);
-  $("nextGem1562").onclick = () => inspect(currentKey, 1);
+  $("prevGem1562").onclick = () => move(-1);
+  $("nextGem1562").onclick = () => move(1);
   $("closeGem1562").onclick = () => viewer.close();
   viewer.onclick = e => {
     if (e.target === viewer) viewer.close();
@@ -136,7 +172,7 @@ const Harvest156 = (() => {
   viewer.onkeydown = e => {
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
-      inspect(currentKey, e.key === "ArrowRight" ? 1 : -1);
+      move(e.key === "ArrowRight" ? 1 : -1);
     }
   };
   function detail(k) {
@@ -252,5 +288,5 @@ const Harvest156 = (() => {
     }
     return result;
   }
-  return { items, exclusive, art, detail, guide, roll, needs, pinButton, previewButton };
+  return { items, exclusive, art, detail, guide, roll, needs, pinButton, previewButton, gearPreview };
 })();

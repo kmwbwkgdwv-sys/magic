@@ -186,6 +186,7 @@ const Community14 = (() => {
                   let g = gear?.[j];
                   return (
                     "<span>" +
+                    (g?.[0]?GearArt1563.tile(GearArt1563.byName(g[0],j),g[1]):"") +
                     slot +
                     '　<b style="color:' +
                     (colors[+g?.[1]] || "#fff") +

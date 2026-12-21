@@ -69,26 +69,7 @@ const Artwork = (() => {
     );
   }
 
-  const gear = (g) => Herald152.icon(g)||legacy152(g);
-  const legacy152 = (g) =>
-    g.sig !== undefined && signatures[g.sig]
-      ? '<i aria-hidden="true" class="itile relic144" style="--edge7:#eac889;--ix:' +
-        (g.sig % 6) * 20 +
-        "%;--iy:" +
-        Math.floor(g.sig / 6) * 20 +
-        '%"></i>'
-      : (g.plain || g.initial9 || g.set === 1) && !g.slot && !g.wt
-        ? Forge.icon(6)
-        : g.eclipse
-          ? Forge.icon(7)
-          : g.axe
-            ? Forge.axeIcon()
-            : tile(
-                g.slot ? 9 + g.slot : (g.wt ?? 0),
-                true,
-                colors[g.rank],
-                g.sig !== undefined ? "専" : g.el ? elements[g.el] : g.relic ? "★" : g.gift ? "✦" : "",
-              );
+  const gear = GearArt1563.icon;
   const mat = (i) => tile(15 + i, true, zones[i].tint);
   const book = (l) => tile(18 + l.rank, false, ranks[l.rank].color, elements[jobs[l.steps[0]].el]);
   const tome = (rank, el, lore) => tile(18 + rank, false, tomeRanks[rank].color, lore ? "心" : elements[el]);

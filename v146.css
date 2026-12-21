@@ -526,3 +526,17 @@
 .forge148 .bar141:has(.stones148) {
   flex-wrap: wrap;
 }
+
+/* 通常職の派生。2次職→3次職→英雄職の対応を保つ。 */
+.broker146 .tree1563{font-size:clamp(11px,3.2cqh,15px);line-height:1.55;color:#e2eaf7}
+.broker146 .tree1563 .root1563{color:#ffe4ad;font-weight:700}
+.broker146 .tree1563 section{margin:.7em 0; padding:.5em .65em;border-radius:7px;background:#12243bcc;border:1px solid #9b865853;}
+.broker146 .tree1563 section>b{color:#ffdf96;font-size:1.12em;}
+.broker146 .tree1563 .step1563{display:grid;grid-template-columns:43% auto;align-items:center;gap:5px;padding:5px 0;border-bottom:1px solid #c2d9f622}
+.broker146 .tree1563 .step1563:last-child{border:0}
+.broker146 .tree1563 small{color:#94c3cf;font-size:.92em}
+.broker146 .step1563 strong::after{content:"›";float:right;color:#c9a96a}
+.broker146 .step1563 div span{display:block}
+.broker146 .step1563 .rare1563{color:#8ecfff}
+.broker146 .tree1563 span.mine1563{box-shadow:inset 0 -2px #78e6c9}
+.broker146 .tree1563 p{color:#becfe2}

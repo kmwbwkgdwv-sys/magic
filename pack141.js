@@ -217,7 +217,7 @@ const Pack141 = (() => {
     const compare = !worn && wearable(g) ? Armory.preview(() => (P.equip[g.slot] = g)) : null;
     const body =
       '<div class="gearinfo141">' +
-      gearCard(g, !worn) +
+      gearCard(g, !worn, page==="bag" ? v.key : null) +
       "</div>" +
       (compare ? '<div class="caption141">装備した場合</div><div class="cmp13">' + Armory.diff(A, compare) + "</div>" : "") +
       (worn
@@ -269,7 +269,7 @@ const Pack141 = (() => {
       '<div class="headline141" style="--accent:' +
       v.tone +
       '">' +
-      (kind === "ore14" && Harvest156.exclusive(key) ? Harvest156.previewButton(key) : v.art) +
+      (kind === "ore14" && Harvest156.exclusive(key) ? Harvest156.previewButton(key) : kind==="rec14" ? GearArt1563.tile(GearArt1563.plan(v.r),v.r.rank) : v.art) +
       "<div><small>" +
       category +
       "</small><strong>" +

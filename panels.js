@@ -126,7 +126,7 @@ const services = {
   raid: ["raid", "襲撃について"],
   tailor: ["tailor", "身だしなみを整える"],
   kitchen: ["shop", "料理を見る", { shop: "food" }],
-  info: ["info146", "情報を買う"],
+  info: ["info146", "情報を聞く"],
 };
 // v14.6: 店ごとの買い取り窓口の名前。
 const sellBack146 = {

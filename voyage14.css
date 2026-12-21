@@ -364,6 +364,7 @@ input.bid14 {
 /* 鞄とメニューは通信状況が変わっても同じ位置に固定する。 */
 #hud #nav #chat14 {
   position: absolute;
+  width:auto;min-width:46px;max-width:86px;padding:0 9px;
   right: calc(100% + 8px);
   top: 0;
   height: 34px;
@@ -405,3 +406,28 @@ body:has(#shade.low8:not([hidden])) #announce {
     font-size: 14px;
   }
 }
+
+/* パーティーの詳細は押して確認する。チャットの下、メニューの左に固定。 */
+#hud #nav #crew13 {
+  position:absolute; right:calc(100% + 7px); bottom:2px;
+  display:flex; align-items:center; justify-content:center;
+  padding:0 7px; gap:3px; border-radius:18px;
+  width:83px;height:33px; color:#ffe1a1;font-size:12px;
+  border:1px solid #c9ae78a3;background:#08182ee0;
+}
+#hud #nav #crew13 svg {width:18px;height:18px;margin:0}
+#hud #nav #crew13 span {display:grid;gap:3px;width:31px;margin-left:2px}
+#hud #nav #crew13 i,#hud #nav #crew13 u {display:block;height:4px;border-radius:2px}
+#hud #nav #crew13 i {width:100%;overflow:hidden;background:#524450}
+#hud #nav #crew13 u {background:linear-gradient(to right,#eca53b,#ffe6a4)}
+#hud #nav #crew13 u.weak {background:#ff727a}
+@media(max-width:740px){
+  #hud #nav #crew13{width:64px;height:31px;padding:0 4px;}
+  #hud #nav #crew13 span{width:22px;}
+}
+@media(max-width:615px){
+  #hud #nav #crew13{width:43px;gap:0;}
+  #hud #nav #crew13 svg{display:none;}
+  #hud #nav #crew13 span{width:21px;}
+}
+body.layout13 #crew13{display:none!important}

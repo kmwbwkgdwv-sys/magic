@@ -18,8 +18,7 @@
 #side13 > div[hidden] {
   display: none;
 }
-#pets13 button,
-#crew13 > div {
+#pets13 button {
   pointer-events: auto;
   position: relative;
   width: 108px;
@@ -32,11 +31,7 @@
   background: #071328df;
   border: 1px solid #7dffa8aa;
 }
-#crew13 > div {
-  border-color: #ffd36eaa;
-}
-#pets13 b,
-#crew13 b {
+#pets13 b {
   display: block;
   overflow: hidden;
   white-space: nowrap;
@@ -44,16 +39,11 @@
   color: #dfffe8;
   font-size: 11px;
 }
-#crew13 b {
-  color: #ffe9b4;
-}
-#pets13 small,
-#crew13 small {
+#pets13 small {
   color: #b9c7dc;
   font-size: 10px;
 }
-#pets13 i,
-#crew13 i {
+#pets13 i {
   position: absolute;
   left: 7px;
   right: 7px;
@@ -63,14 +53,10 @@
   background: #ffffff22;
   overflow: hidden;
 }
-#pets13 u,
-#crew13 u {
+#pets13 u {
   display: block;
   height: 100%;
   background: linear-gradient(90deg, #5eea8f, #b6ffcb);
-}
-#crew13 u {
-  background: linear-gradient(90deg, #f0a843, #ffe08a);
 }
 #pets13 button.low {
   border-color: #ff6b5a;
@@ -88,8 +74,7 @@
   #hud #side13 {
     top: calc(var(--t) + 38px);
   }
-  #pets13 button,
-  #crew13 > div {
+  #pets13 button {
     width: 92px;
     font-size: 10px;
   }

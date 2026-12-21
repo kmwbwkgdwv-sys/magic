@@ -125,3 +125,18 @@ h3{font-size:16px}p{margin:6px 0 13px}.by,.fact{background:#11233b;border-radius
 @media(max-width:1000px){.body{grid-template-columns:1fr}.mapCol{order:-1;display:grid;grid-template-columns:1fr 1fr;gap:12px}.mapCol h2{display:none}.hero{padding:16px}.hero .itile{width:64px;height:64px}#spots{height:160px}header div small{display:none}}
 @media(max-width:740px){#gate{justify-content:center}header{gap:4px}nav{width:100%;gap:2px}nav button{font-size:13px;padding:5px 7px}.layout{display:block}aside{position:static;height:auto;min-height:0;padding:8px;margin-bottom:9px}#list{display:flex;overflow-x:auto;gap:5px;flex:none}.pick{min-width:157px;font-size:13px}.body{padding:12px}.mapCol{display:block}#map{max-height:290px}#spots{height:120px}.hero h1{font-size:21px}.desk{padding:20px}.hero .itile{width:55px;height:55px}}
 
+
+:root {
+  --sheet1563-0:url(icons/armory1563-0.webp);
+  --sheet1563-1:url(icons/armory1563-1.webp);
+  --sheet1563-2:url(icons/armory1563-2.webp);
+  --sheet1563-3:url(icons/armory1563-3.webp);
+  --sheet1563-4:url(icons/armory1563-4.webp);
+  --sheet1563-5:url(icons/armory1563-5.webp);
+  --sheet1563-6:url(icons/armory1563-6.webp);
+  --sheet1563-7:url(icons/armory1563-7.webp);
+  --sheet1563-8:url(icons/armory1563-8.webp);
+  --sheet1563-9:url(icons/armory1563-9.webp);
+}
+.itile.gear1563 {background-repeat:no-repeat; aspect-ratio:1; font-style:normal}
+.gear1563 b {background:#081120ed;border-radius:5px;padding:0 2px;color:#fff3cd}

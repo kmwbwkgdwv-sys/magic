@@ -49,7 +49,7 @@ const Broker146 = (() => {
   // v15.1: 専用武器の話はしない（職の試練は、その職に就いた人にだけ知らされる）。
   const tabs = [
     ["line", "隠し職業の書"],
-    ["path", "職業の道"],
+    ["path", "職業の道（無料）"],
     ["quest", "隠し依頼"],
   ];
   const rankName = (r) => ranks[r]?.name || "";
@@ -79,12 +79,12 @@ const Broker146 = (() => {
     if (g.signature12) out.push("外縁シリーズの伝説の護符");
     return out.join("・");
   }
-  // 情報料。ノーマルの基本職業で5000 G、レジェンダリーなどは最大5万 G。
+  // 基本職の転職ルートは無料。隠し職業と隠し依頼の情報料は従来どおり。
   function cost(id) {
     const k = id[0],
       n = +id.slice(1);
     if (k === "l") return [5000, 12000, 25000, 50000][lines[n].rank];
-    if (k === "p") return 5000;
+    if (k === "p") return 0;
     if (k === "q") return clamp(5000 + (Saga.find(id.slice(1))?.lv || 20) * 200, 5000, 50000);
     return 50000;
   }
@@ -161,23 +161,17 @@ const Broker146 = (() => {
         .join("<br>");
     }
     if (k === "p") {
-      const t = n,
-        tree = [];
-      let row = jobs.filter((j) => j.line === undefined && j.type === t && j.tier === 0);
-      for (let tier = 0; tier < 4 && row.length; tier++) {
-        tree.push(
-          ["基本職（Lv." + levels[0] + "）", "2次職（Lv." + levels[1] + "）", "3次職（Lv." + levels[2] + "）", "英雄職（Lv." + levels[3] + "）"][tier] +
-            "　" +
-            row.map((j) => j.name + (j.rank ? "【" + rankName(j.rank) + "】" : "")).join("・"),
-        );
-        row = row.flatMap((j) => (children[j.id] || []).map((c) => jobs[c]).filter((c) => c.line === undefined));
-      }
-      return [
-        "転職の神殿（ミルテの巫女セレネ・セレスティアの神官ミカエル・ルナリアの神職シオン・王都の司教オルド）で、決まったレベルに達すると次の職に進める。",
-        ...tree,
-        "3次職のうち【レア】の職は、決まった2次職からだけ選べる。レアの職から続く英雄職もレアになる。",
-        "書で就く職（ユニーク・レジェンダリーなど）は、この道とは別に「転職の書」で就く。",
-      ].join("<br>");
+      // 実際の転職可否と同じ親子関係を使い、別の分岐から届かない職を混ぜない。
+      const base = jobs.find(j => j.type === n && j.line === undefined && j.tier === 0);
+      const next = j => children[j.id].map(i => jobs[i]).filter(c => c.line === undefined);
+      const tag = j => '<span class="' + (j.rank ? "rare1563 " : "") + (P.jobs.includes(j.id) ? "mine1563" : "") + '">' + safeText(j.name) + '</span>';
+      return '<div class="tree1563"><div class="root1563">Lv.' + levels[0] + '　' + tag(base) + '</div>' +
+        next(base).map(second => '<section><b>Lv.' + levels[1] + '　' + tag(second) + '</b>' +
+          '<div class="step1563"><small>Lv.' + levels[2] + '　3次職</small><small>Lv.' + levels[3] + '　英雄職</small></div>' +
+          next(second).map(third => '<div class="step1563"><strong>' + tag(third) + '</strong><div>' +
+            next(third).map(tag).join('') + '</div></div>').join('') + '</section>').join('') +
+        '<p>青字はレア職。選んだ3次職の右にある英雄職へ進めます。</p>' +
+        '<p>転職の神殿は王都、ミルテ、セレスティア、ルナリアにあります。隠し職業に就くには転職の書が必要です。</p></div>';
     }
     const q = Saga.find(id.slice(1));
     if (!q) return "";
@@ -202,6 +196,7 @@ const Broker146 = (() => {
       price = cost(id),
       have = bought(id);
     let body = '<div class="text141"><strong class="title146">' + safeText(t.name) + "</strong>" + '<p class="story141">' + brief(id) + "</p>";
+    if (price === 0) return body + detail(id) + "</div>";
     if (free) body += '<p class="free146">' + free + "</p>";
     if (have) body += '<div class="hint146">' + detail(id) + "</div>";
     else if (!free)
@@ -226,7 +221,7 @@ const Broker146 = (() => {
     const rows = list
       .map((v) => {
         const free = freeNote(v.id),
-          mark = bought(v.id) ? "聞いた" : free ? "無料" : fmt(cost(v.id)) + " G";
+          mark = !cost(v.id) ? "無料" : bought(v.id) ? "聞いた" : free ? "無料" : fmt(cost(v.id)) + " G";
         return (
           '<button type="button" class="row146' +
           (v.id === st.pick ? " picked141" : "") +
@@ -253,9 +248,8 @@ const Broker146 = (() => {
       fmt(P.gold) +
       ' G</span></div><div class="body141"><div class="list141"><div class="bar141"><span>' +
       list.length +
-      " 件 ・ 聞いた情報 " +
-      P.hints146.length +
-      ' 件</span><span class="tip141">元から知られている話で分からないときに</span></div><div class="grid146">' +
+      (st.tab === "path" ? " 系統 ・ すべて無料" : " 件 ・ 聞いた情報 " + P.hints146.filter(id=>id[0]!=="p").length + " 件") +
+      '</span><span class="tip141">' + (st.tab === "path" ? "進みたい職を選んで分岐を確認" : "知りたい情報を選んでください") + '</span></div><div class="grid146">' +
       rows +
       "</div>" +
       '</div><section class="side141" aria-live="polite">' +
@@ -272,7 +266,7 @@ const Broker146 = (() => {
   let paying = false;
   async function buy(id) {
     const t = topics(id[0] === "l" ? "line" : id[0] === "p" ? "path" : "quest").find((v) => v.id === id);
-    if (!t || bought(id) || freeNote(id) || paying) return;
+    if (!t || !cost(id) || bought(id) || freeNote(id) || paying) return;
     const price = cost(id);
     if (st.sure !== id) {
       st.sure = id;

@@ -104,29 +104,32 @@ const Crew = (() => {
   }
   // 近くにいるパーティーの仲間1人につき、経験値 +10%（最大 +30%）。
   const bonus = (e) => (online ? Math.min(0.3, 0.1 * members().filter((a) => a.d === P.d && distance(a, e) < SHARE_RANGE).length) : 0);
-  // 画面左上の仲間のHP。
+  // 総人数と仲間ごとのHPだけを右上にまとめる。距離はパーティーを開いたときだけ表示。
+  const emblem = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 5a3.2 3.2 0 0 1 0 6.3M18 14q4 1 4 6"/></svg>';
+  function details(a) {
+    return "Lv." + a.lv + "　HP " + (a.hp ?? "?") + "%　" +
+      (a.d === P.d ? Math.round(distance(a, P) / U) + " m" : "別の場所");
+  }
+  let nextRead = 0;
   function hud() {
-    let el = $("crew13");
-    if (!el) return;
-    let list = online ? members() : [];
-    let html = list
-      .map(
-        (a) =>
-          "<div><b>" +
-          safeText(a.name) +
-          "</b><small>Lv." +
-          a.lv +
-          (a.d !== P.d ? "　別の場所" : "　" + Math.round(distance(a, P) / U) + " m") +
-          '</small><i><u style="width:' +
-          clamp(a.hp ?? 100, 0, 100) +
-          '%"></u></i></div>',
-      )
-      .join("");
-    if (el.dataset.html !== html) {
-      el.dataset.html = html;
-      el.innerHTML = html;
-    }
+    const el = $("crew13"), list = online ? members() : [];
     el.hidden = !list.length;
+    if (list.length) {
+      const health = list.map(a => Math.round(clamp(a.hp ?? 100, 0, 100)));
+      const key = health.join(",");
+      if (el.dataset.health !== key) {
+        el.dataset.health = key;
+        el.innerHTML = emblem + "<b>" + (list.length + 1) + "</b><span>" +
+          health.map(h => '<i><u style="width:' + h + '%" class="' + (h <= 25 ? 'weak' : '') + '"></u></i>').join("") + "</span>";
+        el.setAttribute("aria-label", "パーティー " + (list.length + 1) + "人　仲間のHPと距離を確認");
+      }
+    }
+    if ($("shade").hidden || $("panel").dataset.page !== "crew13" || performance.now() < nextRead) return;
+    nextRead = performance.now() + 500;
+    for(const item of main.querySelectorAll("[data-peer-distance]")){
+      const friend = list.find(a => a.sid === item.dataset.peerDistance);
+      dataText(item, friend ? details(friend) : "離席中");
+    }
   }
   function page() {
     if (!online) return "<p>パーティーはマルチプレイで使えます。同じワールドで15 m 以内にいる冒険者を招待できます。</p>";
@@ -141,7 +144,7 @@ const Crew = (() => {
       "</h3>" +
       (pa
         ? row("<b>" + safeText(P.name) + "（自分）</b>" + sub("Lv." + P.lv), "") +
-          mine.map((a) => row("<b>" + safeText(a.name) + "</b>" + sub("Lv." + a.lv + "　HP " + (a.hp ?? "?") + "%　" + (a.d === P.d ? Math.round(distance(a, P) / U) + " m" : "別の場所")), "")).join("") +
+          mine.map((a) => row("<b>" + safeText(a.name) + "</b>" + sub('<span data-peer-distance="' + safeText(a.sid) + '">' + details(a) + '</span>'), "")).join("") +
           button("crewleave13", "パーティーを抜ける", "wide")
         : "<p>まだパーティーを組んでいません。</p>") +
       "<h3>近くの冒険者</h3>" +
