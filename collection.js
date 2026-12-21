@@ -321,6 +321,7 @@ const Collection = (() => {
         ? "BOSS     " + $("displayIndex").textContent
         : $("displayIndex").textContent;
     $("displayNote").textContent =
+      entry.moon156 ? zones[entry.zone].name+"　／　18:00〜翌4:00" :
       entry.rim !== undefined ? rims12[entry.rim].name : entry.role ? realms[entry.zone].name : entry.note || "";
   }
   function choose() {
@@ -365,6 +366,9 @@ const Collection = (() => {
     renderer.render(stage, lens);
     return true;
   }
+  sets.push(["夜行種 ・ 夜の狩り", Moon156.names.map((name,zone)=>({
+    name, zone, moon156:true, kind:Moon156.forms[zone]===0?1:2, role:["alpha","solo","mage"][Moon156.forms[zone]]
+  }))]);
   sets.push(["鉱晶サソリ",[{name:"鉱晶サソリ",crystal144:true,zone:4,kind:1,role:"wolf",size:1.13},{name:"蝕晶サソリ",crystal144:true,minion:.7,zone:4,kind:1,role:"wolf",size:1.13}]]);
   for(let [i,list] of Wildlife14.names.entries())sets.push(["新種 ・ "+(i<9?zones[i]:rims12[i-9]).name,list.map((n,k)=>Wildlife14.model(i,k))]);
   type.replaceChildren(...sets.map(([s], i) => new Option(s, i)));

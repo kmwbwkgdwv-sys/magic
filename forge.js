@@ -516,6 +516,7 @@ const Forge = (() => {
         req146(icon(t), s.name, n, 6) +
         req146(Artwork.mat(z), zones[z].mat, P.mats[z] || 0, 2) +
         r.needs.map(([k, q]) => req146(Artwork.ore(k), Atelier14.materials[k], P.ore14[k] || 0, q)).join("") +
+        Harvest156.guide(r) +
       '<p class="story141">' +
       (!P.echo9.areas.includes(z)
         ? "その地方で魔物を倒して刻印を手に入れると、その産地の素材で作れます。"

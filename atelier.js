@@ -7,11 +7,10 @@ const Atelier14 = (() => {
   const roots = ["獣革", "魔鉱石", "霊糸", "魔角"],
     pre = ["粗削りの", "良質な", "蒼紋の", "深紅の", "星界の"];
   for (let i = 0; i < 20; i++) materials[i] = pre[i >> 2] + roots[i % 4];
+  for (const [k, item] of Object.entries(Harvest156.items)) materials[k] = item.name;
   function add(set, rank, prefix, title, lv) {
     forms.forEach((name, i) => {
-      const id = prefix + "_" + i,
-        k = rank * 4 + (i % 4),
-        alt = rank * 4 + ((i + 1) % 4);
+      const id = prefix + "_" + i;
       recipes[id] = {
         id,
         set,
@@ -20,10 +19,7 @@ const Atelier14 = (() => {
         rank,
         lv,
         cost: [115, 780, 3900, 15500, 51000][rank] + lv * [3, 12, 21, 45, 90][rank],
-        needs: [
-          [k, 2 + rank * 2],
-          [alt, 1 + rank],
-        ],
+        needs: Harvest156.needs(set,rank,i,prefix),
       };
     });
   }
@@ -53,12 +49,18 @@ const Atelier14 = (() => {
     addArt(Artwork.recipe(recipe));
     return give(recipe.id);
   }
-  function drop(e, addArt = () => {}) {
+  function drop(e, addArt = () => {}, stamp = now()) {
     if (e.minion) return "";
     let g = grade(e.lv),
       k = (e.kind || 0) % 4,
       amount = e.boss ? 4 : 1,
       line = [];
+    const rare = Harvest156.roll(e,stamp);
+    if (rare !== null) {
+      P.ore14[rare] = (P.ore14[rare] || 0) + 1;
+      addArt(Artwork.ore(rare));
+      line.push("【"+(e.boss?"ボス希少":"地域限定")+"】"+materials[rare]+" ×1");
+    }
     const put = (r, type, n) => {
       if (type === 1) return; // 魔鉱石は鉱晶サソリ専用
 
@@ -129,13 +131,14 @@ const Atelier14 = (() => {
   };
   // 魔石と同じく素材商の店頭価格は下取りの2倍。
   const offer = (type, k) =>
-    type === "mats" ? Math.max(3, Math.floor((6 + zones[k].lv) * 0.75) + (zones[k].lv < 20 ? 1 : 0)) : [5, 14, 33, 73, 160][k >> 2];
+    type === "mats" ? Math.max(3, Math.floor((6 + zones[k].lv) * 0.75) + (zones[k].lv < 20 ? 1 : 0)) : Harvest156.exclusive(k) ? 0 : [5, 14, 33, 73, 160][k >> 2];
   headings.supplies14 = "鍛冶師の素材商";
   townPages13.add("supplies14");
   pages.supplies14 = () => Bazaar144.draw("supplies14");
   deeds.oreDeal14 = (t, i, op) => {
     let k = +i;
     if (!Temper.town() || !Number.isInteger(k) || !(t === "ore14" ? !!materials[k] : t === "mats" && P.echo9.areas.includes(k))) return;
+    if(t==="ore14" && Harvest156.exclusive(k)) return;
     let p = offer(t, k),
       n = P[t][k] || 0;
     if (op === "b" && P.gold >= 2 * p) {

@@ -55,6 +55,7 @@ function makeFoe(o) {
   e.y = e.by;
   e.max = Math.ceil((55 + lv * 46 + lv * lv * 0.32) * r.hp * (o.tough || 1));
   e.dmg = (9 + lv * 6.6) * r.atk * (o.fierce || 1);
+  Moon156.init(e);
   enemies.push(e);
   return e;
 }
@@ -546,6 +547,7 @@ function mobAttack(e, p, d) {
     e.wind0 = clock;
     e.cd = cd * (0.68 + ((e.n * 7 + e.slot * 3) % 5) * 0.08);
   };
+  if(e.moon156 && e.n%2===1) return Moon156.attack(e,p,d,ail,wait);
   if(e.rim!==undefined){
     ail=rims12[e.rim].ail;
     if(kind==="giant"&&e.n%2){

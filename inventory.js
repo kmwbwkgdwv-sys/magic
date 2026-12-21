@@ -23,7 +23,7 @@ const Artwork = (() => {
       "</i>"
     );
   }
-  const ore = (k) =>
+  const ore = (k) => Harvest156.exclusive(k) ? Harvest156.art(k) :
     '<i aria-hidden="true" class="itile ore146" style="--ix:' +
     (100 * (k % 4)) / 3 +
     "%;--iy:" +

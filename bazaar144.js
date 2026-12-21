@@ -96,7 +96,7 @@ const Bazaar144 = (() => {
       const ore = tab === "ore",
         type = ore ? "ore14" : "mats";
       return (
-        ore ? Object.keys(Atelier14.materials) : tab === "mat" ? P.echo9.areas : zones.map((z) => z.id).filter((i) => P.mats[i])
+        ore ? Object.keys(Atelier14.materials).filter(k=>!Harvest156.exclusive(k)) : tab === "mat" ? P.echo9.areas : zones.map((z) => z.id).filter((i) => P.mats[i])
       ).map((i) => {
         const k = +i,
           n = P[type][i] || 0,

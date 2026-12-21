@@ -546,6 +546,7 @@ function infoHP(e, t = now()) {
 const guardsLeft = () =>
   enemies.filter((m) => !m.boss && !m.minion && infoHP(m) > 0).length;
 function alive(e) {
+  if (e.moon156 && !Moon156.night()) return false;
   if (infoHP(e) <= 0) return false;
   if (e.raid) return Raid.marching(e);
   if (e.boss) return Expanse144.locked() || !guardsLeft();
@@ -699,7 +700,7 @@ function reward(e, r) {
     up = gain(xp);
   msg += Tamer.gain(xp);
   if(e.rim!==undefined&&!e.crystal144){msg+=Outlands12.drop(e);icons+=Artwork.seal(e.rim);}
-  msg+=Atelier14.drop(e,art=>icons+=art);
+  msg+=Atelier14.drop(e,art=>icons+=art,r.dead);
   if (A.killMp) P.mp = Math.min(A.mp, P.mp + A.mp * A.killMp);
   const treasure144=Expanse144.drop(e);
   if(treasure144){msg+="　"+treasure144.name+" ×1";icons+=treasure144.art}
@@ -1430,6 +1431,7 @@ function regenMP14(dt){
 }
 function update(dt) {
   if (Requiem146.active) { sendPosition(); return; }
+  Moon156.sync();
   Transit14.tick();Exchange14.tick();
   if (P.hp <= 0) return Temper.rescue();
   const paused = !!page || (typeof Post150 !== "undefined" && Post150.isOpen());

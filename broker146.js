@@ -21,6 +21,7 @@ const Market146 = (() => {
         return (FieldCore.tiers[k]?.price || 0) * 1.6;
       case "mats":
       case "ore14":
+        if(t==="ore14" && Harvest156.exclusive(k)) return Harvest156.items[k].value;
         return (Atelier14.offer(t, +k) || 0) * 1.6;
       case "rec14":
         return (Atelier14.recipes[k]?.cost || 0) * 0.6;

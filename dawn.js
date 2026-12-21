@@ -534,10 +534,10 @@ const Dawn = (() => {
     beacon.children.forEach((m) => (m.castShadow = false));
   }
   function tick(p, t, title, inside, id) {
-    const a = opt.sky || 0,
-      h = a === 3 ? (now() % 1080000) / 1080000 : 0;
+    const a = title ? (opt.sky || 0) : Moon156.sky(),
+      h = Moon156.phase(now(), a);
     const n = (night.value =
-      a === 2 ? 1 : a === 3 ? smooth(0.42, 0.59, h) * smooth(1, 0.85, h) : 0);
+      a === 2 ? 1 : a === 3 ? smooth(0.43, 0.57, h) * smooth(0.99, 0.8433, h) : 0);
     const w = (amber.value =
       a === 1
         ? 1

@@ -120,6 +120,7 @@ const Wildlife14 = (() => {
     next = -1;
     marked.clear();
     Range145.reset();
+    Moon156.sync(true);
     tick(true);
   }
   // 画面外の場所は生成候補と共有HPのみ。各端末は自分の周辺だけをシミュレートする。
@@ -136,7 +137,7 @@ const Wildlife14 = (() => {
       if (d < range + (marked.has(e) ? U * 5 : 0) && infoHP(e) > 0)
         ranked.push({
           e,
-          weight: d - (marked.has(e) ? 60 : 0) - (e.mode === "wind" || e.mode === "chase" || e.dotTime > 0 ? 380 : 0),
+          weight: d - (e.moon156 ? 9*U : 0) - (marked.has(e) ? 60 : 0) - (e.mode === "wind" || e.mode === "chase" || e.dotTime > 0 ? 380 : 0),
         });
     }
     ranked.sort((a, b) => a.weight - b.weight);

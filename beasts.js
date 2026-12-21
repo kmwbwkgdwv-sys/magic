@@ -711,6 +711,7 @@ const protos = {},
 let drawn = {},
   built = false;
 function species(e) {
+  if(e.moon156)return 'moon156_'+e.zone;
   if(e.crystal144)return e.minion?"eclipseScorpion":"crystalScorpion";
   if(e.family14!==undefined)return "extra"+e.family14+"_"+e.kind;
   if(e.rim!==undefined)return "rim"+e.rim+"_"+e.kind;
@@ -724,6 +725,7 @@ function species(e) {
   ][e.kind];
 }
 function buildSpecies(key, e) {
+  if(e.moon156)return MoonArt156.build(e);
   if(e.crystal144)return Expanse144.scorpion(e);
   let z = e.zone > 8 ? realms[e.zone].gate : e.zone,
     o = e.boss
@@ -783,6 +785,7 @@ function hideFoes() {
   for (let k in pools) for (let o of pools[k]) o.visible = false;
 }
 function poseFoe(o, e, t) {
+  if(e.moon156)return MoonArt156.pose(o,e,t);
   let u = o.userData,
     j = u.joints,
     moving = clock - (e.step || -999) < 130 ? 1 : 0,
@@ -983,7 +986,7 @@ function drawFoes(p, t, dt) {
         pen.fillText("!", xy[0], xy[1] - 20);
       }
     }
-    let top = [2.05, 1.62, 2.0, 3.0][e.kind] * size,
+    let top = (e.moon156 ? 2.64 : [2.05, 1.62, 2.0, 3.0][e.kind]) * size,
       at = project(q, top);
     if (
       dist < 17 &&
@@ -995,7 +998,7 @@ function drawFoes(p, t, dt) {
       tags.push(at);
       tag(
         q,
-        (e.role === "chief"
+        (e.moon156 ? "☾ " : e.role === "chief"
           ? "♛ "
           : e.role === "alpha"
             ? "◆ "

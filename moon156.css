@@ -1,0 +1,61 @@
+#hud #place[data-time]::after {
+  content: attr(data-time);
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  font:
+    600 clamp(10px, 2.8vh, 14px)/1.4 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #ffdf99;
+  padding: 1px 10px;
+  border: 1px solid #cfaf72a1;
+  border-radius: 20px;
+  background: linear-gradient(100deg, #10172dcd, #242341ed, #10172dcd);
+  white-space: nowrap;
+  pointer-events: none;
+}
+#hud #place[data-time^="夜"]::after {
+  color: #c6eeff;
+  border-color: #81c1e3ad;
+  background: #091334e0;
+}
+.guide156 {
+  margin: 6px 0;
+  color: #c7d9e8;
+  font-size: 0.93em;
+  line-height: 1.55;
+}
+.guide156 summary {
+  cursor: pointer;
+  color: #f6d7a1;
+  border: 1px solid #ac915969;
+  background: #132236;
+  padding: 7px 9px;
+  border-radius: 6px;
+}
+.guide156 p {
+  padding: 5px 2px;
+  margin: 0;
+  border-bottom: 1px solid #a09b8733;
+}
+.guide156 button {
+  margin-bottom: 5px;
+}
+.guide156 b {
+  color: #91eee8;
+}
+
+.source156 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 7px 0;
+  line-height: 1.43;
+}
+#panel .source156 .itile {
+  flex: none;
+  width: 31px;
+  height: 31px;
+}

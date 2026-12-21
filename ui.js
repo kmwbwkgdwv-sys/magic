@@ -367,6 +367,9 @@ function updateHUD() {
           : Math.ceil(hp * 100) + "%",
     );
   }
+  const localTime156 = Moon156.time();
+  if (page==="settings" && $("worldtime156")) dataText($("worldtime156"),localTime156);
+  if ($("place").dataset.time !== localTime156) $("place").dataset.time=localTime156;
   dataText(
     $("place"),
     (rimAt12(P)||Z).name +
@@ -1307,14 +1310,14 @@ const pages = {
       ) +
       button("look0", "感度を元に戻す", "wide") +
       "<h3>空と時間</h3>" +
-      grid(
+      (online ? sub("ワールド共通時刻　<span id=worldtime156>" + Moon156.time() + "</span>　／　全員が同じ時刻で冒険します。") : grid(
         ["昼", "夕暮れ", "星夜", "自動"]
           .map((s, i) =>
             button("sky:" + i, s, (opt.sky || 0) === i ? "chosen" : ""),
           )
           .join(""),
-      ) +
-      sub("自動では18分で一日が巡ります。時間帯は戦闘に影響しません。") +
+      )) +
+      sub("自動は18分で1日。18:00〜翌4:00は野外の敵がLv.＋2（上限100）。水色のひし形は夜行種。地域限定素材を必ず落とします。") +
       "<h3>画質</h3>" +
       grid(
         button("low", "スマホ ・ 軽量", opt.low ? "chosen" : "") +
@@ -1486,6 +1489,7 @@ const deeds = {
     storeOpt();
   },
   sky: (i) => {
+    if (online) return;
     opt.sky = +i;
     storeOpt();
   },

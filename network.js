@@ -403,6 +403,7 @@ function damageRecord(a, e, dmg, t) {
   return {hp, dead:hp?0:t,at:t,...(a?.wake144&&e.boss&&!a.dead&&hp?{wake144:a.wake144}:{})};
 }
 function hurtEnemy(e, dmg) {
+  if(e.moon156 && !open(e)) return;
   if (!areaReady) return;
   e.flash = 0.16;
   if (online) {

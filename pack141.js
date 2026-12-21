@@ -75,7 +75,7 @@ const Pack141 = (() => {
       if (!shop) {
         for (let [i, n] of Object.entries(P.ore14))
           if (n > 0 && Atelier14.materials[i]) {
-            const tone = colors[i >> 2];
+            const tone = Harvest156.items[i]?.color || colors[i >> 2];
             out.push({ kind: "ore14", key: i, n, name: Atelier14.materials[i], tone, art: Artwork.ore(i) });
           }
         for (let [i, n] of P.tokens12.entries())
@@ -346,6 +346,7 @@ const Pack141 = (() => {
         ) +
         line("鍛造費", num(r.cost) + " G") +
         r.needs.map(([k, q]) => line('<span class="need146">'+Artwork.ore(k)+Atelier14.materials[k]+"</span>", (P.ore14[k] || 0) + " / " + q)).join("") +
+        Harvest156.guide(r) +
         (!r.set ? desc("さらに" + FieldCore.tiers[+key[1]].name + "6個、地域素材2個が必要です。") : "");
       return wrap(
         recipe,
@@ -362,6 +363,12 @@ const Pack141 = (() => {
         title("外縁　／　地域の印") + desc(rims12[key].name + "の魔物討伐や遺跡の発見で入手します。外縁の装備と交換できます。"),
         button("outer", "外縁の装備へ", "gold"),
       );
+    if(kind==="ore14" && Harvest156.exclusive(key)){
+      const x=Harvest156.items[key];
+      return wrap(title(x.boss?"希少素材　／　ボス":"限定素材　／　"+x.source)+
+        desc(Harvest156.detail(key))+Harvest156.pinButton(key),
+        button("craft14","鍛造レシピ")+put+(online ? button("market146","競売所") : ""));
+    }
     const ore = kind === "ore14",
       cost = Atelier14.offer(kind, key);
     return wrap(
@@ -562,5 +569,5 @@ const Pack141 = (() => {
       return true;
     },
   });
-  return { render, quick, saleItems:()=>[...list("mats",false).filter(v=>v.kind!=="tokens12"),...list("stones",false)], focusGear, focusWorn, clearPreview,oreArt:Artwork.ore,recipes:()=>list("recipes",false),recipeInfo:v=>info(v,false,"recipes") };
+  return { render, quick, saleItems:()=>[...list("mats",false).filter(v=>v.kind!=="tokens12" && !(v.kind==="ore14" && Harvest156.exclusive(v.key))),...list("stones",false)], focusGear, focusWorn, clearPreview,oreArt:Artwork.ore,recipes:()=>list("recipes",false),recipeInfo:v=>info(v,false,"recipes") };
 })();

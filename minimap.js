@@ -138,11 +138,12 @@ function drawMini() {
     if (!e.asleep14 && distance(e, P) < reach * 1.1 && alive(e))
       dot(
         e,
-        e.boss ? 8 : e.role === "giant" || e.role === "chief" ? 5.5 : 3.6,
-        e.mode === "idle" && !e.awake
+        e.moon156 ? 6 : e.boss ? 8 : e.role === "giant" || e.role === "chief" ? 5.5 : 3.6,
+        e.moon156 ? "#6ef4ff" : e.mode === "idle" && !e.awake
           ? { tribe: "#ff8d6b", pack: "#ffb54d", giant: "#d58bff" }[e.den] ||
               "#ffe0c2"
           : "#ff3d2e",
+        e.moon156 ? "gem" : "",
       );
   if (P.d < 0) {
     for (let b of beacons)
@@ -244,6 +245,14 @@ function drawAtlas() {
   };
   Waygate.mark(c, f);
   // 表示中の地方に依存しない固定の生息地点。地域を越えて探索目標を選べる。
+  if(opt.dens && P.d < 0 && Moon156.night()){
+    c.save();
+    c.strokeStyle="#091936";c.fillStyle="#a2fffc";c.lineWidth=2;c.font="bold 17px Georgia";
+    for (const e of enemies) if(e.moon156 && alive(e)){
+      c.strokeText("☾",e.bx*f-6,e.by*f+6);c.fillText("☾",e.bx*f-6,e.by*f+6);
+    }
+    c.restore();
+  }
   if(opt.dens)for(const z of zones)for(const e of Expanse144.sites(z)){
     if(e.crystal144)gem(e.x*f,e.y*f,4.8,"#4eedff");
   }
@@ -333,7 +342,7 @@ function waypointPanel() {
     Frontier.list() +
     button("dens", opt.dens ? "魔物の分布を隠す" : "魔物の分布を表示", "wide") +
     (opt.dens
-      ? '<small><span style="color:#ff8766">赤は危険地帯</span>　<span style="color:#67ffdf">緑は低め</span><br><span style="color:#4eedff">◆ 鉱晶サソリ</span><br>● 外縁の巨獣　▲ 内陸の野営地・巨獣（先頭の魔物の魔石の色）</small>'
+      ? '<small><span style="color:#ff8766">赤は危険地帯</span>　<span style="color:#67ffdf">緑は低め</span><br><span style="color:#4eedff">◆ 鉱晶サソリ</span><br><span style="color:#a2fffc">☾ 夜行種の巣（夜・現在の地方）</span><br>● 外縁の巨獣　▲ 内陸の野営地・巨獣（先頭の魔物の魔石の色）</small>'
       : "") +
     "</div>"
   );
